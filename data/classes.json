@@ -1,0 +1,13 @@
+[{"id":0,"name":"ผู้พเนจร","weapons":["ไม้","มีดพก"],"parent":0,"level":1,"magic":false},
+{"id":1,"name":"นักรบอสูร","weapons":["ดาบ","ขวาน"],"parent":0,"level":15,"magic":false},
+{"id":2,"name":"พรานสายลม","weapons":["ธนู","อาวุธขว้าง"],"parent":0,"level":15,"magic":false},
+{"id":3,"name":"ผู้เรียกวิญญาณ","weapons":["คทา","สนับมือ"],"parent":0,"level":15,"magic":true},
+{"id":4,"name":"จอมอาคมไพร","weapons":["ไม้เท้า"],"parent":0,"level":15,"magic":true},
+{"id":5,"name":"คมเขี้ยวคู่","weapons":["ดาบคู่"],"parent":1,"level":60,"magic":false},
+{"id":6,"name":"แผงคอเหล็ก","weapons":["ดาบใหญ่","โล่"],"parent":1,"level":60,"magic":false},
+{"id":7,"name":"เนตรเหยี่ยว","weapons":["ธนู","หน้าไม้"],"parent":2,"level":60,"magic":false},
+{"id":8,"name":"เงาเขี้ยว","weapons":["มีดสั้น","อาวุธขว้าง"],"parent":2,"level":60,"magic":false},
+{"id":9,"name":"ผู้ผูกชีวิต","weapons":["คทา","เครื่องพิธี"],"parent":3,"level":60,"magic":true},
+{"id":10,"name":"หมัดพยัคฆ์","weapons":["สนับมือ","กรงเล็บ"],"parent":3,"level":60,"magic":false},
+{"id":11,"name":"ผู้ถักทอพายุ","weapons":["ไม้เท้า"],"parent":4,"level":60,"magic":true},
+{"id":12,"name":"ผู้หยั่งรู้จิต","weapons":["ลูกแก้ว"],"parent":4,"level":60,"magic":true}]

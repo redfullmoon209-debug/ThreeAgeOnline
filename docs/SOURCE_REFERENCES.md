@@ -1,0 +1,6 @@
+# ที่มาของค่าทดลอง
+- ข้อกำหนดระบบ ตัวเลข ชื่อ และเนื้อหาหลักมาจาก BLUEPRINT_PATCH1.md
+- เปรียบเทียบช่วงเลเวล [อาวุธมือเดียว](https://flyffwiki.com/knowledge-bank/weapons/one-handed-sword/) [ธนู](https://flyffwiki.com/knowledge-bank/weapons/bow/) [คทา](https://flyffwiki.com/knowledge-bank/weapons/stick/) [ไม้เท้า](https://flyffwiki.com/knowledge-bank/weapons/staff/) [อาวุธสองมือ](https://flyffwiki.com/knowledge-bank/weapons/two-handed-sword/) และ [ชุดเกราะ](https://flyffwiki.com/knowledge-bank/armor/mercenary-armor/) นำช่วง 15/22/27/34/40/47/55 มาใช้กับอาวุธหลักและ 15/24/33/43/53 กับเกราะ เพิ่มจุดต่อขั้นสูงตามอาชีพของเกม
+- ใช้แนวทาง [ธาตุและการเสริมพลัง](https://flyffwiki.com/guides-gameplay/upgrading-normal-weapons-shields-and-armor/) [เครื่องประดับ](https://flyffwiki.com/knowledge-bank/jewelry/) [โซนตั๋ว](https://flyffwiki.com/azria/) [การแบ่งประสบการณ์](https://universe.flyff.com/news/patchnotes103) [การฟื้นคืนชีพ](https://flyff-wiki.gpotato.com.br/wiki/Death.html)
+- ระดับของเฉพาะสาย ขั้นเครื่องประดับ ราคาตั๋วและสัตว์ ค่าสกิล โบนัสปาร์ตี้ เศรษฐกิจ โทษตาย และสูตรที่ไม่ได้ระบุ เป็นค่าทดลองของโครงการ ดู tools/generate.py และ data/ ไม่ยืนยันว่าเป็นค่าต้นแบบ
+- อักษร Noto Sans Thai ภายใต้ SIL OFL ดู assets/OFL.txt

@@ -1,0 +1,175 @@
+"""Deterministic Patch 1 catalog, run from project root. No network or art dependencies."""
+import json, math, re
+from pathlib import Path
+doc=Path("docs/BLUEPRINT_PATCH1.md").read_text()
+def part(n):
+    return doc.split(f'# {n}. ',1)[1].split(f'# {n+1}. ',1)[0]
+def table(n):
+    return [[c.strip() for c in line.strip('|').split('|')] for line in part(n).splitlines() if line.startswith('| ')][1:]
+def save(name,data):
+    Path(f'data/{name}.json').write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')).replace('},' ,'},\n')+'\n')
+def asset(icon='gem',anim='idle'):
+    return dict(icon_path='res://assets/icons/'+icon+'.svg',model_path='',texture_path='',animation_profile=anim,vfx_path='')
+def need(l):
+    return round(100*l**1.35 if l<15 else 250*l**1.65 if l<60 else 800*l**1.95) if l<100 else 0
+save('exp_curve',[0]+[need(l) for l in range(1,101)])
+save('stat_scaling',dict(points=[3,5,10,15,20,25,30,36,42,48],base=25,main=20,armor=28,hp=540,sta_hp=4,sta_def=.25,hit=.92,crit=.05,crit_damage=1.65))
+save('balance',dict(ActivePatchCap=100,MaxSupportedLevel=1000,slots=4,bag=64,bank=120,initial_gold=2200,death=.02,options=[.60,.50,.20],pvp=.76,party_radius=28,skill_bonus=[30,60],speed=6,fee=2,walk=3,element=.12))
+save('growth',dict(threshold=[0,500,1500],bonus=[0,.075,.15],names=['วัยเด็ก','วัยเด็กโต','วัยผู้ใหญ่'],points=[10,20,35,60,100],cost=[500,900,1500,2500,4000]))
+save('enhancement',dict(chance=[100,100,70,50,40,30,20,10,5,2],gain=[0,.04,.09,.15,.23,.32,.42,.54,.68,.83,1],attack=.35,defense=.12,hp=.16))
+save('elements',dict(names=['ไร้ธาตุ','ไฟ','น้ำ','สายฟ้า','ลม','ดิน'],beats=[0,4,1,2,5,3]))
+names=[x.split(' —')[0] for x in re.findall(r'^## (.*)$',part(19),re.M)]
+weapons=['ไม้ มีดพก','ดาบ ขวาน','ธนู อาวุธขว้าง','คทา สนับมือ','ไม้เท้า','ดาบคู่','ดาบใหญ่ โล่','ธนู หน้าไม้','มีดสั้น อาวุธขว้าง','คทา เครื่องพิธี','สนับมือ กรงเล็บ','ไม้เท้า','ลูกแก้ว']
+classes=[dict(id=i,name=n,weapons=weapons[i].split(),parent=max(0,(i-3)//2),level=1 if not i else 15 if i<=4 else 60,magic=i in (3,4,9,11,12)) for i,n in enumerate(names)]
+assert len(classes)==13
+save('classes',classes)
+skills={}
+effects=['hit thrust agility finish','double power taunt smash armor spin stun aura','arrow sight poison agility throw rain evade','heal punch str dex sta int haste revive','fire ice bolt wind earth focus blink','twin cross spin frenzy','guard quake weaken reflect','pierce fan root hawk','flurry ambush spin mark','groupheal barrier cleanse spirit','stun quake power tiger','inferno storm frost chaos','mind root absorb burst']
+support='agility power taunt armor aura sight evade heal str dex sta int haste revive focus blink frenzy guard reflect groupheal barrier cleanse spirit absorb'.split()
+for c,section in enumerate(part(19).split('## ')[1:]):
+    rows=re.findall(r'^\| (\d+) \| (.*?) \| (.*?) \|$',section,re.M)+re.findall(r'^- Lv\.(\d+) (.*?) — (.*)$',section,re.M)
+    for j,((lv,name,desc),fx) in enumerate(zip(rows,effects[c].split(),strict=True)):
+        aoe=fx in 'spin rain quake fan inferno storm frost chaos taunt groupheal barrier aura'.split()
+        buff=fx in support
+        ranged=c in (2,4,7,11,12) or fx in ('throw','flurry','mark','heal','revive')
+        magic=classes[c]['magic'] and fx!='punch'
+        hits=dict(double=2,twin=2,cross=4,throw=2,flurry=3).get(fx,1)
+        elem=dict(fire=1,inferno=1,ice=2,frost=2,bolt=3,storm=3,wind=4,earth=5).get(fx,0)
+        sid=f's{len(skills)+1:02}'
+        allowed=classes[c]['weapons']
+        if fx in ('punch','throw','poison','arrow','rain','weaken','heal','revive'):
+            allowed=[{'punch':'สนับมือ','throw':'อาวุธขว้าง','poison':'อาวุธขว้าง','arrow':'ธนู','rain':'ธนู','weaken':'โล่','heal':'คทา','revive':'คทา'}[fx]]
+        skills[sid]=dict(id=sid,name=name,job=c,level=int(lv),max_level=20,cost=1,description=desc,effect=fx,element=elem,hits=hits,utility=buff,mult=0 if buff else round((1.3+.013*int(lv)+.25*(hits-1))*(.8 if aoe else 1),3),cooldown=2 if fx in ('heal','hit','punch') else 12 if buff else 6 if aoe else 3+j%3,mp=8+j*2 if magic else 0,fp=0 if magic else 6+j*2,reach=16 if ranged else 10 if fx in ('thrust','stun','ambush','blink') else 5 if aoe else 3.6,radius=6 if aoe else 0,targets=8 if aoe else 1,duration=32 if buff else 4,impact=.32 if magic or aoe else .19,weapons=allowed,**asset('orb' if magic else 'sword',fx))
+assert len(skills)==66
+save('skills',skills)
+maps=[]
+for i,((n,_),(a,b)) in enumerate(zip(table(22),[(1,44),(45,59),(60,79),(80,100),(43,69),(73,100),(100,100),(100,100)],strict=True)):
+    maps.append(dict(id=i,name=n,low=a,high=b,safe=12 if i<6 else 0,density={4:2,5:3}.get(i,1),exp={4:1.25,5:1.5}.get(i,1),drop={4:1.5,5:2}.get(i,1),ground=['548b61','608b46','b1d0e5','69444b','daa967','a2bed6','4d4667','5e3b54'][i]))
+save('maps',maps)
+items={}; sets={}; cards={};tickets={};pets={};mounts={}
+def item(k,n,kind,price,shop=7,l=1,icon='gem',**kw):
+    assert k not in items
+    items[k]=dict(id=k,name=n,kind=kind,price=price,sell=max(1,price//4),shop=shop,level=l,source='ร้านค้า' if shop>=0 else 'ล่าอสูร',**asset(icon),**kw)
+for i,t in enumerate(['hp','mp','fp']):
+    item(t,['น้ำทิพย์โลหิต','น้ำค้างผลึก','ชารากโสม'][i],'ยา',15+i*2,5,icon='potion',restore=t,amount=.38)
+for i,price in enumerate([500,900,1500,2500,4000]):
+    item('food'+str(i),f'อาหารวิญญาณขั้น {i+1}','อาหาร',price,6,icon='food',growth=i)
+for k,n,p in [('sun','หินสุริยัน',380),('moon','หินจันทรา',480),('safe','ใบกันแตก',1600),('hole','เหล็กเจาะดารา',850),('reset','ใบรีเซ็ตสเตตัส',6000),('reskill','ใบรีเซ็ตสกิล',6000),('return','ใบคืนถิ่น',35),('guild','ตราอุทิศกิล',250),('seed','เมล็ดแก่นไพร',90),('silk','เส้นใยจันทรา',70)]:
+    item(k,n,'ของทั่วไป',p,-1 if k in ('guild','seed','silk') else 7,icon='ticket' if k in ('safe','reset','reskill','return') else 'gem')
+for i,n in enumerate(['ไฟ','น้ำ','สายฟ้า','ลม','ดิน'],1):
+    item('e'+str(i),'ศิลาธาตุ'+n,'ธาตุ',580,element=i)
+for i,n in enumerate(['พละกำลัง','ทรหด','ปราดเปรียว','ปัญญา']):
+    k='card'+str(i);cards[k]=dict(stat=i,value=5)
+    item(k,'การ์ด'+n,'การ์ด',1200,icon='card')
+for m in (4,5):
+    for days,price in [(1,18000),(7,91000),(30,320000)]:
+        k=f't{m}_{days}';tickets[k]=dict(map=m,days=days)
+        item(k,'ตั๋ว'+maps[m]['name']+f' {days} วัน','ตั๋ว',price*(m-3),10,maps[m]['low'],'ticket')
+for i,n in enumerate(['ภูตกระต่ายจันทร์','จิ้งจอกแก้ว']):
+    k='pet'+str(i);pets[k]=dict(reach=10+i*5)
+    item(k,n,'สัตว์เลี้ยง',3000+i*4000,12,1,'pet')
+for i,n in enumerate(['กวางไผ่เงิน','หมาป่าฟ้าคราม','พยัคฆ์เมฆา']):
+    k='mount'+str(i);mounts[k]=dict(speed=9+2*i)
+    item(k,n,'สัตว์ขี่',5000*(1+i)**2,12,[10,30,60][i],'pet')
+for name,d in [('cards',cards),('tickets',tickets),('pets',pets),('mounts',mounts)]:save(name,d)
+# The four armor shares sum to the full reference, including rounding.
+pieces=['ศีรษะ','เสื้อ','ถุงมือ','รองเท้า'];icons=['helm','shirt','glove','boot']
+titles='ไผ่อ่อน น้ำค้าง อรุณ ใบหยก จันทร์เสี้ยว พงหมอก ลมเหนือ หยาดพิรุณ ตะวันฉาย ธารเงิน ปีกหงส์ ขุนเขา เหมันต์ เมฆา สุริยัน ราตรี นภา อนันต์'.split()
+def equipment(k,n,slot,job,l,icon,rare=False,atk=0,defn=0,hp=0,set_id='',weapon='',two=False):
+    kind=['อาวุธ','เกราะ','ประดับ','แฟชั่น'][0 if slot<2 else 1 if slot<6 else 2 if slot<10 else 3]
+    shop=-1 if rare else 2 if slot<2 else 3 if slot<6 else 4 if slot<10 else 7
+    item(k,n,kind,(60+16*l+2*l*l)*(3 if rare else 1),shop,l,icon,slot=slot,job=job,rare=rare,attack_min=round(.95*atk),attack_max=round(1.05*atk),defense_min=round(.95*defn),defense_max=round(1.05*defn),hp=round(hp),set_id=set_id,weapon=weapon,two=two)
+for i in range(4):equipment(f'f{i}',pieces[i]+'เทศกาลจันทร์',10+i,-1,1,icons[i])
+for j,c in enumerate(classes):
+    tiers=[1,5,9,13] if j==0 else [15,24,33,43,53] if j<5 else [60,62,71,83,95,100]
+    rares=[5] if j==0 else [15,30,45] if j<5 else [60,75,90]
+    for rare,levels in [(False,tiers),(True,rares)]:
+        for t,l in enumerate(levels):
+            key=f'a{j}_{l}_'+('r' if rare else 'n')
+            title=(['เขี้ยวหยก','เนตรมังกร','วิญญาณฟ้า'][t] if rare else titles[t+(6 if j>4 else 0)])+c['name']
+            if rare:sets[key]=dict(name=title,job=j,level=l,two={'def':.02},four={'hp':.025,'attack':.025,'stat':(2 if j in (2,7,8) else 3 if c['magic'] else 0),'points':max(1,l//6)})
+            grade=(min(100,l+10) if rare else l)**2
+            for p,w in enumerate([.2,.4,.2,.2]):
+                equipment(key+str(p),pieces[p]+title,2+p,j,l,icons[p],rare,defn=80*grade*w,hp=960*grade*w,set_id=key if rare else '')
+    for wi,weapon in enumerate(c['weapons']):
+        tiers=([1,6,10,13] if not wi else [1,5,9,12]) if j==0 else [15,22,27,34,40,47,55] if j<5 else [60,64,70,75,80,85,90,95,100]
+        if weapon=='โล่':tiers=[60,63,71,79,87,95,100]
+        for rare,levels in [(False,tiers),(True,rares if j else [])]:
+            for t,l in enumerate(levels):
+                off=weapon in ['โล่','เครื่องพิธี']
+                icon={'โล่':'shield','ขวาน':'axe','ธนู':'bow','หน้าไม้':'bow','คทา':'staff','ไม้เท้า':'staff','ลูกแก้ว':'orb','สนับมือ':'glove','กรงเล็บ':'glove','เครื่องพิธี':'orb','อาวุธขว้าง':'star'}.get(weapon,'sword')
+                grade=(min(100,l+10) if rare else l)**2
+                title=(['อสูรตื่น','จิตพยัคฆ์','ราชันมังกร'][t] if rare else titles[t+(8 if j>4 else 0)])
+                equipment(f'w{j}_{wi}_{l}_'+('r' if rare else 'n'),weapon+title+c['name'],int(off),j,l,icon,rare,atk=0 if off else 32*grade,defn=3*grade if off else 0,weapon=weapon,two=weapon in ('ดาบคู่','ธนู','หน้าไม้','ไม้เท้า'))
+for p,n in enumerate(['สร้อย','แหวน','ต่างหู']):
+    for i,l in enumerate([1,10,20,30,40,50,60,70,80,90,100]):
+        equipment(f'j{p}_{l}',n+titles[i],(6,7,9)[p],-1,l,('neck','ring','ear')[p],atk=.6*l*l,defn=l*l,hp=12*l*l)
+save('items',items);save('equipment_sets',sets)
+shops={};spawns={}
+for m in maps[:6]:
+    for j,(n,service) in enumerate([line.strip('| ').split(' | ') for line in part(25).splitlines() if line.startswith('| ')][-14:]):
+        k=f"n{m['id']}_{j}"
+        angle=j*math.tau/14
+        stock=[u for u,a in items.items() if a['shop']==j and (j not in (2,3,4) or m['low']-10<=a['level']<=m['high'])]
+        shops[k]=dict(id=k,name=n if not m['id'] else n+['','แห่งป่าไผ่','แห่งธารน้ำแข็ง','แห่งภูเพลิง','แห่งทะเลหยก','แห่งยอดผลึก'][m['id']],service=service,role=j,stock=stock,**asset())
+        spawns[k]=dict(map=m['id'],x=round(8*math.sin(angle),2),z=round(8*math.cos(angle),2))
+save('shops',shops)
+monsters={};bosses={};drops={};quests={}
+chances={'ยา':[20,30,50,80],'ธรรมดา':[5,8,15,30],'กิล':[5,10,20,40],'หิน':[2,4,8,20],'ธาตุ':[1,2,5,15],'การ์ด':[.5,1,3,10],'เซ็ต':[.1,.2,.8,5],'แรร์':[.05,.1,.5,3],'ตำนาน':[0,0,0,2],'เควสต์':[35,45,65,100],'วัสดุ':[20,25,35,70]}
+def position(ix,rank):
+    return ((rank-1)*8,-(22+ix*19)) if rank!=3 else (24,-(24+ix*19))
+def enemy(k,n,m,l,r,x,z,respawn):
+    # Reference normal hit with a shop weapon, invested STR, target armor, accuracy & crit.
+    dps=(25+20*(l-1)/l+32)*l*l*(1-18/(18+180))*.92*1.0325
+    target=[3,6,15,120,600,200][r]
+    a=dict(id=k,name=n,map=m,level=l,rank=r,hp=round(dps*target),atk=round((47+5*r)*l*l),defense=18*l*l,exp=max(1,round(need(min(99,l))*[.65,1,2,10,15,12][r]/(4+.32*l))),gold=[35+10*l,65+18*l],element=1+(l+r)%5,speed=2.2+r*.25,reach=2 if r<3 else 4,aggro=[0,5,6,8,14,10][r],respawn=respawn,skill=['กัด','พุ่งชน','คำราม','คลื่น'+n,'ขวัญป่าแตกดับ','พิพากษา'+n][r],**asset('pet','beast'))
+    (monsters if r<3 else bosses)[k]=a
+    spawns[k]=dict(map=m,x=x,z=z)
+    pools={'ยา':['hp','mp','fp'],'ธรรมดา':[],'กิล':['guild'],'หิน':['sun','moon'],'ธาตุ':['e'+str(i) for i in range(1,6)],'การ์ด':list(cards),'เซ็ต':[],'แรร์':[],'ตำนาน':[],'เควสต์':['seed'],'วัสดุ':['silk']}
+    for u,it in items.items():
+        if 'slot' not in it or it['slot']>=10:continue
+        rare=it['rare']; lv=it['level']
+        if not l-(15 if rare else 9)<=lv<=l+2:continue
+        group='ธรรมดา' if not rare else 'เซ็ต' if it['slot']>=2 else 'แรร์' if lv<60 else 'ตำนาน'
+        if group=='ตำนาน' and r<3:continue
+        pools[group].append(u)
+    drops[k]=[dict(group=g,chance=chances[g][min(3,r)],items=us,low=1,high=3 if g=='ยา' else 1,level=l,condition='boss' if g=='ตำนาน' else 'owner',factor=10 if m==7 and g in ('เซ็ต','ตำนาน','แรร์') else 1) for g,us in pools.items() if us]
+def quest(k,name,l,kind,target,count,story):
+    quests[k]=dict(id=k,name=name,level=l,kind=kind,target=target,count=count,gold=450+250*l,exp=round(need(l)*.4),story=story)
+rows=re.findall(r'^- (.+)$',part(26),re.M)
+assert len(rows)==25
+for i,n in enumerate(rows):
+    m=0 if i<11 else 1 if i<15 else 2 if i<20 else 3
+    ix=i-[0,11,15,20][m]
+    for r,prefix in enumerate(['ตัวอ่อน','ตัวปกติ','จ่าฝูง']):
+        l=1+i*4+2*r if r<2 else 4+i*4
+        if i in (3,7,11,15,20):l=max(l,[0,0,0,15,0,0,0,30,0,0,0,45,0,0,0,60,0,0,0,0,80][i]+r)
+        l=min(l,maps[m]['high'])
+        k=f'm{i:02}_{r}'
+        enemy(k,n+' · '+prefix,m,l,r,*position(ix,r),6+r*3)
+        if r==0:quest('q'+k,'แกะรอย'+n,l,'kill',k,3,'ปกป้องเส้นทางของคาราวาน ล่า'+n+'ตัวอ่อน 3 ตัว')
+    quest('seed'+str(i),'เมล็ดพันธุ์ของ'+n,i*4+1,'collect','seed',3+i,'ส่งเมล็ดแก่นไพรเพื่อฟื้นฟูต้นกำเนิดวิญญาณ')
+for i,(_,n) in enumerate(table(28)):
+    l=[14,29,37,44,51,59,67,79,85,92,100][i]
+    m=next(a['id'] for a in maps if a['low']<=l<=a['high'])
+    k=f'b{i:02}';enemy(k,n,m,l,3,*position((l-1)//4-[0,11,15,20][m],3),300)
+    quest('hunt'+k,'พันธสัญญาแห่ง'+n,l,'boss',k,1,'หยุดความคลุ้มคลั่งของ'+n)
+enemy('world','มหาอสูรวิญญาณบรรพกาล',6,100,4,0,-32,86400)
+for i,n in enumerate('เงาสุริยคราส นาคราชหมอก วานรเกราะเพชร ราชินีบุปผาพิษ อสูรกระจก มารกระเรียนดำ สุนัขสวรรค์ กิเลนเพลิง เหยี่ยวอสนี ยักษ์คีรี ผีเสื้อโลหิต เขี้ยวจันทรา มัจฉาหิมะ ปีศาจทราย จอมปลวกศิลา อสูรขนนิล คชสารวายุ เทพอสูรเจ็ดตา แมงมุมดารา มังกรสูญสิ้น'.split()):
+    enemy(f'x{i:02}',n,7,100,5,(i%5-2)*28,-(24+i//5*36),21600)
+for m in maps[4:6]:
+    for k,a in monsters.items():
+        if m['low']<=a['level']<=m['high']:
+            s=f"t{m['id']}:{k}"
+            x,z=position((a['level']-m['low'])//4,a['rank'])
+            spawns[s]=dict(map=m['id'],x=x,z=z,base=k)
+for i,m in enumerate(maps[:6]):
+    for j in range(3):spawns[f'd{i}_{j}']=dict(map=i,x=(j-1)*3,z=-4)
+    quest('visit'+str(i),'แสวงบุญที่'+m['name'],m['low'],'visit',i,1,'ไปยัง'+m['name']+' แล้วพบผู้เฒ่า')
+quest('hello','คำสาบานใต้ร่มไพร',1,'talk',11,1,'พบผู้เฒ่าที่ลานกลางเมือง')
+quest('daily','ผู้พิทักษ์ประจำวัน',1,'daily','*',10,'กำจัดอสูร 10 ตัวก่อนเที่ยงคืน')
+for k,l in [('class',15),('side',15),('advance',60)]:quest(k,{'class':'เส้นทางแห่งพลัง','side':'เลือกเทพหรือมาร','advance':'บรรลุวิชาขั้นสูง'}[k],l,k,0,1,'พบอาจารย์และผู้พิทักษ์ในเมือง')
+assert len(monsters)==75 and len(bosses)==32 and len(shops)==84
+assert all(it['shop']>=0 or any(u in row['items'] for pool in drops.values() for row in pool) for u,it in items.items())
+for n,d in [('monsters',monsters),('bosses',bosses),('drop_tables',drops),('quests',quests),('spawn_points',spawns)]:save(n,d)
+print('catalog',len(items),len(skills),len(drops),len(quests))
