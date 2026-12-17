@@ -1,0 +1,8 @@
+.git
+.godot
+build
+assets
+.env
+*.sqlite*
+tests
+docs

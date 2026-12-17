@@ -62,7 +62,7 @@ func brain(t,dt,players):
 					t.heavy=now+8
 				else:
 					hit_player(t,target,1.45 if t.rank>=2 and randf()<.2 else 1.0)
-					t.next=now+1.6
+					t.next=now+a.interval
 			return
 	else:
 		t.threat.clear()

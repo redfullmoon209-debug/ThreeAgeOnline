@@ -85,7 +85,7 @@ func build_hud():
 	place(aim_label,-627,-161,358,44)
 	notify_area()
 	if not online: persist()
-	if p.level==1 and p.hp>0: toast("แตะแผนที่แล้วเลือกเขตล่า หรือกดโจมตีเพื่อออกล่า")
+	if p.level==1 and p.hp>0 and not p.kills: toast("แตะแผนที่แล้วเลือกเขตล่า หรือกดโจมตีเพื่อออกล่า")
 
 func quick_potion():
 	var it=g.find_item(p.bag,"hp")

@@ -48,11 +48,12 @@ func setup_scene():
 	sun.rotation_degrees=Vector3(-48,-38,0)
 	sun.light_energy=.79
 	sun.light_color=Color("ffe5bf")
-	sun.shadow_enabled=true
+	sun.shadow_enabled=not OS.has_feature("web")
 	sun.directional_shadow_max_distance=28
 	add_child(sun)
 	add_child(cam)
 	add_child(terrain)
+	if OS.has_feature("web"): get_viewport().scaling_3d_scale=.78
 	cam.fov=52
 	cam.far=120
 	preview=Actor.new()
@@ -125,7 +126,7 @@ func render_field(dt):
 				avatar(k,"npc",point,[i%2,i%4,i%5,i%3,1],palettes[(i+1)%13],"",.94,d.shops[k].service+"\n"+d.shops[k].name)
 	else: avatar("exit","npc",Vector2.ZERO,[0,1,2,0,1],"785cd1","",1.1,"ทางออก")
 	for t in g.mobs.values():
-		if t.map!=p.map or t.pos.distance_to(p.pos)>32 or (t.hp<=0 and t.get("hit_at",0)+.65<g.now): continue
+		if t.map!=p.map or t.pos.distance_to(p.pos)>26 or (t.hp<=0 and t.get("hit_at",0)+.65<g.now): continue
 		var scale_value=.65 if t.rank<0 else [.64,.87,1.15,2.76,3.4,2.96][t.rank]
 		var color=["b79072","f29859","eddfc3","9777b8","686db3","d26153"][t.element]
 		var title=t.name if t.rank<0 else "%d  %s"%[t.level,t.name]

@@ -1,0 +1,28 @@
+services:
+  realm:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    environment:
+      ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:-https://redfullmoon209-debug.github.io}
+      GAME_REALM: ${GAME_REALM:-public}
+      GM_ACCOUNT: ${GM_ACCOUNT:-}
+      GAME_DB: /state/${GAME_REALM:-public}.sqlite
+    restart: unless-stopped
+    volumes:
+      - world:/state
+  proxy:
+    image: caddy:2-alpine
+    environment:
+      GAME_HOST: ${GAME_HOST:?Provide the domain pointing to this host}
+    volumes:
+      - ./server/Caddyfile:/etc/caddy/Caddyfile:ro
+      - tls:/data
+    ports:
+      - "443:443"
+      - "80:80"
+    restart: unless-stopped
+    depends_on: [realm]
+volumes:
+  world:
+  tls:

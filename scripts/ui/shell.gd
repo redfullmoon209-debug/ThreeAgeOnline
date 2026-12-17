@@ -127,7 +127,7 @@ func button(root,caption,fn,w=0,accent=0):
 	b.add_theme_stylebox_override("normal",skin(bg,"f6d78b" if accent==1 else "53808b",10,7))
 	b.add_theme_stylebox_override("hover",skin("387283","c2dddc",10,7))
 	b.add_theme_stylebox_override("pressed",skin("348f84","d8ffdf",10,7))
-	b.pressed.connect(fn)
+	b.pressed.connect(fn,CONNECT_DEFERRED)
 	return b
 
 func entry(root,hint="",init=""):

@@ -1,0 +1,72 @@
+extends SceneTree
+var peers=[]
+var seen=[{},{}]
+var until
+var failure=false
+func _initialize(): test.call_deferred()
+func fail(reason):
+	printerr("FAILED ",reason)
+	failure=true
+	quit(1)
+func pump(delay=.35):
+	var end=Time.get_ticks_msec()+delay*1000
+	while Time.get_ticks_msec()<end:
+		for i in peers.size():
+			var ws=peers[i]
+			ws.poll()
+			if ws.get_ready_state()==WebSocketPeer.STATE_CLOSED:
+				fail("closed "+ws.get_close_reason())
+				return
+			while ws.get_available_packet_count():
+				var state=Marshalls.base64_to_variant(ws.get_packet().get_string_from_utf8(),false)
+				if "error" in state:fail(state.error);return
+				seen[i]=state
+		await create_timer(.015).timeout
+func send(i,data):peers[i].send_text(JSON.stringify(data))
+func me(i):return seen[i].chars[seen[i].id]
+func test():
+	var restart=OS.get_environment("RECONNECT")=="1"
+	for i in 2:
+		var ws=WebSocketPeer.new()
+		ws.inbound_buffer_size=2097152
+		peers.append(ws)
+		ws.connect_to_url("ws://127.0.0.1:"+OS.get_environment("PORT"))
+	await pump(.45)
+	for i in 2:send(i,{"op":"login" if restart else "register","name":"tester"+str(i),"password":OS.get_environment("TEST_PASS")})
+	await pump(1.25)
+	for i in 2:
+		if not seen[i].has("lobby"):return fail("auth")
+		if restart: send(i,{"op":"enter","a":seen[i].lobby.keys()[0]})
+		else: send(i,{"op":"create","a":["เทียน","หลง"][i],"look":[i,1,2,0,0]})
+	await pump()
+	if seen[0].active.size()!=2 or seen[1].active.size()!=2:return fail("visibility")
+	if restart:
+		if me(0).gold!=2150 or me(1).gold!=2250 or not me(1).party:return fail("restore")
+		print("PASS restart and persisted gold + party")
+		quit()
+		return
+	send(0,{"op":"gm","a":"gold","b":50000})
+	send(0,{"op":"move","x":50,"z":0})
+	send(1,{"op":"warp","b":7})
+	await pump()
+	if me(0).gold!=2200 or me(0).pos!=Vector2.ZERO or me(1).map!=0:return fail("authority")
+	send(0,{"op":"move","x":1,"z":0})
+	await pump(.65)
+	if me(0).pos.x<=0 or me(0).pos.x>3.3:return fail("speed")
+	for kind in ["party","trade"]:
+		send(0,{"op":"invite","a":seen[1].id,"c":kind})
+		await pump(.25)
+		send(1,{"op":"accept","a":kind})
+		await pump(.25)
+	if not me(1).party or not seen[1].trades:return fail("invite")
+	send(0,{"op":"money","b":50})
+	for stage in [1,2]:
+		for i in 2:send(i,{"op":"confirm","b":stage})
+		await pump(.35)
+	if me(0).gold!=2150 or me(1).gold!=2250:return fail("transaction")
+	send(1,{"op":"chat","a":"สวัสดี","b":2})
+	await pump(.25)
+	if not seen[0].chat:return fail("chat")
+	print("PASS two WebSockets • sign-up, authority, movement, party, trade and chat")
+	for ws in peers: ws.close()
+	quit()

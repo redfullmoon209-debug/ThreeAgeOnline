@@ -21,7 +21,11 @@ func command(p,op,a="",b=0,c=""):
 			var result=cast(p,"")
 			p.attack=result==OK
 			return result
-		"skill": return cast(p,a)
+		"skill":
+			if p.cd.get("action",0)>now and a in p.learn and not p.queue and p.cd.get(a,0)<=now:
+				p.queue.append(a)
+				return OK
+			return cast(p,a)
 		"combo": p.queue=p.combo.filter(func(k):return k!="")
 		"bind":
 			var arr=p.combo if c=="combo" else p.hot

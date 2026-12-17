@@ -118,11 +118,26 @@ monsters={};bosses={};drops={};quests={}
 chances={'ยา':[20,30,50,80],'ธรรมดา':[5,8,15,30],'กิล':[5,10,20,40],'หิน':[2,4,8,20],'ธาตุ':[1,2,5,15],'การ์ด':[.5,1,3,10],'เซ็ต':[.1,.2,.8,5],'แรร์':[.05,.1,.5,3],'ตำนาน':[0,0,0,2],'เควสต์':[35,45,65,100],'วัสดุ':[20,25,35,70]}
 def position(ix,rank):
     return ((rank-1)*8,-(22+ix*19)) if rank!=3 else (24,-(24+ix*19))
+# Comparable-level pressure. Stats are baked once and independent of the current player.
+curve=[(1,.32,.68,2.3,0,0),(5,.4,.76,2.15,0,0),(14,.56,.88,2,0,0),
+       (15,.58,.89,1.98,1.6,3),(30,.72,.95,1.85,2.2,4),(45,.85,1,1.75,2.8,5),
+       (60,1,1,1.6,3.6,5.6),(80,1.16,1.04,1.52,4.1,6.4),(100,1.32,1.08,1.44,4.8,7)]
+save("difficulty",dict(fields=["level","attack","life","interval","normal_detection","leader_detection"],anchors=curve))
+def pressure(l):
+    for a,b in zip(curve,curve[1:]):
+        if a[0]<=l<=b[0]:
+            k=(l-a[0])/(b[0]-a[0])
+            return [round(x+(y-x)*k,3) for x,y in zip(a[1:],b[1:])]
 def enemy(k,n,m,l,r,x,z,respawn):
     # Reference normal hit with a shop weapon, invested STR, target armor, accuracy & crit.
-    dps=(25+20*(l-1)/l+32)*l*l*(1-18/(18+180))*.92*1.0325
+    weapon=max(x for x in [1,6,10,13,15,22,27,34,40,47,55,60,64,70,75,80,85,90,95,100] if x<=l)
+    dps=((25+20*(l-1)/l)*l*l+32*weapon**2)*(1-18/(18+180))*.92*1.0325
+    power,life,interval,near,lead=pressure(l)
+    if r>=3:
+        power=.78 if l==14 else max(.9,power)
+        life,interval=1,1.6
     target=[3,6,15,120,600,200][r]
-    a=dict(id=k,name=n,map=m,level=l,rank=r,hp=round(dps*target),atk=round((47+5*r)*l*l),defense=18*l*l,exp=max(1,round(need(min(99,l))*[.65,1,2,10,15,12][r]/(4+.32*l))),gold=[35+10*l,65+18*l],element=1+(l+r)%5,speed=2.2+r*.25,reach=2 if r<3 else 4,aggro=0 if l<6 else [0,3,5,8,14,10][r],respawn=respawn,skill=['กัด','พุ่งชน','คำราม','คลื่น'+n,'ขวัญป่าแตกดับ','พิพากษา'+n][r],**asset('pet','beast'))
+    a=dict(id=k,name=n,map=m,level=l,rank=r,hp=round(dps*target*life),interval=interval,atk=round((47+5*r)*l*l*power),defense=18*l*l,exp=max(1,round(need(min(99,l))*[.65,1,2,10,15,12][r]/(4+.32*l))),gold=[35+10*l,65+18*l],element=1+(l+r)%5,speed=2.2+r*.25,reach=2 if r<3 else 4,aggro=[0,near,lead,8,14,10][r],respawn=respawn,skill=['กัด','พุ่งชน','คำราม','คลื่น'+n,'ขวัญป่าแตกดับ','พิพากษา'+n][r],**asset('pet','beast'))
     (monsters if r<3 else bosses)[k]=a
     spawns[k]=dict(map=m,x=x,z=z)
     pools={'ยา':['hp','mp','fp'],'ธรรมดา':[],'กิล':['guild'],'หิน':['sun','moon'],'ธาตุ':['e'+str(i) for i in range(1,6)],'การ์ด':list(cards),'เซ็ต':[],'แรร์':[],'ตำนาน':[],'เควสต์':['seed'],'วัสดุ':['silk']}
@@ -143,12 +158,14 @@ for i,n in enumerate(rows):
     ix=i-[0,11,15,20][m]
     for r,prefix in enumerate(['ตัวอ่อน','ตัวปกติ','จ่าฝูง']):
         l=1+i*4+2*r if r<2 else 4+i*4
-        if i in (3,7,11,15,20):l=max(l,[0,0,0,15,0,0,0,30,0,0,0,45,0,0,0,60,0,0,0,0,80][i]+r)
+        if i<3: l=[[1,3,4],[5,7,9],[10,12,14]][i][r]
+        elif i in (3,7,11,15,20): l=[15,30,45,60,80][(3,7,11,15,20).index(i)]+r
+        elif i in (6,10,14,19,24) and r==2: l=[29,44,59,79,100][(6,10,14,19,24).index(i)]
         l=min(l,maps[m]['high'])
         k=f'm{i:02}_{r}'
         enemy(k,n+' · '+prefix,m,l,r,*position(ix,r),6+r*3)
         if r==0:quest('q'+k,'แกะรอย'+n,l,'kill',k,3,'ปกป้องเส้นทางของคาราวาน ล่า'+n+'ตัวอ่อน 3 ตัว')
-    quest('seed'+str(i),'เมล็ดพันธุ์ของ'+n,i*4+1,'collect','seed',3+i,'ส่งเมล็ดแก่นไพรเพื่อฟื้นฟูต้นกำเนิดวิญญาณ')
+    quest('seed'+str(i),'เมล็ดพันธุ์ของ'+n,monsters[f'm{i:02}_0']['level'],'collect','seed',3+i,'ส่งเมล็ดแก่นไพรเพื่อฟื้นฟูต้นกำเนิดวิญญาณ')
 for i,(_,n) in enumerate(table(28)):
     l=[14,29,37,44,51,59,67,79,85,92,100][i]
     m=next(a['id'] for a in maps if a['low']<=l<=a['high'])
