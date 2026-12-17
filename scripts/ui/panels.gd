@@ -82,8 +82,16 @@ func open_discard(it):
 	button(list,"ยืนยัน",func():action("discard",it.uid,quantity);open_panel("กระเป๋า"),0,3)
 
 func draw_shop():
-	var shop=d.shops["n%d_%d"%[p.map,npc]]
+	var shop=d.shops.get(g.npc_key(p.map,npc),{})
+	if not shop: return
 	info(shop.name+" • "+shop.service,GOLD)
+	if npc==7:
+		var tabs=GridContainer.new()
+		tabs.columns=3
+		list.add_child(tabs)
+		for i in range(2,8):
+			var title=["อาวุธ","ชุดเกราะ","เครื่องประดับ","ยา","อาหาร","ของทั่วไป"][i-2]
+			button(tabs,title,func():shop_category=i;selected="";page_scroll=0;draw_panel("ร้านค้า"),245,2 if shop_category==i else 0)
 	var h=row(list)
 	count_input(h)
 	button(h,"ขายของ",open_panel.bind("กระเป๋า"))
@@ -93,6 +101,7 @@ func draw_shop():
 		cmd(list,"ซื้อ %d ชิ้น • %d เหรียญ"%[quantity,d.items[selected].price*quantity],"buy",selected,quantity,"",1)
 	for k in shop.stock:
 		var a=d.items[k]
+		if npc==7 and a.shop!=shop_category:continue
 		if "job" in a and not g.has_job(p,a.job):continue
 		var r=row(list)
 		item_button(r,g.stack(k),choose.bind(k))
@@ -149,7 +158,8 @@ func draw_quests():
 		var h=row(list)
 		var b=button(h,q.name+" • "+str(q.level),choose.bind(k),334)
 		if k in p.quests: b.text+="  %d/%d"%[p.quests[k],q.count]
-		if q.kind in ["side","class","advance"]:button(h,"พบอาจารย์",visit.bind(int(q.kind=="side")))
+		if p.map!=0:button(h,"กลับเมืองหลัก",visit.bind(10))
+		elif q.kind in ["side","class","advance"]:button(h,"พบอาจารย์" if q.kind!="side" else "พบผู้พิทักษ์",visit.bind(int(q.kind=="side")))
 		elif not g.nearby(p,11):button(h,"พบผู้เฒ่า",visit.bind(11))
 		else:cmd(h,"ส่งภารกิจ" if k in p.quests else "รับภารกิจ","quest",k)
 		if q.kind in ["kill","boss"] and d.spawn_points[q.target].map==p.map:button(h,"ไปล่า",guide.bind("@"+q.target))
@@ -175,7 +185,8 @@ func draw_page(key):
 				var grid=GridContainer.new()
 				list.add_child(grid)
 				grid.columns=5
-				for i in 14:button(grid,npc_names[i],visit.bind(i),138,2)
+				for i in g.npc_roles(p.map):button(grid,npc_names[i],visit.bind(i),138,2)
+				if p.map!=0:button(list,"กลับเมืองหลัก • เควสต์ / อาชีพ / ฝ่าย",visit.bind(10),0,1)
 			else:button(list,"ทางออก",guide.bind("exit"))
 			if key=="แผนที่":
 				info("จุดล่า • เลือกเพื่อเดินไปยังพื้นที่เกิด",TEAL)

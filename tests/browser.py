@@ -89,7 +89,8 @@ def test(browser,mobile):
                 wait("v.panel=='"+expected+"'")
             def shop(category,prefix,cost):
                 coins=state()['gold']
-                visit(category,'ร้านค้า')
+                visit('พ่อค้า','ร้านค้า')
+                hit(category)
                 hit(prefix)
                 hit('ซื้อ 1 ชิ้น')
                 wait('v.gold=='+str(coins-cost))

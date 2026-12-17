@@ -19,7 +19,7 @@ func stop(reason):
 	return false
 
 func visit(n):
-	var spot=d.spawn_points["n%d_%d"%[p.map,n]]
+	var spot=d.spawn_points[g.npc_key(p.map,n)]
 	p.pos=Vector2(spot.x,spot.z)
 
 func buy(k,n=1):
@@ -35,9 +35,9 @@ func equip_shop():
 		var best=""
 		var current=p.gear.get(str(slot),{})
 		var level=d.items[current.id].level if current else 0
-		for k in d.shops["n%d_%d"%[p.map,2 if slot==0 else 3]].stock:
+		for k in d.shops[g.npc_key(p.map,7)].stock:
 			var a=d.items[k]
-			if a.job==p.job and a.slot==slot and a.level>level and a.level<=p.level:
+			if a.get("job",-1)==p.job and a.get("slot",-1)==slot and a.level>level and a.level<=p.level:
 				best=k;level=a.level
 		if best and p.gold>d.items[best].price+300 and buy(best):
 			var it=g.find_item(p.bag,best)
@@ -47,17 +47,15 @@ func equip_shop():
 func prep():
 	if p.level==last_level:return true
 	last_level=p.level
+	if p.map!=0:
+		visit(10)
+		if g.command(p,"warp","",0)!=g.OK:return stop("return to capital")
 	visit(11)
 	if p.level==1:
 		g.command(p,"quest","hello")
 		g.command(p,"quest","hello")
 		g.command(p,"quest","daily")
 		g.command(p,"quest","qm00_0")
-	var to=0 if p.level<45 else 1 if p.level<60 else 2 if p.level<80 else 3
-	if to!=p.map:
-		visit(10)
-		if g.command(p,"warp","",to)!=g.OK:return stop("travel")
-	visit(11)
 	for k in p.quests.keys():g.command(p,"quest",k)
 	if p.level==15 or p.level==60:
 		visit(0)
@@ -65,6 +63,10 @@ func prep():
 		if p.level==15:
 			visit(1);g.command(p,"side","",1)
 		if p.job!=(primary if p.level==15 else advanced) or p.side!=1:return stop("job")
+	var to=0 if p.level<45 else 1 if p.level<60 else 2 if p.level<80 else 3
+	if to!=p.map:
+		visit(10)
+		if g.command(p,"warp","",to)!=g.OK:return stop("travel")
 	if g.points(p):g.command(p,"stat","3" if d.classes[primary].magic else "0",g.points(p))
 	for s in d.skills.values():
 		if s.job==p.job and not s.utility and g.learnable(p,s) and p.sp:

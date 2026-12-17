@@ -39,7 +39,12 @@ func color_at(x,z):
 	c=c.lerp(sand,(1-smoothstep(1.8,3.6,road))*.86)
 	if region<6:
 		c=c.lerp(ground.lerp(Color("aea98a"),.45),1-smoothstep(7,10,r))
-		if abs(r-12)<1 or abs(r-6)<.6: c=Color("8fe2be")
+		# Service pads within the existing safe perimeter; no buildings.
+		var pads=[[-6,-8,"c2b0d9"],[0,-10,"c2b0d9"],[6,-8,"c2b0d9"],[10,0,"dec18b"],[7,7,"d3a09a"],[2,10,"9fb7d6"],[-10,0,"97ced0"],[-8,5,"a8ce9e"],[-3,10,"a8ce9e"]] if region==0 else [[8,-5,"dec18b"],[8,5,"d3a09a"],[-8,5,"9fb7d6"],[-8,-5,"97ced0"]]
+		for pad in pads:
+			var dist=v.distance_to(Vector2(pad[0],pad[1]))
+			if r<11.6: c=c.lerp(Color(pad[2]),(1-smoothstep(1.8,3.4,dist))*.76)
+		if abs(r-12)<1: c=Color("8fe2be")
 	var tint=.055*sin(x*4.2+z*.36)+.032*cos(x*.88-z*.32)
 	return c.lightened(tint)
 

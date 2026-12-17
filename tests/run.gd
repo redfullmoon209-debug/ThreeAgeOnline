@@ -8,7 +8,7 @@ func check(ok,msg):
 	if not ok: failures+=1;printerr("FAILED ",msg)
 
 func at(p,n):
-	var s=d.spawn_points["n%d_%d"%[p.map,n]]
+	var s=d.spawn_points[g.npc_key(p.map,n)]
 	p.pos=Vector2(s.x,s.z)
 
 func player(n):
@@ -30,6 +30,7 @@ func _init():
 			for key in r.items:
 				var a=d.items[key]
 				if a.get("rare",false) and a.slot<2 and a.level>=60: check(table in d.bosses,"legend")
+	check(d.shops.size()==29 and g.npc_roles(0).size()==9 and g.npc_roles(1).size()==4,"town layout")
 	check(g.command(p,"buy","hp",1)==g.BAD,"distance")
 	at(p,5)
 	var gold=p.gold

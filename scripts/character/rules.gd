@@ -171,9 +171,22 @@ func earn(p,n):
 func safe(p):
 	return p.map<6 and p.pos.length()<=d.maps[p.map].safe
 
+func npc_role(role):
+	return 7 if role>=2 and role<=7 else role
+
+func npc_roles(m):
+	if m==0: return [0,1,7,8,9,10,11,12,13]
+	if m>=1 and m<6: return [7,8,9,10]
+	return []
+
+func npc_key(m,role):
+	return "n%d_%d"%[m,npc_role(role)]
+
 func nearby(p,role):
 	if not safe(p): return false
-	var loc=d.spawn_points["n%d_%d"%[p.map,role]]
+	var key=npc_key(p.map,role)
+	if not d.spawn_points.has(key): return false
+	var loc=d.spawn_points[key]
 	return p.pos.distance_to(Vector2(loc.x,loc.z))<=4
 
 func warp(p,m):

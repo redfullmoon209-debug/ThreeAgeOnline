@@ -4,11 +4,21 @@ import json
 tables={x.stem:json.loads(x.read_text()) for x in Path('data').glob('*.json')}
 skills,items,drops=(tables[x] for x in ('skills','items','drop_tables'))
 sources=set()
+assert len(tables['shops'])==29
+for m in range(6):
+    keys=[k for k in tables['shops'] if k.startswith(f'n{m}_')]
+    assert len(keys)==(9 if m==0 else 4)
+    assert {tables['shops'][k]['role'] for k in keys}==({0,1,7,8,9,10,11,12,13} if m==0 else {7,8,9,10})
+    for k in keys:
+        loc=tables['spawn_points'][k]
+        assert loc['x']**2+loc['z']**2 < tables['maps'][m]['safe']**2
+        assert loc['zone']==tables['shops'][k]['zone']
+assert sum(k.startswith('n') for k in tables['spawn_points'])==29
 for key,shop in tables['shops'].items():
     assert key in tables['spawn_points']
     for k in shop['stock']:
         assert not items[k].get('rare',False),k
-        assert shop['role']==items[k]['shop'],k
+        assert shop['role']==items[k]['shop'] or (shop['role']==7 and 2<=items[k]['shop']<=7),k
         sources.add(k)
 for key,pool in drops.items():
     assert key in tables['monsters'] or key in tables['bosses']

@@ -118,12 +118,12 @@ func render_field(dt):
 		if u.pet: avatar(uid+"pet","beast",u.pos+Vector2(1,1),[2],"e5b278","",.51,"")
 		if u.mount: avatar(uid+"mount","beast",u.pos,[1],"956247","",1.05,"")
 	if p.map<6:
-		for i in 14:
-			var k="n%d_%d"%[p.map,i]
+		for i in g.npc_roles(p.map):
+			var k=g.npc_key(p.map,i)
 			var loc=d.spawn_points[k]
 			var point=Vector2(loc.x,loc.z)
 			if point.distance_to(p.pos)<24:
-				avatar(k,"npc",point,[i%2,i%4,i%5,i%3,1],palettes[(i+1)%13],"",.94,d.shops[k].service+"\n"+d.shops[k].name)
+				avatar(k,"npc",point,[i%2,i%4,i%5,i%3,1],palettes[(i+1)%13],"",.94,d.shops[k].zone+" • "+d.shops[k].service+"\n"+d.shops[k].name)
 	else: avatar("exit","npc",Vector2.ZERO,[0,1,2,0,1],"785cd1","",1.1,"ทางออก")
 	for t in g.mobs.values():
 		if t.map!=p.map or t.pos.distance_to(p.pos)>26 or (t.hp<=0 and t.get("hit_at",0)+.65<g.now): continue

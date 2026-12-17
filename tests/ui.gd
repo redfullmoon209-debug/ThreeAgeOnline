@@ -18,7 +18,7 @@ func go():
 		await process_frame
 		print("panel ",key,scene.holder.size)
 	scene.close_panel()
-	for i in 14:
+	for i in scene.g.npc_roles(0):
 		scene.p.pos=scene.npc_pos(i)
 		scene.visit(i)
 		await process_frame

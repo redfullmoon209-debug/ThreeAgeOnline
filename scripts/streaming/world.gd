@@ -182,7 +182,7 @@ func quest(p,key):
 			if p.quests[key]<q.count: return "ยังทำไม่ครบ"
 		"talk": pass
 		"visit":
-			if p.map!=q.target: return BAD
+			if not q.target in p.visited: return BAD
 		_: return "คุยกับอาจารย์หรือผู้พิทักษ์"
 	if q.kind=="daily": p.daily=day
 	else: p.done[key]=true

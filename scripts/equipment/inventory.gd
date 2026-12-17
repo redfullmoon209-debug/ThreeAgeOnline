@@ -151,7 +151,7 @@ func inventory(p,op,a,b,c):
 		if not a in d.items or b<1 or b>999: return BAD
 		var t=d.items[a]
 		var fee=t.price*b
-		if t.shop<0 or not nearby(p,t.shop) or not a in d.shops["n%d_%d"%[p.map,t.shop]].stock: return BAD
+		if t.shop<0 or not nearby(p,t.shop) or not a in d.shops[npc_key(p.map,t.shop)].stock: return BAD
 		if p.gold<fee or not give(p,a,b): return "เงินหรือช่องไม่พอ"
 		p.gold-=fee
 		return OK

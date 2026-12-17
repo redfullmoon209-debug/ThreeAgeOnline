@@ -97,7 +97,9 @@ func _init():
 	check(g.command(u,"purchase",p.id,100,it.uid)==g.OK,"private sale")
 	check(g.command(u,"purchase",p.id,100,it.uid)==g.BAD,"no replay")
 	check(p.gold+u.gold==old and g.by_uid(u.bag,it.uid),"conservation")
-	var loc=d.spawn_points.n3_13
+	g.warp(p,0)
+	g.warp(u,0)
+	var loc=d.spawn_points.n0_13
 	u.pos=Vector2(loc.x,loc.z)
 	p.pos=u.pos
 	u.side=1
