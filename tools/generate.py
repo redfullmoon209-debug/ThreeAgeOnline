@@ -122,7 +122,7 @@ def enemy(k,n,m,l,r,x,z,respawn):
     # Reference normal hit with a shop weapon, invested STR, target armor, accuracy & crit.
     dps=(25+20*(l-1)/l+32)*l*l*(1-18/(18+180))*.92*1.0325
     target=[3,6,15,120,600,200][r]
-    a=dict(id=k,name=n,map=m,level=l,rank=r,hp=round(dps*target),atk=round((47+5*r)*l*l),defense=18*l*l,exp=max(1,round(need(min(99,l))*[.65,1,2,10,15,12][r]/(4+.32*l))),gold=[35+10*l,65+18*l],element=1+(l+r)%5,speed=2.2+r*.25,reach=2 if r<3 else 4,aggro=[0,5,6,8,14,10][r],respawn=respawn,skill=['กัด','พุ่งชน','คำราม','คลื่น'+n,'ขวัญป่าแตกดับ','พิพากษา'+n][r],**asset('pet','beast'))
+    a=dict(id=k,name=n,map=m,level=l,rank=r,hp=round(dps*target),atk=round((47+5*r)*l*l),defense=18*l*l,exp=max(1,round(need(min(99,l))*[.65,1,2,10,15,12][r]/(4+.32*l))),gold=[35+10*l,65+18*l],element=1+(l+r)%5,speed=2.2+r*.25,reach=2 if r<3 else 4,aggro=0 if l<6 else [0,3,5,8,14,10][r],respawn=respawn,skill=['กัด','พุ่งชน','คำราม','คลื่น'+n,'ขวัญป่าแตกดับ','พิพากษา'+n][r],**asset('pet','beast'))
     (monsters if r<3 else bosses)[k]=a
     spawns[k]=dict(map=m,x=x,z=z)
     pools={'ยา':['hp','mp','fp'],'ธรรมดา':[],'กิล':['guild'],'หิน':['sun','moon'],'ธาตุ':['e'+str(i) for i in range(1,6)],'การ์ด':list(cards),'เซ็ต':[],'แรร์':[],'ตำนาน':[],'เควสต์':['seed'],'วัสดุ':['silk']}

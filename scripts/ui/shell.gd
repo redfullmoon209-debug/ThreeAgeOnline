@@ -1,0 +1,389 @@
+extends "res://scripts/ui/field.gd"
+const SAVE="user://sandbox_v1.dat"
+const INK="102637f5"
+const GOLD="f3d599"
+const WHITE="f0f6f5"
+const TEAL="79e3c0"
+var layer=CanvasLayer.new()
+var ui=Control.new()
+var account=""
+var page=""
+var panel_kind=""
+var list
+var holder
+var profile
+var notice
+var meter=[]
+var target
+var status_text
+var radar
+var hotkeys=[]
+var track
+var skill_key=""
+var npc=-1
+var selected=""
+var tip
+var route=[]
+var goal=""
+var auto_fight=false
+var step_timer=0.0
+var save_timer=0.0
+var socket
+var online=false
+var remote_active=false
+var last_send=0.0
+var pending_ui=false
+var toast_until=0.0
+var screen_size=Vector2.ZERO
+var pending_stat=[0,0]
+var bind_slot=0
+var rebind=""
+var nickname=""
+var selected_user=""
+var icon_cache={}
+var joy
+var knob
+var lock_target=false
+var scale_ui=1.0
+var menu_callbacks={}
+var drag=-2
+var joy_id=-2
+var touch_start={}
+var touch_pos={}
+var axis=Vector2.ZERO
+var page_scroll=0
+var current_scroll
+var hud_map
+var aim_label
+var stat_step=1
+var quantity=1
+var protect=false
+var gm_n=100
+var gm_arg=""
+var gm_filter=""
+var msg_channel=0
+var form_login
+var secret
+var server_url
+var saved_profiles=[]
+var muted=false
+var controls={"กระเป๋า":KEY_I,"ค่าพลัง":KEY_H,"สกิล":KEY_K,"เควสต์":KEY_Q,"แผนที่":KEY_M,"คอมโบ":KEY_C,"ปาร์ตี้":KEY_P,"กิล":KEY_G}
+
+func skin(bg,edge="",r=12,pad=8):
+	var box=StyleBoxFlat.new()
+	box.bg_color=Color(bg)
+	box.set_corner_radius_all(r)
+	box.set_content_margin_all(pad)
+	if edge: box.border_color=Color(edge);box.set_border_width_all(1)
+	return box
+
+func place(obj,x,y,w,h):
+	ui.add_child(obj)
+	if x<0: obj.anchor_left=1;obj.anchor_right=1
+	if y<0: obj.anchor_top=1;obj.anchor_bottom=1
+	obj.offset_left=x
+	obj.offset_top=y
+	obj.offset_right=x+w
+	obj.offset_bottom=y+h
+	return obj
+
+func panel(x,y,w,h,bg=INK):
+	var a=place(PanelContainer.new(),x,y,w,h)
+	a.add_theme_stylebox_override("panel",skin(bg,"486374",16,14))
+	return a
+
+func column(root,gap=7):
+	var v=VBoxContainer.new()
+	root.add_child(v)
+	v.add_theme_constant_override("separation",gap)
+	return v
+
+func row(root,gap=7):
+	var h=HBoxContainer.new()
+	root.add_child(h)
+	h.add_theme_constant_override("separation",gap)
+	return h
+
+func label_ui(root,caption,sz=20,color=WHITE,wrap=false):
+	var l=Label.new()
+	if root: root.add_child(l)
+	l.text=caption
+	l.add_theme_font_size_override("font_size",sz)
+	l.add_theme_color_override("font_color",Color(color))
+	l.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	if wrap: l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	return l
+
+func button(root,caption,fn,w=0,accent=0):
+	var b=Button.new()
+	if root: root.add_child(b)
+	b.text=caption
+	b.custom_minimum_size=Vector2(w,44)
+	b.focus_mode=Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size",18)
+	var bg=["1e4051","dca858","19796f","793a42"][accent]
+	var fg="132835" if accent==1 else WHITE
+	b.add_theme_color_override("font_color",Color(fg))
+	b.add_theme_stylebox_override("normal",skin(bg,"f6d78b" if accent==1 else "53808b",10,7))
+	b.add_theme_stylebox_override("hover",skin("387283","c2dddc",10,7))
+	b.add_theme_stylebox_override("pressed",skin("348f84","d8ffdf",10,7))
+	b.pressed.connect(fn)
+	return b
+
+func entry(root,hint="",init=""):
+	var e=LineEdit.new()
+	root.add_child(e)
+	e.placeholder_text=hint
+	e.text=init
+	e.custom_minimum_size=Vector2(115,46)
+	e.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	e.add_theme_font_size_override("font_size",19)
+	e.add_theme_stylebox_override("normal",skin("0a1d2c","507987"))
+	return e
+
+func scroller(root):
+	var box=ScrollContainer.new()
+	root.add_child(box)
+	box.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	box.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	box.follow_focus=true
+	var v=column(box)
+	v.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	current_scroll=box
+	return v
+
+func clear_ui():
+	for node in ui.get_children():
+		ui.remove_child(node)
+		node.queue_free()
+	holder=null
+	notice=null
+	tip=null
+	panel_kind=""
+	touch_start.clear()
+	touch_pos.clear()
+	axis=Vector2.ZERO
+	joy_id=-2
+	drag=-2
+
+func toast(s):
+	if is_instance_valid(notice):
+		notice.text=str(s)
+		notice.show()
+		toast_until=Time.get_ticks_msec()+3200
+
+func notify_area():
+	notice=label_ui(null,"",18,GOLD)
+	notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	notice.add_theme_stylebox_override("normal",skin("112436e6","466577",10,5))
+	place(notice,(get_viewport().get_visible_rect().size.x-540)/2,95,540,38)
+	notice.hide()
+
+func init_shell():
+	add_child(layer)
+	layer.add_child(ui)
+	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var theme=Theme.new()
+	theme.default_font=font
+	theme.default_font_size=18
+	ui.theme=theme
+	var l=label_ui(null,"กำลังเปิดประตูสู่ผืนไพร…",30,GOLD)
+	place(l,55,275,680,68)
+	await get_tree().process_frame
+	load_local()
+	show_page("login")
+
+func load_local():
+	g=preload("res://scripts/core/game.gd").new()
+	for path in [SAVE,SAVE+".old"]:
+		if FileAccess.file_exists(path):
+			var f=FileAccess.open(path,FileAccess.READ)
+			var state=f.get_var(false) if f else null
+			if state is Dictionary and state.has("chars"):
+				g.restore(state)
+				saved_profiles=state.get("profiles",[])
+				break
+	if not g.mobs: g.populate()
+	if saved_profiles: account=saved_profiles.back()
+
+func persist():
+	if online: return
+	var f=FileAccess.open(SAVE+".tmp",FileAccess.WRITE)
+	if not f: toast("บันทึกไม่สำเร็จ");return
+	var data=g.snapshot()
+	data.profiles=saved_profiles
+	f.store_var(data,false)
+	f.flush()
+	f.close()
+	var folder=DirAccess.open("user://")
+	if folder.file_exists("sandbox_v1.dat"): folder.rename("sandbox_v1.dat","sandbox_v1.dat.old")
+	folder.rename("sandbox_v1.dat.tmp","sandbox_v1.dat")
+
+func show_page(key):
+	page=key
+	clear_ui()
+	if key=="play": build_hud();return
+	for actor in actors.values(): actor.hide()
+	pool.append_array(actors.values())
+	actors.clear()
+	var card=panel(50,40,474,568,"0c2335f7")
+	var v=column(card,10)
+	label_ui(v,"C R O S S   S T U D I O    /    01",16,TEAL)
+	label_ui(v,"สามวัยพิชิตอสูร",42,GOLD)
+	var box=scroller(v)
+	match key:
+		"login":
+			label_ui(box,"โปรไฟล์ทดสอบ • บันทึกในเครื่องนี้",20)
+			form_login=entry(box,"ชื่อโปรไฟล์",account if account else "นักเดินทาง")
+			button(box,"เริ่มผจญภัย",local_login,0,1)
+			button(box,"เข้าสู่ระบบออนไลน์",show_page.bind("auth"),0,2)
+			label_ui(box,"เล่นแนวนอน  •  เดินทางด้วยจอยหรือ WASD\nใช้ชื่อโปรไฟล์เดิมเพื่อกลับมาเล่นต่อ",17,"b5cece",true)
+		"auth":
+			label_ui(box,"เชื่อมต่อเซิร์ฟเวอร์ส่วนตัว",21)
+			server_url=entry(box,"ที่อยู่เซิร์ฟเวอร์ wss://")
+			form_login=entry(box,"บัญชีผู้เล่น")
+			secret=entry(box,"รหัสผ่านอย่างน้อย 10 ตัว")
+			secret.secret=true
+			var h=row(box)
+			button(h,"เข้าสู่ระบบ",connect_online.bind(false),148,1)
+			button(h,"สมัครสมาชิก",connect_online.bind(true),142,2)
+			button(h,"กลับ",show_page.bind("login"))
+		"world":
+			label_ui(box,"เลือกเซิร์ฟเวอร์",25)
+			button(box,"ป่าศักดิ์สิทธิ์ • ออนไลน์" if online else "ป่าศักดิ์สิทธิ์ • ทดสอบในเครื่อง",show_page.bind("select"),0,1)
+			button(box,"ออกจากบัญชี",logout)
+		"select":
+			label_ui(box,"เลือกตัวละคร",25)
+			var n=0
+			for id in g.chars:
+				var u=g.chars[id]
+				if u.account!=account: continue
+				n+=1
+				look=u.look.duplicate()
+				button(box,"%s   ·   ระดับ %d   %s"%[u.name,u.level,d.classes[u.job].name],enter.bind(id),0,2)
+			if n<d.balance.slots: button(box,"+  สร้างตัวละคร",show_page.bind("create"),0,1)
+			button(box,"กลับ",show_page.bind("world"))
+		"create":
+			var txt=entry(box,"ชื่อตัวละคร 2–18 ตัว",nickname)
+			txt.max_length=18
+			txt.text_changed.connect(func(t): nickname=t)
+			for i in 5:
+				var h=row(box)
+				label_ui(h,["เพศ","ทรงผม","สีผม","สีผิว","ใบหน้า"][i],19).custom_minimum_size.x=95
+				for j in [2,4,5,4,3][i]:
+					button(h,["ชาย","หญิง"][j] if i==0 else str(j+1),choose_look.bind(i,j),52,2 if look[i]==j else 0)
+			var h=row(box)
+			button(h,"ยืนยันสร้าง",create_hero.bind(txt),220,1)
+			button(h,"ย้อนกลับ",show_page.bind("select"),135)
+	var hint=label_ui(null,"ลากเพื่อหมุน  •  เลื่อนเพื่อซูม",18)
+	hint.add_theme_stylebox_override("normal",skin("122c3acc"))
+	place(hint,-349,-68,278,43)
+	notify_area()
+	notice.position=Vector2(530,32)
+
+func choose_look(i,j):
+	look[i]=j
+	show_page("create")
+
+func local_login():
+	account=form_login.text.strip_edges().left(28)
+	if not account: toast("กรอกชื่อโปรไฟล์");return
+	if not account in saved_profiles: saved_profiles.append(account)
+	persist()
+	show_page("world")
+
+func create_hero(txt):
+	if online: send({"op":"create","a":txt.text,"look":look});return
+	var id=g.create(account,txt.text,look.duplicate())
+	if not id: toast("ชื่อนี้ซ้ำหรือไม่ถูกต้อง");return
+	persist()
+	enter(id)
+
+func enter(id):
+	if online: send({"op":"enter","a":id});return
+	p=g.chars[id]
+	g.active[id]=true
+	p.move=Vector2.ZERO
+	show_page("play")
+
+func logout():
+	if online:
+		if socket: socket.close()
+		socket=null
+		online=false
+		remote_active=false
+		p={}
+		load_local()
+	else:
+		if p:
+			g.close_trade(p.id)
+			g.stalls.erase(p.id)
+			p.move=Vector2.ZERO
+		g.active.clear()
+		persist()
+		p={}
+	goal=""
+	route.clear()
+	show_page("login")
+
+func connect_online(register):
+	var url=server_url.text.strip_edges()
+	if not (url.begins_with("wss://") or url.begins_with("ws://127.0.0.1:")): toast("ต้องใช้ wss://");return
+	socket=WebSocketPeer.new()
+	socket.inbound_buffer_size=2097152
+	socket.outbound_buffer_size=65536
+	if socket.connect_to_url(url)!=OK: socket=null;toast("เชื่อมต่อไม่ได้");return
+	account=form_login.text.strip_edges()
+	remote_active=false
+	online=true
+	set_meta("register",register)
+	toast("กำลังเชื่อมต่อ…")
+
+func send(data):
+	if socket and socket.get_ready_state()==WebSocketPeer.STATE_OPEN: socket.send_text(JSON.stringify(data))
+
+func net_poll():
+	if not socket: return
+	socket.poll()
+	if socket.get_ready_state()==WebSocketPeer.STATE_CLOSED:
+		var why=socket.get_close_reason()
+		logout()
+		toast(why if why else "ขาดการเชื่อมต่อ")
+		return
+	if socket.get_ready_state()!=WebSocketPeer.STATE_OPEN: return
+	if not remote_active:
+		send({"op":"register" if get_meta("register") else "login","name":account,"password":secret.text})
+		secret.clear()
+		remote_active=true
+	while socket.get_available_packet_count():
+		var packet=Marshalls.base64_to_variant(socket.get_packet().get_string_from_utf8(),false)
+		if not packet is Dictionary: continue
+		if "error" in packet: toast(packet.error);continue
+		if "lobby" in packet:
+			g=preload("res://scripts/core/game.gd").new()
+			g.chars=packet.lobby
+			show_page("world")
+			continue
+		for k in ["chars","active","mobs","loot","events","groups","guilds","trades","stalls","chat","fort","gm","now"]:
+			g.set(k,packet[k])
+		p=g.chars[packet.id]
+		if page!="play": show_page("play")
+		if packet.get("msg",""): toast(packet.msg)
+		if pending_ui and packet.get("ack",false):
+			pending_ui=false
+			refresh_panel()
+
+func action(op,a="",b=0,c=""):
+	if online:
+		send({"op":op,"a":str(a),"b":int(b),"c":str(c)})
+		if panel_kind: pending_ui=true
+		return
+	var result=g.command(p,op,str(a),int(b),str(c))
+	if result!=g.OK: toast(result)
+	if op not in ["target","attack","skill","combo","walk","dash"]:
+		persist()
+		refresh_panel()
+
+func build_hud(): pass
+func refresh_panel(): pass

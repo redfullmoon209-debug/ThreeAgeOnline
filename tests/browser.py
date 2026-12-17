@@ -1,0 +1,80 @@
+"""Chrome via real mouse/touch events. Only an opt-in read-only QA surface is used."""
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+from functools import partial
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+import threading, time, json, os
+out=Path('/tmp/results')
+out.mkdir(exist_ok=True)
+srv=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory='build'))
+threading.Thread(target=srv.serve_forever,daemon=True).start()
+url=os.getenv('SITE',f'http://127.0.0.1:{srv.server_port}/')+'?qa=1'
+def test(browser,mobile):
+    size=(960,540) if mobile else (1280,720)
+    ctx=browser.new_context(viewport=dict(zip(['width','height'],size)),has_touch=mobile,is_mobile=mobile)
+    page=ctx.new_page()
+    page.set_default_timeout(80000)
+    errors=[]
+    tag='touch' if mobile else 'desktop'
+    page.on('console',lambda m: errors.append(m.text[:400]) if 'SCRIPT ERROR' in m.text or m.type=='error' else None)
+    page.on('pageerror',lambda err:errors.append(str(err)))
+    def state():return page.evaluate('window.threeAgeQA')
+    def wait(expr):page.wait_for_function('window.threeAgeQA && ('+expr.replace('v.','window.threeAgeQA.')+')')
+    def hit(key):
+        page.wait_for_function('key=>Object.keys(window.threeAgeQA.buttons).some(k=>k.startsWith(key))',arg=key)
+        val=next(x for k,x in state()['buttons'].items() if k.startswith(key))
+        x,y=[a*b for a,b in zip(val,size)]
+        (page.touchscreen.tap if mobile else page.mouse.click)(x,y)
+        page.wait_for_timeout(500)
+    def enter(new=True):
+        wait("v.page=='login'")
+        hit('เริ่มผจญภัย')
+        hit('ป่าศักดิ์สิทธิ์')
+        if new:
+            hit('+  สร้าง')
+            hit('input')
+            page.keyboard.type('Nara')
+            hit('ยืนยันสร้าง')
+        else: hit('Nara')
+        wait("v.page=='play'")
+    try:
+        t=time.monotonic()
+        page.goto(url)
+        wait("v.page=='login'")
+        print('loading',tag,time.monotonic()-t,flush=True)
+        enter()
+        page.screenshot(path=out/(tag+'-town.png'))
+        if mobile:
+            session=ctx.new_cdp_session(page)
+            for kind,pts in [('touchStart',[(101,442)]),('touchMove',[(101,395)]),('touchEnd',[])]:
+                session.send('Input.dispatchTouchEvent',dict(type=kind,touchPoints=[dict(x=x,y=y) for x,y in pts]))
+                page.wait_for_timeout(600)
+        else:
+            page.keyboard.down('w');page.wait_for_timeout(900);page.keyboard.up('w')
+            page.mouse.move(650,330);page.mouse.down();page.mouse.move(740,335,steps=6);page.mouse.up()
+            page.mouse.wheel(0,140)
+            wait('v.yaw!=0 && v.zoom!=7.7')
+        wait("v.z < -0.1")
+        hit('โจมตี')
+        wait('v.attack || v.kills>0')
+        hit('1\n')
+        wait("v.kills>=1 && v.xp>0 && v.gold>2200")
+        hit('เก็บของ')
+        last=state()
+        print(tag,{k:v for k,v in last.items() if k!='buttons'},flush=True)
+        page.screenshot(path=out/(tag+'-hunt.png'))
+        hit('กระเป๋า');wait("v.panel=='กระเป๋า'");hit('ปิด')
+        page.wait_for_timeout(1600)
+        page.reload()
+        enter(False)
+        assert state()['xp']==last['xp']
+        assert not any('SCRIPT ERROR' in e for e in errors),errors
+    finally:
+        page.screenshot(path=out/(tag+'-last.png'))
+        print(tag,'errors',errors[:5],'last state',str(state())[:1100],flush=True)
+        ctx.close()
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(channel='chrome',args=['--enable-unsafe-swiftshader','--use-angle=swiftshader'])
+    for mobile in (False,True):test(browser,mobile)
+    browser.close()
+srv.shutdown()
