@@ -19,6 +19,8 @@
 python3 tools/generate.py
 godot --headless --editor --import
 godot --headless -s tests/run.gd
+godot --headless -s tests/encounters.gd
+godot --headless -s tests/gm.gd
 XDG_DATA_HOME=$(mktemp -d) godot --headless -s tests/ui.gd
 godot --headless -s tests/journey.gd
 godot --headless -s tests/balance.gd

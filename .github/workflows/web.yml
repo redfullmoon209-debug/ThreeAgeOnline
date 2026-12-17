@@ -33,6 +33,9 @@ jobs:
           git diff --exit-code data/
           godot --headless --editor --import 2>&1 | tee /tmp/check.log
           godot --headless -s tests/run.gd 2>&1 | tee -a /tmp/check.log
+          godot --headless -s tests/gm.gd 2>&1 | tee -a /tmp/check.log
+          godot --headless -s tests/save.gd 2>&1 | tee -a /tmp/check.log
+          godot --headless -s tests/encounters.gd 2>&1 | tee -a /tmp/check.log
           XDG_DATA_HOME=$(mktemp -d) godot --headless -s tests/ui.gd 2>&1 | tee -a /tmp/check.log
           pip install websockets==16.0
           python3 tests/online.py 2>&1 | tee -a /tmp/check.log

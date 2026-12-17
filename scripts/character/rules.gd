@@ -37,6 +37,7 @@ func restore(data):
 	for p in chars.values():
 		p.move=Vector2.ZERO
 		p.pending=[]
+		p.attack=false
 		p.queue=[]
 		p.target=""
 

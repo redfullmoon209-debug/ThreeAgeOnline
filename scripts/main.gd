@@ -52,7 +52,10 @@ func _process(dt):
 				g.tick(.05)
 				step_timer-=.05
 			save_timer+=dt
-			if save_timer>=5: persist();save_timer=0
+			if p.kills!=last_kills or save_timer>=5:
+				last_kills=p.kills
+				persist()
+				save_timer=0
 		refresh_time-=dt
 		if refresh_time<=0:
 			hud_refresh()
@@ -173,5 +176,5 @@ func observe(dt):
 	var buttons_at={}
 	buttons(ui,buttons_at)
 	var v={"page":page,"buttons":buttons_at,"fps":Engine.get_frames_per_second(),"memory":OS.get_static_memory_usage(),"yaw":yaw,"zoom":zoom,"panel":panel_kind}
-	if p: v.merge({"x":p.pos.x,"z":p.pos.y,"xp":p.xp,"gold":p.gold,"hp":p.hp,"kills":p.kills,"skill":p.master.size(),"bag":p.bag.size(),"attack":p.attack,"target":p.target,"has_drop":not g.loot.is_empty()})
+	if p: v.merge({"x":p.pos.x,"z":p.pos.y,"xp":p.xp,"gold":p.gold,"hp":p.hp,"kills":p.kills,"skill":p.master.size(),"bag":p.bag.size(),"attack":p.attack,"target":p.target,"has_drop":not g.loot.is_empty(),"save_error":save_error})
 	JavaScriptBridge.eval("window.threeAgeQA="+JSON.stringify(v),true)

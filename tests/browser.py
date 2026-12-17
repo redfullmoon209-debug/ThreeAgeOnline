@@ -58,17 +58,19 @@ def test(browser,mobile):
         wait("v.z < -0.1")
         hit('1\n')
         wait('v.skill>0')
-        hit('โจมตี')
+        if not state()['kills']:hit('โจมตี')
         wait("v.kills>=1 && v.xp>0 && v.gold>2200")
         hit('เก็บของ')
         last=state()
         print(tag,{k:v for k,v in last.items() if k!='buttons'},flush=True)
         page.screenshot(path=out/(tag+'-hunt.png'))
         hit('กระเป๋า');wait("v.panel=='กระเป๋า'");hit('ปิด')
-        page.wait_for_timeout(1600)
         page.reload()
         enter(False)
-        assert state()['xp']==last['xp']
+        restored=state()
+        print('restore xp/gold/kills',[(key,last[key],restored[key]) for key in ('xp','gold','kills')],flush=True)
+        assert not restored.get('save_error')
+        assert all(restored[key]==last[key] for key in ('xp','gold','kills'))
         assert not any('SCRIPT ERROR' in e or 'can_process' in e for e in errors),errors
         print('PASS full hunt and restore',tag,flush=True)
         if os.getenv('SITE') and not mobile:
@@ -108,6 +110,6 @@ def test(browser,mobile):
         ctx.close()
 with sync_playwright() as pw:
     browser=pw.chromium.launch(channel='chrome',args=['--enable-unsafe-swiftshader','--use-angle=swiftshader'])
-    for mobile in (False,True):test(browser,mobile)
+    for mobile in (True,False):test(browser,mobile)
     browser.close()
 srv.shutdown()

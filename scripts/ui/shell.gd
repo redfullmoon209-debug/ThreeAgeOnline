@@ -1,4 +1,8 @@
 extends "res://scripts/ui/field.gd"
+# One atomic origin-local write for Web. IndexedDB sync may lag behind a page reload.
+const BrowserSave=preload("res://scripts/core/browser_save.gd")
+var last_kills=-1
+var save_error=false
 const SAVE="user://sandbox_v1.dat"
 const INK="102637f5"
 const GOLD="f3d599"
@@ -196,6 +200,14 @@ func init_shell():
 
 func load_local():
 	g=preload("res://scripts/core/game.gd").new()
+	if OS.has_feature("web"):
+		var browser_state=BrowserSave.read()
+		if browser_state:
+			g.restore(browser_state)
+			saved_profiles=browser_state.get("profiles",[])
+			if saved_profiles:account=saved_profiles.back()
+			return
+	# Migrate older Web saves once if the browser still has the original user:// file.
 	for path in [SAVE,SAVE+".old"]:
 		if FileAccess.file_exists(path):
 			var f=FileAccess.open(path,FileAccess.READ)
@@ -209,10 +221,14 @@ func load_local():
 
 func persist():
 	if online: return
-	var f=FileAccess.open(SAVE+".tmp",FileAccess.WRITE)
-	if not f: toast("บันทึกไม่สำเร็จ");return
 	var data=g.snapshot()
 	data.profiles=saved_profiles
+	if OS.has_feature("web"):
+		save_error=not BrowserSave.write(data)
+		if save_error:toast("บันทึกไม่ได้ โปรดเปิดพื้นที่จัดเก็บเว็บไซต์")
+		return
+	var f=FileAccess.open(SAVE+".tmp",FileAccess.WRITE)
+	if not f: toast("บันทึกไม่สำเร็จ");return
 	f.store_var(data,false)
 	f.flush()
 	f.close()
