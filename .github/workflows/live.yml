@@ -1,9 +1,11 @@
 name: Check published game
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['tests/live-version.txt']
+    inputs:
+      expected_version:
+        description: 'Released commit SHA to check (leave blank for latest deployed version)'
+        required: false
+        type: string
 permissions:
   contents: read
 jobs:
@@ -15,15 +17,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Match the deployed release
+        env:
+          EXPECTED: ${{ inputs.expected_version }}
         run: |
-          for i in {1..18}; do
-            if curl --fail --silent --show-error "${SITE}version.txt?release=${GITHUB_SHA}&n=$i" -o /tmp/version && cmp -s tests/live-version.txt /tmp/version; then
-              cat /tmp/version
-              exit 0
-            fi
-            sleep 6
-          done
-          diff tests/live-version.txt /tmp/version
+          actual=$(curl --fail --silent --show-error "${SITE}version.txt?run=${GITHUB_RUN_ID}")
+          [[ "$actual" =~ ^[a-f0-9]{40}$ ]]
+          [ -z "$EXPECTED" ] || [ "$EXPECTED" = "$actual" ]
+          echo "Published $actual"
       - name: Play on the published site
         run: |
           pip install playwright

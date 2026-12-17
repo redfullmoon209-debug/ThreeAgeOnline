@@ -5,7 +5,7 @@
 [เปิดเกมผ่าน GitHub Pages](https://redfullmoon209-debug.github.io/ThreeAgeOnline/) · [สถานะล่าสุด](docs/PROGRESS.md) · [ผลทดสอบ](docs/TEST_REPORT.md) · [สมดุล](docs/BALANCE_REPORT.md)
 
 ## เริ่มเล่น
-เลือกโปรไฟล์ทดสอบในเครื่อง → เริ่มผจญภัย → ป่าศักดิ์สิทธิ์ → สร้างตัวละคร เลือกทรงผม สีผม ผิว ใบหน้า ตั้งชื่ออย่างน้อย 2 ตัว แล้วยืนยัน ข้อมูลอยู่ในเบราว์เซอร์และโปรไฟล์เดิม หลีกเลี่ยงหน้าต่างไม่ระบุตัวตน การล้างข้อมูลเว็บไซต์จะลบเซฟทดสอบ
+ใช้ Chrome ที่รองรับ WebGL 2 เลือกโปรไฟล์ทดสอบในเครื่อง → เริ่มผจญภัย → ป่าศักดิ์สิทธิ์ → สร้างตัวละคร เลือกทรงผม สีผม ผิว ใบหน้า ตั้งชื่ออย่างน้อย 2 ตัว แล้วยืนยัน ข้อมูลอยู่ในเบราว์เซอร์และโปรไฟล์เดิม หลีกเลี่ยงหน้าต่างไม่ระบุตัวตน การล้างข้อมูลเว็บไซต์จะลบเซฟทดสอบ
 
 - กดสกิลแรกเพื่อเดินเข้าระยะ แล้วใช้โจมตีเพื่อตีต่อเนื่อง กดเก็บของเมื่ออยู่ใกล้จุดดรอป
 - ปุ่มแผนที่นำทางไปจุดฟาร์มหรือ NPC ใช้ร้านค้าและคลังเมื่อเดินถึงแล้ว ถอดชิ้นที่จะตีบวกก่อนคุยกับปรมาจารย์
@@ -22,6 +22,7 @@ godot --headless -s tests/save.gd
 godot --headless --editor --import
 godot --headless -s tests/run.gd
 godot --headless -s tests/encounters.gd
+godot --headless -s tests/companions.gd
 godot --headless -s tests/gm.gd
 XDG_DATA_HOME=$(mktemp -d) godot --headless -s tests/ui.gd
 godot --headless -s tests/journey.gd
@@ -29,3 +30,5 @@ godot --headless -s tests/balance.gd
 python3 tests/online.py
 ```
 การทดสอบ UI ต้องแยกพื้นที่บันทึกออกจากเซฟจริง ตัวอย่างข้างต้นใช้ Linux เปลี่ยน release.txt เฉพาะเมื่อรวมงานพร้อมสร้าง Web เพื่อเรียก .github/workflows/web.yml
+
+หากต้องการทดสอบเฉพาะหน้าเว็บที่เผยแพร่แล้ว ใช้ Actions → Check published game → Run workflow ใส่เลขคอมมิต 40 หลักเมื่อต้องการตรวจรุ่นเฉพาะ งานนี้ไม่สร้างเกมใหม่
