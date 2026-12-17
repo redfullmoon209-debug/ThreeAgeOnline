@@ -173,5 +173,5 @@ func observe(dt):
 	var buttons_at={}
 	buttons(ui,buttons_at)
 	var v={"page":page,"buttons":buttons_at,"fps":Engine.get_frames_per_second(),"memory":OS.get_static_memory_usage(),"yaw":yaw,"zoom":zoom,"panel":panel_kind}
-	if p: v.merge({"x":p.pos.x,"z":p.pos.y,"xp":p.xp,"gold":p.gold,"hp":p.hp,"kills":p.kills,"skill":p.master.size(),"bag":p.bag.size(),"attack":p.attack})
+	if p: v.merge({"x":p.pos.x,"z":p.pos.y,"xp":p.xp,"gold":p.gold,"hp":p.hp,"kills":p.kills,"skill":p.master.size(),"bag":p.bag.size(),"attack":p.attack,"target":p.target,"has_drop":not g.loot.is_empty()})
 	JavaScriptBridge.eval("window.threeAgeQA="+JSON.stringify(v),true)

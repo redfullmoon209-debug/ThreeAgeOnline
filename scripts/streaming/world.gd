@@ -26,7 +26,11 @@ func spawn(id,a,m,spot):
 func brain(t,dt,players):
 	var a=d.monsters.get(t.base,d.bosses.get(t.base))
 	if t.hp<=0:
-		if t.ready<=now: spawn(t.id,a,t.map,t.home)
+		if t.ready<=now:
+			spawn(t.id,a,t.map,t.home)
+			if t.rank==4:
+				mobs[t.id].hp=a.hp
+				mobs[t.id].ready=0
 		return
 	var target={}
 	var top=-1

@@ -25,6 +25,15 @@ func snapshot():
 func restore(data):
 	for key in ["chars","mobs","loot","groups","guilds","fort","seq"]:
 		if data.has(key): set(key,data[key])
+	for t in mobs.values():
+		var base=t.get("base","")
+		var record=d.monsters.get(base,d.bosses.get(base))
+		if record:
+			t.level=record.level
+			t.defense=record.defense
+			t.element=record.element
+			t.hp=ceil(t.hp*float(record.hp)/t.maxhp)
+			t.maxhp=record.hp
 	for p in chars.values():
 		p.move=Vector2.ZERO
 		p.pending=[]

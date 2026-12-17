@@ -3,6 +3,7 @@ var next_tip=""
 var press_time=0
 var map_hint
 var last_note=""
+var planned_skill=""
 var started=0
 var start_xp=0
 var start_gold=0
@@ -17,6 +18,7 @@ func hud_button(text,x,y,w,h,fn,accent=0):
 
 func build_hud():
 	var width=get_viewport().get_visible_rect().size.x
+	if p.keys: controls=p.keys.duplicate()
 	started=g.now
 	start_xp=p.xp
 	start_gold=p.gold
@@ -94,8 +96,15 @@ func quick_potion():
 
 func quick(i):
 	if p.hot[i]:
-		if not p.target and not d.skills[p.hot[i]].utility: select_near()
-		action("skill",p.hot[i])
+		var s=d.skills[p.hot[i]]
+		if not s.utility:
+			var t=g.entity(p.target)
+			if not t or t.hp<=0 or t.map!=p.map: t=g.entity(select_near())
+			if t and (t.pos.distance_to(p.pos)>s.reach or (g.safe(p) and t.get("rank",0)>=0)):
+				guide(t.id,true)
+				planned_skill=s.id
+				return
+		action("skill",s.id)
 	else: open_panel("สกิล")
 
 func toggle_lock():
@@ -132,6 +141,7 @@ func guide(id,attack=false):
 	close_panel()
 	goal=id
 	auto_fight=attack
+	planned_skill=""
 	route.clear()
 
 func talk():
@@ -261,14 +271,20 @@ func navigate():
 		var loc=d.spawn_points[goal.substr(1)]
 		dest=Vector2(loc.x,loc.z)
 	else: goal="";return Vector2.ZERO
-	var mindist=2.35 if npc_target else max(1.8,g.stats(p).reach-1) if auto_fight else 2.0
+	var reach=d.skills[planned_skill].reach if planned_skill else g.stats(p).reach
+	var mindist=2.35 if npc_target else max(1.8,reach-1) if auto_fight else 2.0
 	if p.pos.distance_to(dest)<mindist and (not auto_fight or not g.safe(p) or t.get("rank",0)<0):
 		var old=goal
 		goal=""
 		if old=="exit": talk()
 		elif npc_target: visit(int(old.get_slice("_",1)))
-		elif auto_fight: action("attack")
+		elif auto_fight:
+			if planned_skill:
+				action("skill",planned_skill)
+				planned_skill=""
+			else: action("attack")
 		return Vector2.ZERO
+	if p.pos.distance_to(dest)<3: return p.pos.direction_to(dest)
 	if not route or route[-1].distance_to(dest)>26:
 		route=Array(terrain.route(p.pos,dest))
 	while route and route[0].distance_to(p.pos)<1.2:route.pop_front()

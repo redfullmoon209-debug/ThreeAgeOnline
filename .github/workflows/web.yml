@@ -33,9 +33,15 @@ jobs:
           git diff --exit-code data/
           godot --headless --editor --import 2>&1 | tee /tmp/check.log
           godot --headless -s tests/run.gd 2>&1 | tee -a /tmp/check.log
+          XDG_DATA_HOME=$(mktemp -d) godot --headless -s tests/ui.gd 2>&1 | tee -a /tmp/check.log
+          pip install websockets==16.0
+          python3 tests/online.py 2>&1 | tee -a /tmp/check.log
           ! grep -E 'SCRIPT ERROR|^ERROR:' /tmp/check.log
       - name: Export
-        run: godot --headless --export-release Web build/index.html
+        run: |
+          godot --headless --export-release Web build/index.html
+          echo "$GITHUB_SHA" > build/version.txt
+          touch build/.nojekyll
       - uses: actions/upload-artifact@v4
         with:
           name: ThreeAgeOnline-web
@@ -63,7 +69,5 @@ jobs:
       url: ${{ steps.publish.outputs.page_url }}
     steps:
       - uses: actions/configure-pages@v5
-        with:
-          enablement: true
       - uses: actions/deploy-pages@v4
         id: publish

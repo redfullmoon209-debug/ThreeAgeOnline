@@ -55,9 +55,9 @@ def test(browser,mobile):
             page.mouse.wheel(0,140)
             wait('v.yaw!=0 && v.zoom!=7.7')
         wait("v.z < -0.1")
-        hit('โจมตี')
-        wait('v.attack || v.kills>0')
         hit('1\n')
+        wait('v.skill>0')
+        hit('โจมตี')
         wait("v.kills>=1 && v.xp>0 && v.gold>2200")
         hit('เก็บของ')
         last=state()
@@ -68,7 +68,7 @@ def test(browser,mobile):
         page.reload()
         enter(False)
         assert state()['xp']==last['xp']
-        assert not any('SCRIPT ERROR' in e for e in errors),errors
+        assert not any('SCRIPT ERROR' in e or 'can_process' in e for e in errors),errors
     finally:
         page.screenshot(path=out/(tag+'-last.png'))
         print(tag,'errors',errors[:5],'last state',str(state())[:1100],flush=True)
