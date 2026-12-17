@@ -1,0 +1,21 @@
+config_version=5
+[application]
+config/name="สามวัยพิชิตอสูร"
+config/features=PackedStringArray("4.4", "GL Compatibility")
+run/main_scene="res://scenes/main.tscn"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="CrossStudio/ThreeAgeOnline"
+[display]
+window/size/viewport_width=1152
+window/size/viewport_height=648
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=0
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/default_filters/use_nearest_mipmap_filter=false
+[physics]
+common/physics_ticks_per_second=30
+[input_devices]
+pointing/emulate_mouse_from_touch=true

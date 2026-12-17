@@ -1,0 +1,7 @@
+.godot/
+build/
+*.tmp
+*.sqlite*
+__pycache__/
+.env
+*.log
