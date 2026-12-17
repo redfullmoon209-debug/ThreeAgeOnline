@@ -1,0 +1,188 @@
+extends "res://scripts/combat/battle.gd"
+var slow=0.0
+var announcement=-1
+
+func populate():
+	for key in d.spawn_points:
+		var loc=d.spawn_points[key]
+		if key.begins_with("n"): continue
+		var point=Vector2(loc.x,loc.z)
+		var base=loc.get("base",key)
+		if key.begins_with("d"):
+			var rank=int(key.right(1))
+			mobs[key]={"id":key,"map":loc.map,"rank":-1-rank,"name":["หุ่นอสูร","หุ่นบอส","หุ่นประลอง"][rank],"level":1,"pos":point,"home":point,"hp":50000000,"maxhp":50000000,"defense":[18,60000,960000][rank],"element":0,"buff":{},"threat":{},"warn":0,"ready":0}
+			continue
+		var a=d.monsters.get(base,d.bosses.get(base))
+		var copies=3*d.maps[loc.map].density if a.rank<2 else d.maps[loc.map].density
+		for i in copies:
+			var spot=point+Vector2(3*(i%3-1),4*floor(i/3.0)) if copies>1 else point
+			spawn(key+"_"+str(i),a,loc.map,spot)
+
+func spawn(id,a,m,spot):
+	var today=floor((now+25200)/86400)*86400+46800
+	var wait=a.rank==4 and now<today
+	mobs[id]={"id":id,"base":a.id,"name":a.name,"map":m,"rank":a.rank,"level":a.level,"pos":spot,"home":spot,"hp":0 if wait else a.hp,"maxhp":a.hp,"defense":a.defense,"element":a.element,"buff":{},"threat":{},"warn":0,"ready":today if wait else 0,"next":0,"aim":spot,"patrol":spot}
+
+func brain(t,dt,players):
+	var a=d.monsters.get(t.base,d.bosses.get(t.base))
+	if t.hp<=0:
+		if t.ready<=now: spawn(t.id,a,t.map,t.home)
+		return
+	var target={}
+	var top=-1
+	var near=false
+	for p in players:
+		var dist=t.pos.distance_to(p.pos)
+		if dist<38: near=true
+		if p.hp<=0 or safe(p) or p.pos.distance_to(t.home)>25 or dist>26:
+			t.threat.erase(p.id)
+			continue
+		if dist<a.aggro and not p.id in t.threat: t.threat[p.id]=0
+		if t.threat.get(p.id,-1)>top:
+			target=p
+			top=t.threat[p.id]
+	if not near and not t.threat: return
+	if buff(t,"stun"): t.warn=0;return
+	if t.warn:
+		if now>=t.warn:
+			for p in players:
+				if p.hp>0 and not safe(p) and p.pos.distance_to(t.aim)<5.5: hit_player(t,p,2.4)
+			t.warn=0
+			t.next=now+1
+		return
+	var dest=t.home
+	var speed=a.speed
+	if target:
+		dest=target.pos
+		if t.pos.distance_to(dest)<=a.reach+.25:
+			if t.next<=now:
+				if t.rank>=3 and now>=t.get("heavy",0):
+					t.warn=now+1.65
+					t.aim=dest
+					t.heavy=now+8
+				else:
+					hit_player(t,target,1.45 if t.rank>=2 and randf()<.2 else 1.0)
+					t.next=now+1.6
+			return
+	else:
+		t.threat.clear()
+		if t.pos.distance_to(t.home)<4:
+			if randf()<dt*.16: t.patrol=t.home+Vector2.RIGHT.rotated(randf()*TAU)*randf_range(.6,3.2)
+			dest=t.patrol
+			speed*=.35
+		else: speed*=1.5
+	if buff(t,"root"): return
+	if buff(t,"ice") or buff(t,"frost") or buff(t,"weaken"): speed*=.48
+	var next=t.pos.move_toward(dest,speed*dt)
+	if next.length()>d.maps[t.map].safe: t.pos=next
+
+func hit_player(t,p,f):
+	var v=stats(p)
+	var a=d.monsters.get(t.base,d.bosses.get(t.base))
+	t.anim_end=now+.36
+	if buff(p,"evade") or randf()<v.evade: p.buff.erase("evade");return
+	var raw=a.atk*f*randf_range(.93,1.07)*(.72 if buff(t,"weaken") else 1.0)
+	var armor=randi_range(v.dlo,v.dhi)
+	var dmg=roundi(raw*v.reduce*factor(t.element,v.resist)/(1+armor/(140.0*t.level*t.level))*(.65 if buff(p,"guard") else 1))
+	danger(p,dmg)
+	events.append([t.id,p.id,dmg,"hurt",false])
+	if buff(p,"reflect") and t.hp>0:
+		t.hp=max(0,t.hp-roundi(dmg*.18))
+		if t.hp==0: defeated(p,t)
+
+func poison(t):
+	if t.hp<=0 or not buff(t,"poison") or t.get("tick",0)>now: return
+	t.tick=now+1
+	if not t.get("venom","") in active: return
+	var p=chars[t.venom]
+	if not legal(p,t): return
+	var s=normal(p)
+	s.effect="tick"
+	s.mult=.22
+	strike(p,t,s)
+
+func tick(dt):
+	now+=dt
+	slow+=dt
+	var per_map={}
+	for id in active:
+		var p=chars[id]
+		if p.map in [4,5] and p.ticket.get(str(p.map),0)<=now and not id in gm: warp(p,0)
+		if not p.map in per_map: per_map[p.map]=[]
+		per_map[p.map].append(p)
+		if p.hp<=0: continue
+		if p.move and not buff(p,"root") and not buff(p,"stun") and not id in stalls:
+			var speed=d.mounts[p.mount].speed if p.mount else d.balance.walk if p.walk else d.balance.speed
+			if buff(p,"agility"): speed*=1.25
+			if buff(p,"ice") or buff(p,"frost") or buff(p,"weaken"): speed*=.48
+			p.pos=bound(p.pos+p.move.limit_length()*speed*dt)
+		if p.pending and now>=p.pending[0].at:
+			var job=p.pending.pop_front()
+			resolve(p,job)
+			if job.hits>1:
+				job.hits-=1
+				job.at=now+.1
+				p.pending.push_front(job)
+		if p.cd.get("action",0)<=now and p.hp>0:
+			if p.queue:
+				var result=cast(p,p.queue.pop_front())
+				if result!=OK: p.note=result
+			elif p.attack and cast(p,"")!=OK: p.attack=false
+		if slow>=1:
+			poison(p)
+			if p.pet and p.hp>0: pickup(p)
+			var v=stats(p)
+			if p.hp>0:
+				for k in ["hp","mp","fp"]:
+					var regen=.16 if safe(p) else .04 if k!="hp" or p.battle<now else 0
+					p[k]=mini(v[k],p[k]+ceili(v[k]*regen))
+			if p.map==3 and p.guild and p.pos.distance_to(Vector2(-50,-45))<5:
+				if fort.leader!=p.guild: fort.leader=p.guild;fort.points=0
+				fort.points+=1
+				if fort.points>=60: fort.owner=p.guild
+	for t in mobs.values():
+		if t.rank<0 or not per_map.has(t.map): continue
+		if slow>=1: poison(t)
+		brain(t,dt,per_map[t.map])
+	if slow>=1:
+		slow=0
+		for k in loot.keys():
+			if loot[k].end<=now: loot.erase(k)
+		var day=int((now+25200)/86400)
+		if announcement!=day and now>=day*86400+46800:
+			announcement=day
+			chat.append(["system","","มหาอสูรวิญญาณบรรพกาลปรากฏแล้ว",[]])
+	if events.size()>80: events=events.slice(-60)
+	if chat.size()>80: chat=chat.slice(-60)
+
+func quest(p,key):
+	if not key in d.quests: return BAD
+	var q=d.quests[key]
+	if q.level>p.level or key in p.done or not nearby(p,11): return BAD
+	var day=int((now+25200)/86400)
+	if q.kind=="daily" and day==p.daily: return BAD
+	if not key in p.quests:
+		p.quests[key]=0
+		return "รับภารกิจแล้ว"
+	match q.kind:
+		"collect":
+			if available(p,q.target)<q.count: return "ของยังไม่ครบ"
+			var left=q.count
+			for it in p.bag.duplicate():
+				if it.id==q.target and not it.lock:
+					var n=mini(left,it.n)
+					take(p,it,n)
+					left-=n
+					if not left: break
+		"kill","daily","boss":
+			if p.quests[key]<q.count: return "ยังทำไม่ครบ"
+		"talk": pass
+		"visit":
+			if p.map!=q.target: return BAD
+		_: return "คุยกับอาจารย์หรือผู้พิทักษ์"
+	if q.kind=="daily": p.daily=day
+	else: p.done[key]=true
+	p.quests.erase(key)
+	p.gold+=q.gold
+	earn(p,q.exp)
+	return "รับรางวัล %d เหรียญ"%q.gold

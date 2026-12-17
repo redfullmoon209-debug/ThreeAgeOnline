@@ -1,0 +1,203 @@
+extends RefCounted
+var d = preload("res://scripts/core/catalog.gd").load_all()
+var now = Time.get_unix_time_from_system()
+var chars = {}
+var active = {}
+var mobs = {}
+var loot = {}
+var groups = {}
+var guilds = {}
+var trades = {}
+var stalls = {}
+var chat = []
+var events = []
+var fort = {"owner":"","points":0,"leader":""}
+var seq = 0
+var gm = {}
+const SLOTS = ["มือหลัก","มือรอง","ศีรษะ","เสื้อ","ถุงมือ","รองเท้า","สร้อย","แหวนซ้าย","แหวนขวา","ต่างหู","แฟชั่นศีรษะ","แฟชั่นเสื้อ","แฟชั่นมือ","แฟชั่นเท้า"]
+const STATS = ["พละกำลัง","ทรหด","ปราดเปรียว","ปัญญา"]
+const BAD = "ทำรายการไม่ได้"
+const OK = "สำเร็จ"
+
+func snapshot():
+	return {"chars":chars,"mobs":mobs,"loot":loot,"groups":groups,"guilds":guilds,"fort":fort,"seq":seq}
+
+func restore(data):
+	for key in ["chars","mobs","loot","groups","guilds","fort","seq"]:
+		if data.has(key): set(key,data[key])
+	for p in chars.values():
+		p.move=Vector2.ZERO
+		p.pending=[]
+		p.queue=[]
+		p.target=""
+
+func new_id():
+	seq+=1
+	return str(seq)
+
+func stack(id,n=1):
+	return {"id":id,"uid":new_id(),"n":n,"plus":0,"mode":0,"element":0,"holes":0,"cards":[],"lock":false}
+
+func create(account,n,look):
+	n=n.strip_edges()
+	if n.length()<2 or n.length()>18 or not n.is_valid_filename() or n.contains("\n"): return ""
+	var count=0
+	for a in chars.values():
+		if a.name.to_lower()==n.to_lower(): return ""
+		if a.account==account: count+=1
+	if count>=d.balance.slots: return ""
+	var id="p"+new_id()
+	var p={"id":id,"name":n,"account":account,"look":look,"level":1,"xp":0,"gold":d.balance.initial_gold,"job":0,"side":0,"growth":0,"stats":[0,0,0,0],"extra":0,"sp":1,"learn":{"s01":1},"master":{},"bag":[stack("hp",8),stack("mp",3),stack("fp",5),stack("return",2)],"bank":[],"gear":{"0":stack("w0_0_1_n")},"buff":{},"cd":{},"hp":1,"mp":1,"fp":1,"loss":0,"map":0,"pos":Vector2.ZERO,"move":Vector2.ZERO,"walk":false,"target":"","pending":[],"queue":[],"attack":false,"combo":["s01","","","",""],"hot":["s01","","","","","","","",""],"ticket":{},"mount":"","pet":"","quests":{},"done":{},"daily":-1,"kills":0,"party":"","guild":"","invites":{},"friends":[],"battle":0,"god":false,"log":{},"note":"","visited":[0],"keys":{}}
+	for slot in range(2,6): p.gear[str(slot)]=stack("a0_1_n"+str(slot-2))
+	chars[id]=p
+	refill(p)
+	return id
+
+func age(p):
+	return int(p.growth>=d.growth.threshold[1])+int(p.growth>=d.growth.threshold[2])
+
+func has_job(p,j):
+	return j==-1 or p.job==j or (j>0 and d.classes[p.job].parent==j)
+
+func points(p):
+	return (p.level-1)*d.stat_scaling.points[0]+p.extra-p.stats.reduce(func(a,b): return a+b,0)
+
+func buff(p,k):
+	return p.buff.get(k,0)>now
+
+func scaled(it):
+	var a=d.items[it.id]
+	var f=d.enhancement.gain[it.plus]
+	var r={}
+	for k in ["attack_min","attack_max","defense_min","defense_max","hp"]:
+		r[k]=roundi(a[k]*(1+f*d.enhancement[k.get_slice("_",0)]))
+	return r
+
+func stats(p,pvp=false):
+	var l=p.level
+	var s=d.stat_scaling
+	var v=p.stats.duplicate()
+	var sets={}
+	var atk=[0,0]
+	var df=[0,0]
+	var hp=0
+	var spec=0
+	var types=[]
+	var el=0
+	var resist=0
+	for it in p.gear.values():
+		var a=d.items[it.id]
+		if a.slot>=10: continue
+		var b=scaled(it)
+		if it.mode==(2 if pvp else 1): spec+=1
+		if a.weapon:
+			types.append(a.weapon)
+			if a.slot==0: el=it.element
+		if a.slot==3: resist=it.element
+		atk[0]+=b.attack_min
+		atk[1]+=b.attack_max
+		df[0]+=b.defense_min
+		df[1]+=b.defense_max
+		hp+=b.hp
+		for card in it.cards:
+			var c=d.cards[card]
+			v[c.stat]+=c.value
+		if a.set_id: sets[a.set_id]=sets.get(a.set_id,0)+1
+	var ap=1.0
+	var dp=1.0
+	var life=1.0
+	for k in sets:
+		var a=d.equipment_sets[k]
+		if sets[k]>=2: dp+=a.two.def
+		if sets[k]>=4:
+			life+=a.four.hp
+			ap+=a.four.attack
+			v[a.four.stat]+=a.four.points
+	for i in 4:
+		if buff(p,["str","sta","dex","int"][i]): v[i]+=ceil(l*.2)
+	var magic=d.classes[p.job].magic and not types.has("สนับมือ")
+	var primary=v[3 if magic else 0]
+	var base=s.base*l*l+s.main*min(primary,3*l)*l/3.0
+	var guard=s.armor*l*l+s.sta_def*v[1]*l
+	var guild=guilds.get(p.guild,{}).get("level",0)
+	ap+=.01*min(guild,5)
+	if buff(p,"power") or buff(p,"focus"): ap+=.16
+	if buff(p,"aura"): ap+=.1
+	if buff(p,"weaken"): ap-=.2
+	if buff(p,"armor") or buff(p,"barrier"): dp+=.25
+	if buff(p,"reflect"): life+=.25
+	var dex=v[2]
+	var spec_fraction=min(1.0,spec/9.0)
+	var mod=1+spec_fraction*d.balance.options[int(pvp)]
+	if not pvp: mod+=d.growth.bonus[age(p)]
+	var speed=1+min(.7,dex*.002)+(.3 if buff(p,"haste") or buff(p,"frenzy") else 0)
+	var cast=1+min(.4,v[3]*.001)+(.3 if buff(p,"haste") else 0)
+	return {"lo":roundi((base+atk[0])*ap),"hi":roundi((base+atk[1])*ap),"dlo":roundi((guard+df[0])*dp),"dhi":roundi((guard+df[1])*dp),"hp":roundi((s.hp*l*l+s.sta_hp*v[1]*l+hp)*life),"mp":80+6*l+v[3]*4,"fp":80+6*l+v[1]*4,"crit":s.crit+min(.4,dex*.001)+(.18 if buff(p,"frenzy") else 0),"speed":speed,"cast":cast,"hit":s.hit+dex*.0005+(.15 if buff(p,"sight") else 0),"evade":min(.35,dex*.001)+(.18 if buff(p,"agility") else 0),"magic":magic,"int":v[3],"types":types,"element":el,"resist":resist,"mod":mod,"reduce":1-d.balance.options[2]*spec_fraction,"reach":(15 if magic or types.has("ธนู") or types.has("หน้าไม้") or types.has("อาวุธขว้าง") else 3.6)+(4 if buff(p,"sight") else 0)}
+
+func refill(p):
+	var v=stats(p)
+	for k in ["hp","mp","fp"]: p[k]=v[k]
+
+func learnable(p,s):
+	return p.level>=s.level and has_job(p,s.job)
+
+func skill_award(p,n):
+	var room=0
+	for s in d.skills.values():
+		if learnable(p,s): room+=s.max_level-p.learn.get(s.id,0)
+	p.sp=clampi(p.sp+n,0,room)
+
+func earn(p,n):
+	if p.level>=d.balance.ActivePatchCap: return
+	p.xp+=int(n)
+	while p.level<d.balance.ActivePatchCap and p.xp>=d.exp_curve[p.level]:
+		p.xp-=d.exp_curve[p.level]
+		p.level+=1
+		skill_award(p,2+int(p.level/20.0))
+		refill(p)
+		p.note="เลื่อนระดับเป็น %d"%p.level
+	if p.level>=d.balance.ActivePatchCap: p.xp=0
+
+func safe(p):
+	return p.map<6 and p.pos.length()<=d.maps[p.map].safe
+
+func nearby(p,role):
+	if not safe(p): return false
+	var loc=d.spawn_points["n%d_%d"%[p.map,role]]
+	return p.pos.distance_to(Vector2(loc.x,loc.z))<=4
+
+func warp(p,m):
+	p.map=m
+	p.pos=Vector2.ZERO
+	p.move=Vector2.ZERO
+	p.target=""
+	p.attack=false
+	p.pending=[]
+	p.queue=[]
+	p.mount=""
+	if not m in p.visited: p.visited.append(m)
+
+func label(it):
+	var n=d.items[it.id].name
+	return n+(" +%d"%it.plus if it.plus else "")
+
+func tooltip(it):
+	var a=d.items[it.id]
+	var lines=[label(it),a.kind+" • ระดับ %d"%a.level+" • "+("หายาก" if a.get("rare",false) else "ทั่วไป")]
+	if "slot" in a:
+		var v=scaled(it)
+		if a.job>=0: lines.append(d.classes[a.job].name)
+		if v.attack_max: lines.append("โจมตี %d–%d"%[v.attack_min,v.attack_max])
+		if v.defense_max: lines.append("ป้องกัน %d–%d"%[v.defense_min,v.defense_max])
+		if v.hp: lines.append("พลังชีวิต +%d"%v.hp)
+		if a.set_id:
+			var b=d.equipment_sets[a.set_id].four
+			lines.append("2 ชิ้น ป้องกัน +2% • 4 ชิ้น โจมตีและชีวิต +2.5% "+STATS[b.stat]+" +%d"%b.points)
+		if it.mode: lines.append(["","ล่าอสูร","ประลอง"][it.mode]+" • โจมตี +%.2f%% ป้องกัน +2.22%%"%([0,60,50][it.mode]/9.0))
+		if it.element: lines.append("ธาตุ"+d.elements.names[it.element])
+		if it.holes: lines.append("รู %d / %d"%[it.cards.size(),it.holes])
+		for c in it.cards: lines.append(d.items[c].name+" +%d"%d.cards[c].value)
+	if "growth" in a: lines.append("เติบโต +%d"%d.growth.points[a.growth])
+	if "amount" in a: lines.append("ฟื้นฟู 38%")
+	lines.append("ขายคืน %d เหรียญ"%a.sell)
+	return "\n".join(lines)
