@@ -1,0 +1,29 @@
+name: Check published game
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tests/live-version.txt']
+permissions:
+  contents: read
+jobs:
+  chrome:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SITE: https://redfullmoon209-debug.github.io/ThreeAgeOnline/
+    steps:
+      - uses: actions/checkout@v4
+      - name: Match the deployed release
+        run: |
+          curl --retry 4 --fail --silent --show-error "${SITE}version.txt" | tee /tmp/version
+          diff tests/live-version.txt /tmp/version
+      - name: Play on the published site
+        run: |
+          pip install playwright
+          python3 tests/browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Live-Chrome
+          path: /tmp/results/

@@ -22,7 +22,8 @@ def test(browser,mobile):
     def wait(expr):page.wait_for_function('window.threeAgeQA && ('+expr.replace('v.','window.threeAgeQA.')+')')
     def hit(key):
         page.wait_for_function('key=>Object.keys(window.threeAgeQA.buttons).some(k=>k.startsWith(key))',arg=key)
-        val=next(x for k,x in state()['buttons'].items() if k.startswith(key))
+        labels=state()['buttons']
+        val=labels[key] if key in labels else next(x for k,x in labels.items() if k.startswith(key))
         x,y=[a*b for a,b in zip(val,size)]
         (page.touchscreen.tap if mobile else page.mouse.click)(x,y)
         page.wait_for_timeout(500)
@@ -69,6 +70,38 @@ def test(browser,mobile):
         enter(False)
         assert state()['xp']==last['xp']
         assert not any('SCRIPT ERROR' in e or 'can_process' in e for e in errors),errors
+        print('PASS full hunt and restore',tag,flush=True)
+        if os.getenv('SITE') and not mobile:
+            def visit(label,expected):
+                hit('แผนที่')
+                wait("v.panel=='แผนที่'")
+                hit(label)
+                wait("v.panel=='"+expected+"'")
+            def shop(category,prefix,cost):
+                coins=state()['gold']
+                visit(category,'ร้านค้า')
+                hit(prefix)
+                hit('ซื้อ 1 ชิ้น')
+                wait('v.gold=='+str(coins-cost))
+                hit('ปิด')
+                wait("v.panel==''")
+            shop('ของทั่วไป','หินสุริยัน',380)
+            shop('ชุดเกราะ','เสื้อไผ่อ่อน',78)
+            coins=state()['gold']
+            visit('ตีบวก','ตีบวก')
+            wait("Object.keys(v.buttons).includes('')")
+            hit('')
+            wait("Object.keys(v.buttons).includes('ไม่ใช้ใบกันแตก')")
+            hit('ตีบวก')
+            wait('v.gold=='+str(coins-2))
+            wait("Object.keys(v.buttons).includes('+1')")
+            page.screenshot(path=out/'smith.png')
+            hit('ปิด')
+            hit('กระเป๋า')
+            hit('+1')
+            hit('ขาย 1')
+            wait('v.gold=='+str(coins-2+19))
+            print('PASS live shop, enhancement and sell',flush=True)
     finally:
         page.screenshot(path=out/(tag+'-last.png'))
         print(tag,'errors',errors[:5],'last state',str(state())[:1100],flush=True)
