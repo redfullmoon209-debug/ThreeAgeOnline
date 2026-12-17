@@ -1,0 +1,69 @@
+name: Patch 1 • Godot Web
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['release.txt']
+permissions:
+  contents: read
+concurrency:
+  group: patch-web
+  cancel-in-progress: false
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install editor and only the single-thread release template
+        run: |
+          set -euxo pipefail
+          V=4.5.1
+          base=https://github.com/godotengine/godot-builds/releases/download/$V-stable/Godot_v$V-stable
+          curl -fsSL --retry 3 "${base}_linux.x86_64.zip" -o /tmp/editor.zip
+          unzip -q /tmp/editor.zip -d /tmp
+          sudo install -m755 /tmp/Godot*_linux.x86_64 /usr/local/bin/godot
+          dest="$HOME/.local/share/godot/export_templates/$V.stable"
+          mkdir -p "$dest" build
+          curl -fsSL --retry 3 "${base}_export_templates.tpz" -o /tmp/templates.zip
+          unzip -j /tmp/templates.zip 'templates/web*release.zip' -d "$dest"
+      - name: Import and check
+        run: |
+          set -eo pipefail
+          python3 tools/generate.py
+          git diff --exit-code data/
+          godot --headless --editor --import 2>&1 | tee /tmp/check.log
+          godot --headless -s tests/run.gd 2>&1 | tee -a /tmp/check.log
+          ! grep -E 'SCRIPT ERROR|^ERROR:' /tmp/check.log
+      - name: Export
+        run: godot --headless --export-release Web build/index.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ThreeAgeOnline-web
+          path: build/
+      - name: Chrome
+        run: |
+          pip install playwright
+          python3 tests/browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Chrome-tests
+          path: /tmp/results/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/
+  pages:
+    runs-on: ubuntu-latest
+    needs: web
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - uses: actions/deploy-pages@v4
+        id: publish
