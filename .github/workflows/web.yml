@@ -30,6 +30,7 @@ jobs:
         run: |
           set -eo pipefail
           python3 tools/generate.py
+          python3 tests/validate_catalog.py
           git diff --exit-code data/
           godot --headless --editor --import 2>&1 | tee /tmp/check.log
           godot --headless -s tests/run.gd 2>&1 | tee -a /tmp/check.log
@@ -74,3 +75,27 @@ jobs:
       - uses: actions/configure-pages@v5
       - uses: actions/deploy-pages@v4
         id: publish
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: pages
+    env:
+      SITE: https://redfullmoon209-debug.github.io/ThreeAgeOnline/
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check published revision
+        run: |
+          for i in {1..20}; do
+            if [ "$(curl -fsSL "${SITE}version.txt?rev=$GITHUB_SHA&n=$i")" = "$GITHUB_SHA" ]; then echo "Published $GITHUB_SHA"; exit 0; fi
+            sleep 6
+          done
+          exit 1
+      - name: Verify saves, combat, shop and touch controls
+        run: |
+          pip install playwright
+          python3 tests/browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Live-Chrome
+          path: /tmp/results/

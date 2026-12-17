@@ -16,7 +16,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Match the deployed release
         run: |
-          curl --retry 4 --fail --silent --show-error "${SITE}version.txt" | tee /tmp/version
+          for i in {1..18}; do
+            if curl --fail --silent --show-error "${SITE}version.txt?release=${GITHUB_SHA}&n=$i" -o /tmp/version && cmp -s tests/live-version.txt /tmp/version; then
+              cat /tmp/version
+              exit 0
+            fi
+            sleep 6
+          done
           diff tests/live-version.txt /tmp/version
       - name: Play on the published site
         run: |

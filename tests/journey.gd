@@ -10,6 +10,8 @@ var kills=0
 var rare=0
 var upgrades=false
 var last_level=0
+var advanced=5
+var primary=1
 
 func stop(reason):
 	printerr("FAILED ",reason," level ",p.level," coins ",p.gold)
@@ -59,11 +61,11 @@ func prep():
 	for k in p.quests.keys():g.command(p,"quest",k)
 	if p.level==15 or p.level==60:
 		visit(0)
-		g.command(p,"job","",1 if p.level==15 else 5)
+		g.command(p,"job","",primary if p.level==15 else advanced)
 		if p.level==15:
 			visit(1);g.command(p,"side","",1)
-		if p.job!=(1 if p.level==15 else 5) or p.side!=1:return stop("job")
-	if g.points(p):g.command(p,"stat","0",g.points(p))
+		if p.job!=(primary if p.level==15 else advanced) or p.side!=1:return stop("job")
+	if g.points(p):g.command(p,"stat","3" if d.classes[primary].magic else "0",g.points(p))
 	for s in d.skills.values():
 		if s.job==p.job and not s.utility and g.learnable(p,s) and p.sp:
 			g.command(p,"learn",s.id,mini(p.sp,20-p.learn.get(s.id,0)))
@@ -139,6 +141,8 @@ func hunt(t):
 	return true
 
 func _init():
+	advanced=clampi(OS.get_environment("TEST_JOB").to_int(),5,12)
+	primary=d.classes[advanced].parent
 	seed(39811)
 	g.populate()
 	p=g.chars[g.create("road","ผู้ฝึกหัด",[0,0,0,0,1])]
@@ -155,5 +159,5 @@ func _init():
 	var copy=preload("res://scripts/core/game.gd").new()
 	copy.restore(bytes_to_var(var_to_bytes(g.snapshot())))
 	if copy.chars[p.id].gold!=p.gold or copy.chars[p.id].level!=100:stop("save");return
-	print("PASS Lv1–100 • kills ",kills," loot rare ",rare," gross coins ",gold_in," purchases ",costs," balance ",p.gold," combat+rest ",roundi(elapsed))
+	print(d.classes[advanced].name," PASS Lv1–100 • kills ",kills," loot rare ",rare," gross coins ",gold_in," purchases ",costs," balance ",p.gold," combat+rest ",roundi(elapsed))
 	quit()

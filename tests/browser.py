@@ -45,6 +45,7 @@ def test(browser,mobile):
         print('loading',tag,time.monotonic()-t,flush=True)
         enter()
         page.screenshot(path=out/(tag+'-town.png'))
+        print('Browser JS heap bytes (excludes GPU)',tag,page.evaluate('performance.memory?.usedJSHeapSize || 0'),flush=True)
         if mobile:
             session=ctx.new_cdp_session(page)
             for kind,pts in [('touchStart',[(101,442)]),('touchMove',[(101,395)]),('touchEnd',[])]:
@@ -73,6 +74,13 @@ def test(browser,mobile):
         assert all(restored[key]==last[key] for key in ('xp','gold','kills'))
         assert not any('SCRIPT ERROR' in e or 'can_process' in e for e in errors),errors
         print('PASS full hunt and restore',tag,flush=True)
+        if os.getenv('SITE') and mobile:
+            before=state()['zoom']
+            for kind,pts in [('touchStart',[(390,245),(550,245)]),('touchMove',[(325,245),(615,245)]),('touchEnd',[])]:
+                session.send('Input.dispatchTouchEvent',dict(type=kind,touchPoints=[dict(id=i,x=x,y=y) for i,(x,y) in enumerate(pts)]))
+                page.wait_for_timeout(600)
+            print('two-finger zoom',before,state()['zoom'],flush=True)
+            assert abs(before-state()['zoom'])>.1
         if os.getenv('SITE') and not mobile:
             def visit(label,expected):
                 hit('แผนที่')

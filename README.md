@@ -17,6 +17,8 @@
 ใช้ Godot 4.5.1 สำหรับ Web และทดสอบในเครื่องด้วย Godot 4.8 เปิด project.godot ได้โดยตรง หากปรับตารางให้แก้แหล่งกำเนิดข้อมูลใน tools/generate.py แล้วเรียก Python จากโฟลเดอร์ราก
 ```sh
 python3 tools/generate.py
+python3 tests/validate_catalog.py
+godot --headless -s tests/save.gd
 godot --headless --editor --import
 godot --headless -s tests/run.gd
 godot --headless -s tests/encounters.gd

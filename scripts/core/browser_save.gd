@@ -23,8 +23,8 @@ static func write(state):
 	var value=encode(state)
 	if not value:return false
 	# Only base64 bytes are interpolated. No user-entered strings or account credentials.
-	var js="(()=>{try {localStorage.setItem('%s','%s');return true} catch(e){return false}})()"%[KEY,value]
-	return JavaScriptBridge.eval(js,true)==true
+	var js="(()=>{try {localStorage.setItem('%s','%s');return localStorage.getItem('%s')} catch(e){return null}})()"%[KEY,value,KEY]
+	return JavaScriptBridge.eval(js,true)==value
 
 static func read():
 	var js="(()=>{try{return localStorage.getItem('%s')}catch(e){return null}})()"%KEY
