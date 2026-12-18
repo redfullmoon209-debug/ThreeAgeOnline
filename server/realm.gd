@@ -117,8 +117,7 @@ func view(p):
 		users[id]=public_data
 		on[id]=true
 	if p.id in g.stalls:stalls[p.id]=g.stalls[p.id]
-	for t in g.mobs.values():
-		if t.map==p.map and t.pos.distance_to(p.pos)<43:monsters[t.id]=t
+	for t in g.around(p.map,p.pos,46 if p.map==0 else 43):monsters[t.id]=t
 	for x in g.loot.values():
 		if x.map==p.map and p.id in x.owners:items[x.id]=x
 	var chat=g.chat.filter(func(x):return x[0]=="system" or p.id in x[3])
@@ -143,7 +142,7 @@ func run_batch(batch):
 	g.events.clear()
 	var state=""
 	if dirty or (sessions and g.now-last_save>=4):
-		state=packet(g.snapshot())
+		state=packet(g.save_state())
 		dirty=false
 		last_save=g.now
 	wire.put_data((JSON.stringify({"packets":packets,"audit":audit,"data":state})+"\n").to_utf8_buffer())

@@ -34,8 +34,19 @@ func run():
 		verify(land.open(t.map,t.pos) and not g.safe(t),t.id)
 	verify(count==712,"anchors")
 	verify(added==1352,"original companions")
-	verify(patrols>650 and gates.min()>=4,"capital gate coverage")
+	verify(patrols>=5300 and gates.min()>=10,"capital gate coverage")
 	print("CAPITAL patrols ",patrols," visible per gate ",gates)
+	var least=1000
+	var samples=0
+	for z in range(-485,486,10):
+		for x in range(-485,486,10):
+			var pt=Vector2(x,z)
+			if land.protected_at(0,pt) or not land.open(0,pt):continue
+			var nearby=g.around(0,pt,44).filter(func(t):return t.rank>=0 and t.hp>0)
+			least=mini(least,nearby.size())
+			samples+=1
+	verify(least>=7 and samples>=8300,"field coverage")
+	print("WALKABLE ",samples," samples • minimum mobs within 44 metres ",least)
 	var old=g.snapshot().duplicate(true)
 	old.erase("capital_packs")
 	var total=g.mobs.size()
@@ -49,6 +60,10 @@ func run():
 	copy.mobs.field_0_0_0_0.hp=0
 	copy.restore(copy.snapshot())
 	verify(copy.mobs.size()==total and copy.mobs.field_0_0_0_0.hp==0,"do not duplicate or revive packs")
+	var compact=copy.save_state().duplicate(true)
+	verify(compact.mobs.size()<total and compact.mobs.has("field_0_0_0_0"),"compact pack saves")
+	copy.restore(compact)
+	verify(copy.mobs.size()==total and copy.mobs.field_0_0_0_0.hp==0,"restore sparse")
 	for m in [0,1,2,3,6,7]:
 		g.warp(hero,m)
 		var area=land.areas[m]

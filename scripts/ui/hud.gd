@@ -69,6 +69,10 @@ func build_hud():
 	hud_button("แผนที่",14,312,78,44,open_panel.bind("แผนที่"),2)
 	hud_button("ภารกิจ",99,312,78,44,open_panel.bind("เควสต์"))
 	hud_button("เมนู",184,312,78,44,open_panel.bind("เมนู"))
+	if g.gm.get(p.id,false):
+		hud_button("GM",270,312,74,44,open_panel.bind("GM"),1)
+	elif not online:
+		hud_button("GM ทดลอง",270,312,116,44,test_gm,1)
 	joy=place(Panel.new(),40,-196,160,160)
 	joy.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	joy.add_theme_stylebox_override("panel",skin("102b3e76","dcf6dca3",80))
@@ -146,7 +150,7 @@ func hunt_tick():
 	if not hunt_valid(t):
 		hunt_target=""
 		var best=INF
-		for mob in g.mobs.values():
+		for mob in (g.mobs.values() if online else g.around(p.map,hunt_origin,35.0)):
 			if not hunt_valid(mob): continue
 			var dist=p.pos.distance_to(mob.pos)
 			if dist<best:
@@ -335,6 +339,7 @@ func refresh_panel():
 	draw_panel(panel_kind)
 
 func draw_panel(key):
+	if key in ["GM","ผู้ดูแล"] and not g.gm.get(p.id,false):return
 	if is_instance_valid(holder) and holder.has_method("rebuild") and key==panel_kind:
 		holder.rebuild()
 		return
@@ -344,9 +349,9 @@ func draw_panel(key):
 	hide_tip()
 	axis=Vector2.ZERO
 	panel_kind=key
-	if key in ["กระเป๋า","คลัง","สกิล","คอมโบ"]:
+	if key in ["กระเป๋า","คลัง","สกิล","คอมโบ","GM"]:
 		current_scroll=null
-		holder=preload("res://scripts/ui/loadout.gd").new()
+		holder=preload("res://scripts/ui/gm_catalog.gd").new() if key=="GM" else preload("res://scripts/ui/loadout.gd").new()
 		ui.add_child(holder)
 		holder.setup(self,key)
 		if is_instance_valid(notice):ui.move_child(notice,-1)

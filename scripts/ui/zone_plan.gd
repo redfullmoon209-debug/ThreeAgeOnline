@@ -38,7 +38,7 @@ func _draw():
 			draw_polyline(line,Color("e6d9b8"),scale_m*plan.width)
 		if m==0:
 			for pack in game.g.land.capital_packs:
-				draw_circle(centre+pack.slots[0]*scale_m,1.65,Color("ffc481"))
+				if pack.slots.size()>1:draw_circle(centre+pack.slots[0]*scale_m,1.12,Color("ffc481bb"))
 		for portal in plan.portals:draw_circle(at(portal),4,Color("d5a0ff"))
 	else:
 		draw_circle(centre,side.x*.5,Color("6b6a79"))

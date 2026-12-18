@@ -18,7 +18,7 @@ func outfit(p,rare,plus,mode):
 	refill(p)
 
 func admin(p,op,n,arg):
-	if not p.id in gm: return BAD
+	if not gm.get(p.id,false): return BAD
 	match op:
 		"level": p.level=clampi(n,1,100);p.xp=0;p.stats.fill(0)
 		"job": p.job=clampi(n,0,12);p.level=max(p.level,d.classes[p.job].level);p.learn.clear();p.gear.clear()
@@ -48,8 +48,10 @@ func admin(p,op,n,arg):
 			chars.erase(tmp)
 			chars[p.id].id=p.id
 			return OK
+		"try","try_set":return test_use(p,arg,op=="try_set")
 		"item":
-			if not give(p,arg,n): return BAD
+			if not d.items.has(arg) or n<1 or n>999:return BAD
+			return OK if give(p,arg,n) else "ช่องกระเป๋าไม่พอ"
 		"materials":
 			for key in "sun moon safe hole e1 e2 e3 e4 e5 card0 card1 card2 card3".split(" "): give(p,key,clampi(n,1,999))
 		"clear": p.bag.clear();p.pet="";p.mount=""
@@ -95,4 +97,57 @@ func admin(p,op,n,arg):
 			return "สำเร็จ %d จาก 10,000"%hits
 		_: return BAD
 	refill(p)
+	return OK
+
+func test_equipment(p,record,whole):
+	# Displaced normal gear must be retained. Only disposable GM previews can be replaced.
+	var pieces={}
+	if whole:
+		if record.kind not in ["เกราะ","แฟชั่น"]:return BAD
+		for candidate in d.items.values():
+			if candidate.kind==record.kind and candidate.job==record.job and candidate.level==record.level and candidate.set_id==record.set_id and candidate.get("rarity",1)==record.get("rarity",1):
+				pieces[str(candidate.slot)]=candidate
+		if pieces.size()!=4:return BAD
+	else:
+		var slot=str(record.slot)
+		if record.slot==7 and p.gear.has("7") and not p.gear.has("8"):slot="8"
+		pieces[slot]=record
+	var remove=pieces.keys()
+	if record.two:remove.append("1")
+	if record.slot==1 and p.gear.has("0") and d.items[p.gear["0"].id].two:remove.append("0")
+	var keep=[]
+	for slot in remove:
+		if slot in p.gear and not p.gear[slot].get("trial",false):keep.append(p.gear[slot])
+	if keep.size()>d.balance.bag-p.bag.size()+d.balance.bank-p.bank.size():return "กระเป๋าและคลังเต็ม กรุณาเว้นช่องเก็บของเดิม"
+	for it in keep:
+		if p.bag.size()<d.balance.bag:p.bag.append(it)
+		else:p.bank.append(it)
+	for slot in remove:p.gear.erase(slot)
+	for slot in pieces:
+		var equipped=stack(pieces[slot].id)
+		equipped.trial=true
+		p.gear[slot]=equipped
+	refill(p)
+	return OK
+
+func test_use(p,key,whole):
+	if not gm.get(p.id,false) or not d.items.has(key):return BAD
+	var a=d.items[key]
+	if "slot" in a:return test_equipment(p,a,whole)
+	if whole:return BAD
+	if key in d.pets or key in d.mounts:
+		var field="pet" if key in d.pets else "mount"
+		p[field]="" if p[field]==key else key
+		return OK
+	if "restore" in a:
+		var cap=stats(p)[a.restore]
+		p[a.restore]=mini(cap,p[a.restore]+roundi(cap*a.amount))
+	elif "growth" in a:p.growth+=d.growth.points[a.growth]
+	elif key in d.tickets:
+		var t=d.tickets[key]
+		p.ticket[str(t.map)]=max(now,p.ticket.get(str(t.map),0))+t.days*86400
+	elif key=="return":warp(p,min(p.map,3))
+	elif key=="reset":p.stats=[0,0,0,0]
+	elif key=="reskill":reset_skills(p)
+	else:return BAD
 	return OK

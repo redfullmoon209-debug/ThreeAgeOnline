@@ -64,7 +64,8 @@ var quantity=1
 var protect=false
 var gm_n=100
 var gm_arg=""
-var gm_filter=""
+var gm_book={}
+var local_source=null
 var msg_channel=0
 var form_login
 var secret
@@ -219,9 +220,40 @@ func load_local():
 	if not g.mobs: g.populate()
 	if saved_profiles: account=saved_profiles.back()
 
+func test_gm():
+	if local_source or online or not p or p.hp<=0 or p.id in g.trades or p.id in g.stalls:return
+	var uid=p.id
+	p.move=Vector2.ZERO
+	p.attack=false
+	persist()
+	local_source=g
+	g=preload("res://scripts/core/game.gd").new()
+	g.restore(local_source.save_state().duplicate(true))
+	g.gm[uid]=true
+	g.active[uid]=true
+	p=g.chars[uid]
+	p.god=true
+	goal=""
+	route.clear()
+	gm_book.clear()
+	show_page("play")
+	call("open_panel","GM")
+
+func exit_test():
+	if not local_source:return
+	var uid=p.id
+	g=local_source
+	local_source=null
+	p=g.chars[uid]
+	gm_book.clear()
+	goal=""
+	route.clear()
+	show_page("play")
+	toast("กลับตัวละครเดิมแล้ว")
+
 func persist():
-	if online: return
-	var data=g.snapshot()
+	if online or local_source: return
+	var data=g.save_state()
 	data.profiles=saved_profiles
 	if OS.has_feature("web"):
 		save_error=not BrowserSave.write(data)
@@ -332,6 +364,8 @@ func enter(id):
 	show_page("play")
 
 func logout():
+	if local_source:exit_test()
+	gm_book.clear()
 	if online:
 		if socket: socket.close()
 		socket=null
@@ -405,6 +439,10 @@ func action(op,a="",b=0,c=""):
 		return
 	var result=g.command(p,op,str(a),int(b),str(c))
 	if result!=g.OK: toast(result)
+	elif op=="gm":
+		if a=="reset":p=g.chars[p.id]
+		if a=="item":toast("รับ "+d.items[c].name+" ×"+str(b))
+		elif a in ["try","try_set"]:toast("ทดลอง "+d.items[c].name+" แล้ว")
 	if op not in ["target","attack","skill","combo","walk","dash"]:
 		persist()
 		refresh_panel()

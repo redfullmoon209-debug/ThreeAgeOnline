@@ -2,7 +2,64 @@ extends "res://scripts/combat/battle.gd"
 var slow=0.0
 var announcement=-1
 
+# Index fixed home positions. Threat/leash radius is 25 metres, so include a
+# margin when a moving pack is on the opposite side of its home cell.
+const CELL_SIZE=48.0
+var homes={}
+var watch={}
+var indexed_count=-1
+
+func index_homes():
+	homes.clear()
+	watch.clear()
+	indexed_count=mobs.size()
+	for t in mobs.values():
+		if not homes.has(t.map):homes[t.map]={}
+		var bucket=Vector2i((t.home/CELL_SIZE).floor())
+		var grid=homes[t.map]
+		if not grid.has(bucket):grid[bucket]=[]
+		grid[bucket].append(t.id)
+		if t.hp<=0 or t.threat or t.buff:watch[t.id]=true
+
+func around(m,point,radius):
+	if indexed_count!=mobs.size():index_homes()
+	var grid=homes.get(m,{})
+	var span=Vector2.ONE*(radius+28.0)
+	var lo=Vector2i(((point-span)/CELL_SIZE).floor())
+	var hi=Vector2i(((point+span)/CELL_SIZE).floor())
+	var result=[]
+	for x in range(lo.x,hi.x+1):
+		for z in range(lo.y,hi.y+1):
+			for id in grid.get(Vector2i(x,z),[]):
+				var t=mobs[id]
+				if point.distance_squared_to(t.pos)<=radius*radius:result.append(t)
+	return result
+
+func nearby_tick(per_map):
+	if indexed_count!=mobs.size():index_homes()
+	var active_mobs={}
+	for m in per_map:
+		for u in per_map[m]:
+			for t in around(m,u.pos,40.0):active_mobs[t.id]=t
+	for id in watch:
+		var t=mobs[id]
+		if per_map.has(t.map) and (t.hp>0 or t.ready<=now):active_mobs[id]=t
+	return active_mobs.values()
+
+# Omit unchanged procedural packs only in persistent storage. Recreate them
+# deterministically before restoring the index, preserving injured or dead units.
+func save_state():
+	var state=snapshot()
+	var keep={}
+	for t in mobs.values():
+		if t.id.begins_with("field_") and t.hp==t.maxhp and not t.threat and not t.buff and t.pos==t.home:continue
+		keep[t.id]=t
+	state.mobs=keep
+	state.compact_packs=true
+	return state
+
 func populate():
+	indexed_count=-1
 	for key in d.spawn_points:
 		var loc=d.spawn_points[key]
 		if key.begins_with("n"): continue
@@ -174,12 +231,14 @@ func tick(dt):
 				if fort.leader!=p.guild: fort.leader=p.guild;fort.points=0
 				fort.points+=1
 				if fort.points>=60: fort.owner=p.guild
-	for t in mobs.values():
-		if t.rank<0 or not per_map.has(t.map): continue
+	for t in nearby_tick(per_map):
+		if t.rank<0:continue
 		if slow>=1: poison(t)
 		var users=per_map[t.map]
-		if users.size()==1 and t.hp>0 and not t.threat and users[0].pos.distance_squared_to(t.pos)>=38*38: continue
 		brain(t,dt,users)
+		var current=mobs[t.id]
+		if current.hp<=0 or current.threat or buff(current,"poison"):watch[t.id]=true
+		else:watch.erase(t.id)
 	if slow>=1:
 		slow=0
 		for k in loot.keys():

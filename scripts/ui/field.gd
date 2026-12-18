@@ -86,7 +86,10 @@ func equipment(u):
 func dress_hero(a,u,h,distant):
 	var it=u.gear.get("0",{})
 	var left=u.gear.get("1",{})
-	a.dress(u.id,"hero",u.look,palettes[u.job] if not u.gear.has("11") else "b44972",d.items[it.id].weapon if it else "",h,font,g.age(u),u.job,equipment(u),d.items[left.id].weapon if left else "",it.get("plus",0),-1,distant)
+	var style_job=u.job
+	var coat=u.gear.get("3",{})
+	if coat.get("trial",false) and d.items[coat.id].job>=0:style_job=d.items[coat.id].job
+	a.dress(u.id,"hero",u.look,palettes[style_job] if not u.gear.has("11") else "b44972",d.items[it.id].weapon if it else "",h,font,g.age(u),style_job,equipment(u),d.items[left.id].weapon if left else "",it.get("plus",0),-1,distant)
 
 func avatar(id,kind,pos,style,color,scale_value,caption,animation={},role=-1):
 	frame_keys[id]=true
@@ -96,7 +99,7 @@ func avatar(id,kind,pos,style,color,scale_value,caption,animation={},role=-1):
 		actor.show()
 		actors[id]=actor
 		actor.position=terrain.point(pos)
-		actor.rotation.y=atan2(-pos.x,-pos.y) if kind=="npc" else 0.0
+		actor.rotation.y=atan2(-pos.x,-pos.y) if kind=="npc" else float(abs(hash(id))%628)*.01 if kind=="beast" else 0.0
 	var a=actors[id]
 	var dist=pos.distance_to(p.pos)
 	var distant=dist>(13 if a.lod else 16)
@@ -179,9 +182,11 @@ func render_field(dt):
 				avatar(k,"npc",point,[i%2,i%4,i%5,i%3,1],palettes[(i+1)%13],.94,d.shops[k].zone+" • "+d.shops[k].service+"\n"+d.shops[k].name,{},i)
 				actors[k].title.modulate=Color(loc.color).lightened(.24)
 	elif p.pos.distance_to(g.land.exit_at(p.map))<30: avatar("exit","npc",g.land.exit_at(p.map),[0,1,2,0,1],"785cd1",1.1,"ทางออก",{},14)
-	for t in g.mobs.values():
-		if t.map!=p.map or t.pos.distance_to(p.pos)>26 or (t.hp<=0 and t.get("hit_at",0)+.65<g.now): continue
+	var near_mobs=g.mobs.values() if get("online") else g.around(p.map,p.pos,44 if p.map==0 else 26)
+	for t in near_mobs:
+		if t.map!=p.map or t.pos.distance_to(p.pos)>(44 if p.map==0 else 26) or (t.hp<=0 and t.get("hit_at",0)+.65<g.now): continue
 		var scale_value=.65 if t.rank<0 else [.64,.87,1.15,2.76,3.4,2.96][t.rank]
+		if p.map==0 and t.rank in [0,1]:scale_value*=1.48 if t.rank==0 else 1.3
 		var color=["b79072","f29859","eddfc3","9777b8","686db3","d26153"][t.element]
 		var title=t.name if t.rank<0 else "%d  %s"%[t.level,t.name]
 		if t.hp<t.maxhp: title+="\n%d%%"%ceil(100.0*t.hp/t.maxhp)

@@ -82,9 +82,9 @@ func color_at(x,z):
 			for pad in pads:
 				if v.distance_to(pad.at)<3.3:c=c.lerp(pad.tint,.72)
 		elif region==0:
-			if z>=absf(x):c=Color("85aa5f")
-			elif -z>=absf(x):c=Color("417568")
-			elif x<0:c=Color("96915b")
+			if z>=absf(x):c=Color("598441")
+			elif -z>=absf(x):c=Color("285c4e")
+			elif x<0:c=Color("8b783d")
 		return c.lightened(wash)
 	if abs(x)>66 or z>42 or z<-222: c=c.lerp(Color("39495b"),.65)
 	var branch=abs(fposmod(z+36+9.5,19)-9.5)
@@ -142,6 +142,7 @@ func make_chunk(cell,step):
 	if cell in chunks: chunks[cell].queue_free()
 	chunks[cell]=tile
 	tile.set_meta("step",step)
+	if region==0:preload("res://scripts/streaming/woodland.gd").new().build(tile,self,cell)
 
 func update(v,m,color):
 	var cell=Vector2i(floor(v.x/SIDE),floor(v.y/SIDE))

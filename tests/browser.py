@@ -51,6 +51,24 @@ def test(browser,mobile):
         print('loading',tag,time.monotonic()-t,flush=True)
         enter()
         page.screenshot(path=out/(tag+'-town.png'))
+        initial=state()['bag']
+        hit('GM ทดลอง')
+        wait("v.panel=='GM' && v.gm_copy")
+        hit('gm_row_a0_1_n1_q5')
+        hit('สวมทั้งชุด')
+        wait('v.trial_coat')
+        hit('อาวุธ  920')
+        hit('gm_row_w')
+        hit('สวมทันที')
+        wait("v.trial_weapon")
+        slots=state()['bag']
+        hit('รับเข้ากระเป๋า')
+        wait('v.bag=='+str(slots+1))
+        page.screenshot(path=out/(tag+'-GM.png'))
+        hit('กลับตัวละครเดิม')
+        wait("!v.gm_copy && !v.trial_coat && !v.trial_weapon && v.panel==''")
+        assert state()['bag']==initial
+        print('PASS isolated GM catalog, full suit, weapon and grant',tag,flush=True)
         print('Browser JS heap bytes (excludes GPU)',tag,page.evaluate('performance.memory?.usedJSHeapSize || 0'),flush=True)
         if mobile:
             session=ctx.new_cdp_session(page)

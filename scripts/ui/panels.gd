@@ -140,7 +140,11 @@ func draw_page(key):
 	match key:
 		"เมนู":
 			links(commands+["บริการ","คอมโบ","สังคม","ร้านส่วนตัว","บันทึก"])
-			if p.id in g.gm:button(list,"ผู้ดูแลทดสอบ",open_panel.bind("ผู้ดูแล"))
+			if g.gm.get(p.id,false):
+				button(list,"GM • ตารางไอเทม",open_panel.bind("GM"),0,1)
+				button(list,"GM • คำสั่งผู้ดูแล",open_panel.bind("ผู้ดูแล"))
+				if local_source:button(list,"กลับตัวละครเดิม",exit_test)
+			elif not online:button(list,"GM ทดลอง • ใช้สำเนาชั่วคราว แยกเซฟหลัก",test_gm,0,1)
 			button(list,"ออกจากเกม",logout,0,3)
 		"บันทึก":
 			persist()
@@ -299,29 +303,11 @@ func draw_social(key):
 
 func draw_gm():
 	if not p.id in g.gm:return
-	info("บัญชีทดสอบแยก • กรอกจำนวนและรหัสก่อนใช้คำสั่ง",GOLD)
+	button(list,"GM • เปิดตารางไอเทม",open_panel.bind("GM"),0,1)
+	info("กำหนดจำนวนหรือระดับ แล้วเลือกคำสั่งด้านล่าง",GOLD)
 	var h=row(list)
 	var n=entry(h,"จำนวน",str(gm_n))
 	var arg=entry(h,"รหัส หรือพิกัดแกนที่สอง",gm_arg)
-	var search=entry(h,"ค้นหาไอเทม",gm_filter)
-	button(h,"ค้นหา",func():gm_filter=search.text;refresh_panel())
-	var catalog=OptionButton.new()
-	catalog.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	list.add_child(catalog)
-	catalog.add_item("เลือกไอเทมทั้งหมด / ผลค้นหา")
-	var keys=d.items.keys()
-	keys.sort()
-	for k in keys:
-		var item=d.items[k]
-		if gm_filter and not gm_filter in item.name and not gm_filter in k: continue
-		catalog.add_item(item.name+" • เวล "+str(item.level)+" • "+k)
-		catalog.set_item_metadata(catalog.item_count-1,k)
-	catalog.item_selected.connect(func(idx):
-		if idx>0: arg.text=str(catalog.get_item_metadata(idx)))
-	button(list,"เรียกไอเทมที่เลือก",func():
-		gm_n=n.text.to_int()
-		gm_arg=arg.text
-		action("gm","item",gm_n,gm_arg))
 	var grid=GridContainer.new()
 	grid.columns=4
 	list.add_child(grid)

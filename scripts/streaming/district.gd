@@ -10,6 +10,7 @@ var field
 var region
 var half
 var track=SurfaceTool.new()
+var road_lift=0.0
 
 func _init():
 	material.vertex_color_use_as_albedo=true
@@ -73,12 +74,12 @@ func sign_at(v,title,ink,high=3.9):
 
 func vertex(v,ink):
 	track.set_color(ink)
-	track.add_vertex(field.point(v)+Vector3.UP*.058)
+	track.add_vertex(field.point(v)+Vector3.UP*(.058+road_lift))
 
 func road_path(path,width):
 	var radius=width/2.0
-	var ink=Color("dac5a0") if region!=2 else Color("cedbe2")
-	var offset=[-radius,-radius+.32,0,radius-.32,radius]
+	var ink=Color("b79165") if region==0 else Color("dac5a0") if region!=2 else Color("cedbe2")
+	var offset=[-radius,-radius+.46,0,radius-.46,radius]
 	var prev
 	for pair in path:
 		var v=Vector2(pair[0],pair[1])
@@ -89,21 +90,26 @@ func road_path(path,width):
 				var a=prev.lerp(v,float(j)/count)
 				var b=prev.lerp(v,float(j+1)/count)
 				for k in 4:
-					var tint=ink if k in [1,2] else ink.darkened(.29)
+					var tint=ink.lightened(.028*sin(j*3.7)) if k in [1,2] else ink.darkened(.29)
 					var l=side*offset[k]
 					var r=side*offset[k+1]
 					for pos in [a+l,b+l,b+r,a+l,b+r,a+r]:vertex(pos,tint)
 		# Rounded junctions have the same clear width as the straight roads.
+		road_lift+=.006
 		for k in 16:
 			vertex(v,ink)
 			vertex(v+Vector2.from_angle(TAU*k/16)*radius,ink)
 			vertex(v+Vector2.from_angle(TAU*(k+1)/16)*radius,ink)
+		road_lift-=.006
 		prev=v
 
 func fields(plan):
 	track.clear()
 	track.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for road in plan.roads:road_path(road,plan.width)
+	for road in plan.roads:
+		# Separate crossing paths so their coloured verges do not share a depth plane.
+		road_lift=.0 if road.size()>2 else .018 if road[0][0]==road[1][0] or road[0][1]==road[1][1] else .036
+		road_path(road,plan.width)
 	var lanes=MeshInstance3D.new()
 	lanes.mesh=track.commit()
 	lanes.material_override=road_material
@@ -113,8 +119,8 @@ func fields(plan):
 	var names=[["ใต้ • ทุ่งเริ่มต้น 1–15","ตะวันออก 16–25","ตะวันตก 26–35","เหนือ 36–44"],["ใต้ 45–52","ตะวันออก","ตะวันตก","เหนือ 53–59"],["ใต้ 60–66","ตะวันออก 73–79","ตะวันตก 67–72","เหนือ • ทางแยก"],["ใต้ • ทางแยก","ตะวันออก 90–100","ตะวันตก 80–89","เหนือ • ทางแยก"]]
 	for k in 4:
 		var v=[Vector2.DOWN,Vector2.RIGHT,Vector2.LEFT,Vector2.UP][k]*h
-		sign_at(v,names[region][k],Color("ffebad"),4.4)
-		add_shape("Box",v.x,v.y,12 if v.y else .45,.45 if v.y else 12,.03,Color("ff4e53"),.072)
+		sign_at(v,names[region][k],Color("ffebad"),3.25)
+		add_shape("Box",v.x,v.y,12 if v.y else .45,.45 if v.y else 12,.03,Color("ff4e53"),.11)
 	for pad in plan.portals:
 		var pos=Vector2(pad[0],pad[1])
 		var name=field.d.maps[pad[2]].name

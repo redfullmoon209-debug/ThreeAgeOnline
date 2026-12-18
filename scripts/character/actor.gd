@@ -60,7 +60,7 @@ func _init():
 	rig.add_child(model)
 	model.skeleton=NodePath("..")
 	model.custom_aabb=AABB(Vector3(-2,-1,-2),Vector3(4,5,4))
-	model.visibility_range_end=38
+	model.visibility_range_end=57
 
 func dress(id,kind,look,dye,wp,factor,font,age=0,job=0,gear=[0,0,0,0],off="",plus=0,npc=-1,distant=false):
 	var sig=str([kind,look,dye,wp,age,job,gear,off,plus,npc,distant])

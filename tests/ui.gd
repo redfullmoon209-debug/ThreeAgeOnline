@@ -22,6 +22,10 @@ func go():
 		printerr("FAILED loadout")
 		quit(1)
 		return
+	if not await check_gm(scene):
+		printerr("FAILED GM catalog")
+		quit(1)
+		return
 	for i in scene.g.npc_roles(0):
 		scene.p.pos=scene.npc_pos(i)
 		scene.visit(i)
@@ -134,4 +138,56 @@ func check_loadout(scene):
 	p.assign(original)
 	scene.persist()
 	print("PASS gear, bag, merge, lock, pages, bank, skill previews, learning, shortcuts and combo")
+	return true
+
+func check_gm(scene):
+	var parent=scene.g
+	var id=scene.p.id
+	var original=scene.p.duplicate(true)
+	scene.open_panel("GM")
+	if scene.panel_kind or parent.command(scene.p,"gm","try",1,"a12_100_n1_q5")!=parent.BAD:return false
+	scene.test_gm()
+	await process_frame
+	if scene.panel_kind!="GM" or scene.local_source!=parent:return false
+	var book=scene.holder
+	var p=scene.p
+	if book.matches.size()!=scene.d.items.size() or book.categories.size()!=13:return false
+	book.jump(339)
+	if book.filters.page!=339:return false
+	book.set_filter("kind",1)
+	if book.matches.size()!=1588:return false
+	book.set_filter("job",14)
+	book.set_filter("lv",book.levels.find("Lv. 100"))
+	book.set_filter("rank",5)
+	if book.matches.size()!=4:return false
+	book.select_row("a12_100_n1_q5")
+	book.grant("try_set")
+	if p.gear["3"].id!="a12_100_n1_q5" or p.job!=0 or p.level!=1:return false
+	var count=p.bag.size()
+	book.grant("try_set")
+	if p.bag.size()!=count:return false
+	book.reset_all()
+	book.set_filter("kind",2)
+	if book.matches.size()!=920:return false
+	book.set_filter("part",book.parts.find("ลูกแก้ว"))
+	book.set_filter("search","w12_0_100_n_q5")
+	if book.matches.size()!=1:return false
+	book.grant("try")
+	if p.gear["0"].id!="w12_0_100_n_q5":return false
+	book.reset_all()
+	book.set_filter("search","ไม่พบแน่นอนxx")
+	if book.matches:return false
+	book.set_filter("search","น้ำทิพย์โลหิต")
+	book.amount.text="10"
+	book.grant("item")
+	p.hp=1
+	book.grant("try")
+	if scene.g.available(p,"hp")!=18 or p.hp<=1:return false
+	scene.close_panel()
+	scene.open_panel("GM")
+	if scene.holder.filters.key!="hp":return false
+	scene.persist()
+	scene.exit_test()
+	if scene.g!=parent or scene.p.id!=id or scene.g.gm or scene.p.bag!=original.bag or scene.p.gear!=original.gear or scene.p.god!=original.god:return false
+	print("PASS GM catalog filters, equipment, actions and local save isolation")
 	return true

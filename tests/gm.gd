@@ -15,7 +15,27 @@ func _init():
 	p=g.chars[g.create("qa","ผู้ตรวจ",[0,1,0,1,0])]
 	g.active[p.id]=true
 	verify(g.command(p,"gm","god")==g.BAD and not p.god,"unauthorized")
+	var unauthorized=p.duplicate(true)
+	verify(g.command(p,"gm","try",1,"a12_100_n1_q5")==g.BAD and p==unauthorized,"GM only")
 	g.gm[p.id]=true
+	verify(g.command(p,"gm","try",1,"bad_id")==g.BAD,"invalid item")
+	verify(g.command(p,"gm","item",0,"hp")==g.BAD,"invalid count")
+	verify(g.command(p,"gm","try_set",1,"hp")==g.BAD,"invalid set")
+	var clone=p.duplicate(true)
+	for a in g.d.items.values():
+		if "slot" in a:
+			var before=p.bag.size()
+			verify(g.command(p,"gm","try",1,a.id)==g.OK and p.gear.values().any(func(it):return it.id==a.id),"wear "+a.id)
+			verify(p.bag.size()<=before+2 and p.level==1 and p.job==0,"unchanged level and job")
+		else:
+			verify(g.command(p,"gm","item",1,a.id)==g.OK,"grant "+a.id)
+	verify(g.command(p,"gm","try_set",1,"a12_100_n1_q5")==g.OK,"try matching gear")
+	for i in range(2,6):verify(p.gear[str(i)].id=="a12_100_n%d_q5"%(i-2),"matched suit")
+	p.assign(clone.duplicate(true))
+	var initial=p.gear["3"].uid
+	g.give(p,"w0_0_1_n",64-p.bag.size())
+	verify(g.command(p,"gm","try_set",1,"a12_100_n1_q5")==g.OK and g.by_uid(p.bank,initial).uid==initial,"protect originals")
+	p.assign(clone.duplicate(true))
 	cmd("god")
 	cmd("level",100)
 	cmd("side",1)
