@@ -32,7 +32,32 @@ func run():
 			for key in r.items:
 				var a=d.items[key]
 				if a.get("rare",false) and a.slot<2 and a.level>=60: check(table in d.bosses,"legend")
-	check(d.shops.size()==29 and g.npc_roles(0).size()==9 and g.npc_roles(1).size()==4,"town layout")
+	check(d.shops.size()==35 and g.npc_roles(0).size()==10 and g.npc_roles(1).size()==5,"town layout")
+	for m in 6:
+		var test={"map":m,"pos":Vector2.ZERO}
+		check(g.safe(test),"centre "+str(m))
+		for pos in [Vector2(15,0),Vector2(0,10),Vector2(9,8)]:
+			test.pos=pos
+			check(g.safe(test),"red edge")
+			test.pos*=1.001
+			check(not g.safe(test),"outside red")
+		for role in g.services(m):
+			var loc=d.spawn_points[g.npc_key(m,role)]
+			test.pos=Vector2(loc.x,loc.z)
+			check(g.nearby(test,role),"service "+str(role))
+			check(g.safe(test)==(role in [5,14]),"safe area "+str(role))
+			check(g.in_town(test)==(role!=10),"gate placement")
+		g.warp(p,m)
+		check(g.command(p,"town_warp","",7)==g.BAD,"no remote pad")
+		at(p,14)
+		check(g.command(p,"town_warp","",99)==g.BAD,"no forged destination")
+		check(g.command(p,"warp","",0)!=g.OK,"pad cannot cross maps")
+		check(g.command(p,"town_warp","",10)==g.OK and g.nearby(p,10) and p.map==m,"pad to gate")
+		check(g.command(p,"town_warp","",14)==g.OK and g.nearby(p,14) and g.safe(p),"gate return")
+		check(g.command(p,"town_warp","",7)==g.OK and g.nearby(p,2) and not g.safe(p),"weapon district")
+		check(g.command(p,"buy","hp",1)==g.BAD,"pharmacy distance")
+		check(not g.nearby(p,8),"separate smith")
+	g.warp(p,0)
 	check(g.command(p,"buy","hp",1)==g.BAD,"distance")
 	at(p,5)
 	var gold=p.gold

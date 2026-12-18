@@ -22,6 +22,7 @@ var effects=[]
 var frame_keys={}
 var active_map=-1
 var mounted=false
+var warp_label=Label3D.new()
 var palettes=["2a8380","b84644","665f9f","d08b36","376da9","ad3a4e","9a5846","42578e","79479c","d19b55","b48430","435eb1","5b40a2"]
 
 func setup_scene():
@@ -55,6 +56,14 @@ func setup_scene():
 	add_child(sun)
 	add_child(cam)
 	add_child(terrain)
+	warp_label.font=font
+	warp_label.font_size=35
+	warp_label.outline_size=8
+	warp_label.pixel_size=.006
+	warp_label.modulate=Color("a9f2ff")
+	warp_label.text="วาร์ปในเมือง"
+	warp_label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	add_child(warp_label)
 	if OS.has_feature("web"): get_viewport().scaling_3d_scale=.78
 	cam.fov=52
 	cam.far=120
@@ -129,6 +138,8 @@ func avatar(id,kind,pos,style,color,scale_value,caption,animation={},role=-1):
 func render_field(dt):
 	if not p:
 		terrain.update(Vector2.ZERO,0,d.maps[0].ground)
+		terrain.plaza.hide()
+		warp_label.hide()
 		preview.show()
 		if preview_user: dress_hero(preview,preview_user,[1.61,1.39,1.23][g.age(preview_user)],false)
 		else: preview.dress("preview","hero",look,palettes[0],"ไม้",1.61,font,0,0,[1,1,1,1])
@@ -139,11 +150,18 @@ func render_field(dt):
 		cam.look_at(Vector3(0,1.34,0))
 		return
 	preview.hide()
-	if active_map!=p.map:
+	if active_map!=p.map or focus.distance_to(p.pos)>13:
 		active_map=p.map
 		focus=p.pos
 	frame_keys.clear()
 	terrain.update(p.pos,p.map,d.maps[p.map].ground)
+	terrain.plaza.visible=p.map<6
+	warp_label.hide()
+	if p.map<6:
+		var pad=d.spawn_points[g.npc_key(p.map,14)]
+		var ground=Vector2(pad.x,pad.z)
+		warp_label.position=terrain.point(ground)+Vector3.UP*3.11
+		warp_label.visible=ground.distance_to(p.pos)<18
 	for uid in g.active:
 		var u=g.chars[uid]
 		if u.map!=p.map or u.pos.distance_to(p.pos)>36: continue
@@ -157,6 +175,7 @@ func render_field(dt):
 			var point=Vector2(loc.x,loc.z)
 			if point.distance_to(p.pos)<24:
 				avatar(k,"npc",point,[i%2,i%4,i%5,i%3,1],palettes[(i+1)%13],.94,d.shops[k].zone+" • "+d.shops[k].service+"\n"+d.shops[k].name,{},i)
+				actors[k].title.modulate=Color(loc.color).lightened(.24)
 	else: avatar("exit","npc",Vector2.ZERO,[0,1,2,0,1],"785cd1",1.1,"ทางออก",{},14)
 	for t in g.mobs.values():
 		if t.map!=p.map or t.pos.distance_to(p.pos)>26 or (t.hp<=0 and t.get("hit_at",0)+.65<g.now): continue

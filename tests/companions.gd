@@ -33,12 +33,14 @@ func _init():
 	for i in 10:game.tick(.05)
 	check(abs(hero.pos.distance_to(start)-6.5)<.01,"mount speed")
 	hero.move=Vector2.ZERO
-	hero.pos=Vector2(-8,-21)
+	hero.pos=game.mobs.m00_0_1.pos+Vector2.DOWN
 	hero.target="m00_0_1"
 	check(game.cast(hero,"")!=game.OK,"no mounted attack")
 	game.command(hero,"use",mount.uid)
 	check(game.cast(hero,"")==game.OK,"dismounted attack")
 	check(game.command(hero,"use",mount.uid)!=game.OK and not hero.mount,"cannot remount during combat")
+	# Keep random drops from the previous combat assertion out of this ownership fixture.
+	hero.pending.clear()
 	var before=game.available(hero,"seed")
 	for owner in [members[1].id,hero.id]:
 		game.loot[owner]={"id":owner,"item":"seed","n":1,"owners":[owner],"map":0,"pos":hero.pos+Vector2.RIGHT*8,"end":game.now+30}

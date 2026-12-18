@@ -25,10 +25,30 @@ func inspect():
 		if scene.terrain.region!=i or p.map!=i: printerr("FAILED map",i);quit(1);return
 		for role in g.npc_roles(i):
 			var id=g.npc_key(i,role)
-			var a=scene.actors[id]
 			var v=scene.npc_pos(role)
+			p.pos=v+Vector2.DOWN*2
+			await process_frame
+			var a=scene.actors[id]
 			if Vector2(a.position.x,a.position.z).distance_to(v)>.01 or a.rig.find_bone("head")<0: printerr("FAILED ",id);quit(1);return
 			count+=1
+	# Exercise real routes, including destinations beyond the visible actor radius.
+	p.pos=Vector2.ZERO
+	await process_frame
+	for role in [7,8,9,0,11,14,10]:
+		scene.visit(role)
+		for step in 650:
+			if not scene.goal:break
+			scene._process(.05)
+		if scene.goal or not g.nearby(p,role) or not scene.panel_kind:
+			printerr("FAILED nav ",role," ",scene.panel_kind," ",p.pos);quit(1);return
+		scene.close_panel()
+	scene.travel(14)
+	if not g.safe(p) or not g.nearby(p,14):printerr("FAILED gate return");quit(1);return
+	scene.visit(14)
+	scene.travel(5)
+	scene._process(.05)
+	if scene.panel_kind!="ร้านค้า" or scene.shop_category!=5:printerr("FAILED pharmacy");quit(1);return
+	scene.close_panel()
 	for value in [0,499,500,1499,1500]:
 		p.growth=value
 		await process_frame
@@ -57,4 +77,4 @@ func inspect():
 	p.pet="pet0"
 	await process_frame
 	print("PASS warps 8 npc positions ",count," age boundaries 5 gear swaps 5 job sword mounts 3")
-	quit(0 if count==29 else 1)
+	quit(0 if count==35 else 1)

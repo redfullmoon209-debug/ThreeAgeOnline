@@ -78,7 +78,7 @@ func brain(t,dt,players):
 	if buff(t,"root"): return
 	if buff(t,"ice") or buff(t,"frost") or buff(t,"weaken"): speed*=.48
 	var next=t.pos.move_toward(dest,speed*dt)
-	if next.length()>d.maps[t.map].safe: t.pos=next
+	if not inside_plaza(t.map,next): t.pos=next
 
 func hit_player(t,p,f):
 	var v=stats(p)

@@ -20,12 +20,25 @@ const BAD = "ทำรายการไม่ได้"
 const OK = "สำเร็จ"
 
 func snapshot():
-	return {"chars":chars,"mobs":mobs,"loot":loot,"groups":groups,"guilds":guilds,"fort":fort,"seq":seq}
+	return {"town_layout":2,"chars":chars,"mobs":mobs,"loot":loot,"groups":groups,"guilds":guilds,"fort":fort,"seq":seq}
 
 func restore(data):
 	for key in ["chars","mobs","loot","groups","guilds","fort","seq"]:
 		if data.has(key): set(key,data[key])
 	for t in mobs.values():
+		# Old snapshots hold world-space homes. Relocate once, retaining HP and respawn times.
+		if data.get("town_layout",1)<2 and t.map<6:
+			if t.rank<0 and d.spawn_points.has(t.id):
+				var loc=d.spawn_points[t.id]
+				t.home=Vector2(loc.x,loc.z)
+				t.pos=t.home
+			elif d.spawn_points.has(t.id.rsplit("_",true,1)[0]):
+				t.home+=Vector2.UP*12
+				t.pos=t.home
+				t.patrol=t.home
+				t.aim=t.home
+				t.warn=0
+				t.threat.clear()
 		var base=t.get("base","")
 		var record=d.monsters.get(base,d.bosses.get(base))
 		if record:
@@ -168,26 +181,45 @@ func earn(p,n):
 		p.note="เลื่อนระดับเป็น %d"%p.level
 	if p.level>=d.balance.ActivePatchCap: p.xp=0
 
+func inside_plaza(m,pos):
+	if m<0 or m>=6: return false
+	var city=d.maps[m]
+	return (pos/Vector2(city.safe,city.safe_z)).length_squared()<=1.0
+
 func safe(p):
-	return p.map<6 and p.pos.length()<=d.maps[p.map].safe
+	return inside_plaza(p.map,p.pos)
+
+func in_town(p):
+	if p.map>=6: return false
+	var city=d.maps[p.map]
+	return (p.pos/Vector2(city.town_x,city.town_z)).length_squared()<=1.0
 
 func npc_role(role):
-	return 7 if role>=2 and role<=7 else role
+	if role in [5,6]:return 5
+	return 7 if role in [2,3,4,7] else role
+
+func services(m):
+	return d.maps[m].get("services",[])
 
 func npc_roles(m):
-	if m==0: return [0,1,7,8,9,10,11,12,13]
-	if m>=1 and m<6: return [7,8,9,10]
-	return []
+	return services(m).filter(func(i):return i!=14)
 
 func npc_key(m,role):
 	return "n%d_%d"%[m,npc_role(role)]
 
 func nearby(p,role):
-	if not safe(p): return false
-	var key=npc_key(p.map,role)
-	if not d.spawn_points.has(key): return false
-	var loc=d.spawn_points[key]
-	return p.pos.distance_to(Vector2(loc.x,loc.z))<=4
+	var loc=d.spawn_points.get(npc_key(p.map,role),{})
+	return not loc.is_empty() and p.pos.distance_to(Vector2(loc.x,loc.z))<=4
+
+func town_warp(p,role):
+	if role not in services(p.map) or buff(p,"stun") or buff(p,"root"):return BAD
+	# Only the blue pad dispatches. The orange gate can also return to the pad.
+	if not nearby(p,14) and not (role==14 and nearby(p,10)):return BAD
+	var loc=d.spawn_points[npc_key(p.map,role)]
+	var spot=Vector2(loc.x,loc.z)
+	warp(p,p.map)
+	p.pos=spot.move_toward(Vector2.ZERO,1.9)
+	return OK
 
 func warp(p,m):
 	p.map=m

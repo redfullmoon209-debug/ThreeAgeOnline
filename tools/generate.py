@@ -44,8 +44,7 @@ assert len(skills)==66
 save('skills',skills)
 maps=[]
 for i,((n,_),(a,b)) in enumerate(zip(table(22),[(1,44),(45,59),(60,79),(80,100),(43,69),(73,100),(100,100),(100,100)],strict=True)):
-    maps.append(dict(id=i,name=n,low=a,high=b,safe=12 if i<6 else 0,density={4:2,5:3}.get(i,1),exp={4:1.25,5:1.5}.get(i,1),drop={4:1.5,5:2}.get(i,1),ground=['548b61','608b46','b1d0e5','69444b','daa967','a2bed6','4d4667','5e3b54'][i]))
-save('maps',maps)
+    maps.append(dict(id=i,name=n,low=a,high=b,safe=15 if i<6 else 0,safe_z=10 if i<6 else 0,town_x=44 if i<6 else 0,town_z=24 if i<6 else 0,density={4:2,5:3}.get(i,1),exp={4:1.25,5:1.5}.get(i,1),drop={4:1.5,5:2}.get(i,1),ground=['548b61','608b46','b1d0e5','69444b','daa967','a2bed6','4d4667','5e3b54'][i]))
 items={}; sets={}; cards={};tickets={};pets={};mounts={}
 def item(k,n,kind,price,shop=7,l=1,icon='gem',**kw):
     assert k not in items
@@ -106,24 +105,31 @@ for p,n in enumerate(['สร้อย','แหวน','ต่างหู']):
         equipment(f'j{p}_{l}',n+titles[i],(6,7,9)[p],-1,l,('neck','ring','ear')[p],atk=.6*l*l,defn=l*l,hp=12*l*l)
 save('items',items);save('equipment_sets',sets)
 shops={};spawns={}
-town_main={0:(0,-10,"ภารกิจและอาชีพ"),1:(6,-8,"ภารกิจและอาชีพ"),7:(10,0,"ค้าขาย"),8:(7,7,"เสริมพลัง"),9:(2,10,"คลัง"),10:(-10,0,"เดินทาง"),11:(-6,-8,"ภารกิจและอาชีพ"),12:(-8,5,"สัตว์และสังคม"),13:(-3,10,"สัตว์และสังคม")}
-town_other={7:(8,-5,"ค้าขาย"),8:(8,5,"เสริมพลัง"),9:(-8,5,"คลัง"),10:(-8,-5,"เดินทาง")}
+# North is -Z. Role 14 is the travel pad, not an extra merchant.
+common={5:(-3,-6,"ลานสมุนไพร","ffdc31"),14:(-3,5,"วาร์ปในเมือง","91e8ff"),
+        7:(-23,-16,"ตลาดอาวุธ","b3e638"),8:(-30,-11,"ลานตีบวก","b3e638"),
+        9:(-37,-6,"คลังหลวง","ff91b9"),10:(-72,-37,"ประตูวาร์ป","ff902f")}
+capital={0:(33,-10,"สำนักอาชีพ","16baff"),11:(36,-2,"ลานเควสต์","16baff"),
+         1:(26,-15,"สำนักฝ่าย","16baff"),12:(-21,13,"ลานสัตว์","bba0ed"),13:(21,13,"ลานกิล","bba0ed")}
 services=[line.strip('| ').split(' | ') for line in part(25).splitlines() if line.startswith('| ')][-14:]
 for m in maps[:6]:
-    layout=town_main if m['id']==0 else town_other
-    for j,(x,z,zone) in layout.items():
+    layout={**common,**(capital if m['id']==0 else {})}
+    m['services']=list(layout)
+    for j,(x,z,zone,color) in layout.items():
         k=f"n{m['id']}_{j}"
+        spawns[k]=dict(map=m['id'],x=x,z=z,zone=zone,color=color)
+        if j==14:continue
         n,service=services[j]
-        if j==7:service='ร้านค้ารวม'
-        categories=range(2,8) if j==7 else [j]
+        if j==7:service='อาวุธและอุปกรณ์'
+        if j==5:service='ยาและอาหาร'
+        categories={5:[5,6],7:[2,3,4,7]}.get(j,[j])
         stock=[u for cat in categories for u,a in items.items() if a['shop']==cat and (cat not in (2,3,4) or m['low']-10<=a['level']<=m['high'])]
         shops[k]=dict(id=k,name=n,service=service,role=j,stock=stock,zone=zone,**asset())
-        spawns[k]=dict(map=m['id'],x=x,z=z,zone=zone)
-save('shops',shops)
+save('maps',maps);save('shops',shops)
 monsters={};bosses={};drops={};quests={}
 chances={'ยา':[20,30,50,80],'ธรรมดา':[5,8,15,30],'กิล':[5,10,20,40],'หิน':[2,4,8,20],'ธาตุ':[1,2,5,15],'การ์ด':[.5,1,3,10],'เซ็ต':[.1,.2,.8,5],'แรร์':[.05,.1,.5,3],'ตำนาน':[0,0,0,2],'เควสต์':[35,45,65,100],'วัสดุ':[20,25,35,70]}
 def position(ix,rank):
-    return ((rank-1)*8,-(22+ix*19)) if rank!=3 else (24,-(24+ix*19))
+    return ((rank-1)*8,-(34+ix*19)) if rank!=3 else (24,-(36+ix*19))
 # Comparable-level pressure. Stats are baked once and independent of the current player.
 curve=[(1,.32,.68,2.3,0,0),(5,.4,.76,2.15,0,0),(14,.56,.88,2,0,0),
        (15,.58,.89,1.98,1.6,3),(30,.72,.95,1.85,2.2,4),(45,.85,1,1.75,2.8,5),
@@ -187,12 +193,12 @@ for m in maps[4:6]:
             x,z=position((a['level']-m['low'])//4,a['rank'])
             spawns[s]=dict(map=m['id'],x=x,z=z,base=k)
 for i,m in enumerate(maps[:6]):
-    for j in range(3):spawns[f'd{i}_{j}']=dict(map=i,x=(j-1)*3,z=-4)
+    for j in range(3):spawns[f'd{i}_{j}']=dict(map=i,x=(j-1)*5,z=16)
     quest('visit'+str(i),'แสวงบุญที่'+m['name'],m['low'],'visit',i,1,'ไปยัง'+m['name']+' แล้วกลับมาพบผู้เฒ่าที่เมืองหลัก')
-quest('hello','คำสาบานใต้ร่มไพร',1,'talk',11,1,'พบผู้เฒ่าที่ลานกลางเมือง')
+quest('hello','คำสาบานใต้ร่มไพร',1,'talk',11,1,'พบผู้เฒ่าที่ลานเควสต์ทางตะวันออก')
 quest('daily','ผู้พิทักษ์ประจำวัน',1,'daily','*',10,'กำจัดอสูร 10 ตัวก่อนเที่ยงคืน')
 for k,l in [('class',15),('side',15),('advance',60)]:quest(k,{'class':'เส้นทางแห่งพลัง','side':'เลือกเทพหรือมาร','advance':'บรรลุวิชาขั้นสูง'}[k],l,k,0,1,'พบอาจารย์และผู้พิทักษ์ในเมือง')
-assert len(monsters)==75 and len(bosses)==32 and len(shops)==29
+assert len(monsters)==75 and len(bosses)==32 and len(shops)==35
 assert all(it['shop']>=0 or any(u in row['items'] for pool in drops.values() for row in pool) for u,it in items.items())
 for n,d in [('monsters',monsters),('bosses',bosses),('drop_tables',drops),('quests',quests),('spawn_points',spawns)]:save(n,d)
 print('catalog',len(items),len(skills),len(drops),len(quests))

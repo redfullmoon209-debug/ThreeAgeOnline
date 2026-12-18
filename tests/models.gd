@@ -56,7 +56,7 @@ func exercise(g,callback):
 			inspect(id)
 			check.call(id in g.d.spawn_points and id in g.d.shops and actor.rig.find_bone("gripR")>=0,id)
 			roles+=1
-	check.call(roles==29,"NPC count")
+	check.call(roles==35,"NPC count")
 	var weapons={}
 	for it in g.d.items.values():
 		var wp=it.get("weapon","")

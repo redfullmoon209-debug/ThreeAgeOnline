@@ -67,6 +67,13 @@ func _process(dt):
 func pick(at):
 	var best=62.0
 	var id=""
+	if p.map<6:
+		var pad=terrain.point(npc_pos(14))+Vector3.UP
+		if not cam.is_position_behind(pad):
+			var distance=cam.unproject_position(pad).distance_to(at)
+			if distance<best:
+				best=distance
+				id=g.npc_key(p.map,14)
 	for k in actors:
 		if k==p.id:continue
 		var a=actors[k]

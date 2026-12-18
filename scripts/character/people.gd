@@ -2,7 +2,7 @@ extends "res://scripts/character/loom.gd"
 const SKIN=["ffd2b1","f1ac7f","bf7353","824935"]
 const HAIR=["2c2946","944633","f4bc5d","c4e5e3","683c80"]
 const IRIS=["1aa890","4694da","cc7432","ad5fce","ae344a"]
-const NPC_TOOLS={0:"ดาบใหญ่",1:"คทา",7:"ถุง",8:"ค้อน",9:"กุญแจ",10:"ไม้เท้า",11:"ม้วน",12:"ลูกแก้ว",13:"ธง",14:"คทา"}
+const NPC_TOOLS={0:"ดาบใหญ่",1:"คทา",5:"ลูกแก้ว",7:"ถุง",8:"ค้อน",9:"กุญแจ",10:"ไม้เท้า",11:"ม้วน",12:"ลูกแก้ว",13:"ธง",14:"คทา"}
 var skin
 var hair
 var iris
@@ -22,7 +22,7 @@ func model(look,age,school,dye,equipment,wp,left,plus,npc,lod):
 	far=lod
 	role=npc
 	job=school if school<5 else int((school-3)/2)
-	if role>=0: job={0:1,1:3,7:0,8:1,9:2,10:4,11:3,12:2,13:1,14:4}[role]
+	if role>=0: job={0:1,1:3,5:4,7:0,8:1,9:2,10:4,11:3,12:2,13:1,14:4}[role]
 	gear=equipment
 	female=look[0]==1
 	cut=look[1]

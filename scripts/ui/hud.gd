@@ -9,7 +9,7 @@ var start_xp=0
 var start_gold=0
 var pressed_run=false
 var shop_category=2
-var npc_names=["อาชีพ","ฝ่าย","อาวุธ","ชุดเกราะ","เครื่องประดับ","ยา","อาหาร","พ่อค้า","ตีบวก","คลัง","วาร์ป","เควสต์","สัตว์","กิล"]
+var npc_names=["อาชีพ","ฝ่าย","อาวุธ","ชุดเกราะ","เครื่องประดับ","ร้านยา","อาหาร","พ่อค้าอาวุธ","ตีบวก","คลัง","ประตูวาร์ป","เควสต์","สัตว์","กิล","วาร์ปในเมือง"]
 var commands=["กระเป๋า","ค่าพลัง","สกิล","เควสต์","แผนที่","ปาร์ตี้","กิล","แชท","ตั้งค่า"]
 
 func hud_button(text,x,y,w,h,fn,accent=0):
@@ -120,7 +120,7 @@ func select_near():
 		if t.map!=p.map or t.hp<=0 or t.rank<0: continue
 		var dist=p.pos.distance_to(t.pos)+max(0,t.level-p.level)*5
 		if dist<best: best=dist;best_id=t.id
-	if best_id: action("target",best_id)
+	if best_id and g.mobs[best_id].pos.distance_to(p.pos)<=40: action("target",best_id)
 	return best_id
 
 func fight():
@@ -153,26 +153,35 @@ func talk():
 		return
 	var nearest=-1
 	var distance=INF
-	for i in g.npc_roles(p.map):
+	for i in g.services(p.map):
 		var dist=p.pos.distance_to(npc_pos(i))
 		if g.nearby(p,i) and dist<distance: nearest=i;distance=dist
 	if nearest>=0: visit(nearest)
 	else: open_panel("บริการ")
 
 func visit(i):
+	var requested=i
 	i=g.npc_role(i)
-	if not i in g.npc_roles(p.map):
+	if not i in g.services(p.map):
 		if i in [0,1,11,12,13]:
-			toast("บริการนี้อยู่เมืองหลัก • เดินไปที่เสาวาร์ป")
+			toast("บริการนี้อยู่เมืองหลัก • เดินไปที่ประตูวาร์ป")
 			if p.map<6: visit(10)
 			else: talk()
 		return
 	npc=i
-	shop_category=2
+	shop_category=(6 if requested==6 else 5) if i==5 else 2
 	if not g.nearby(p,i):
 		guide(g.npc_key(p.map,i))
 		return
-	open_panel(["เปลี่ยนอาชีพ","เลือกฝ่าย","ร้านค้า","ร้านค้า","ร้านค้า","ร้านค้า","ร้านค้า","ร้านค้า","ตีบวก","คลัง","วาร์ป","เควสต์","ร้านค้า","กิล"][i])
+	open_panel(["เปลี่ยนอาชีพ","เลือกฝ่าย","ร้านค้า","ร้านค้า","ร้านค้า","ร้านค้า","ร้านค้า","ร้านค้า","ตีบวก","คลัง","วาร์ป","เควสต์","ร้านค้า","กิล","วาร์ปในเมือง"][i])
+
+func travel(role):
+	close_panel()
+	goal=""
+	route.clear()
+	action("town_warp","",role)
+	if role!=14 and (online or g.nearby(p,role)):guide(g.npc_key(p.map,role))
+
 
 func close_panel():
 	if is_instance_valid(holder):
@@ -256,11 +265,11 @@ func hud_refresh():
 		meter[i][0].max_value=max(1,cap)
 		meter[i][0].value=p[k] if cap else 1
 		meter[i][1].text=str(p[k]) if i!=3 else ("%d%%"%round(100*p.xp/float(cap)) if cap else "เต็ม")
-	hud_map.text=d.maps[p.map].name+"\n"+("เขตปลอดภัย" if g.safe(p) else "เขตปะทะ" if p.pos.x<-28 or p.map==7 else "เขตล่าอสูร")
+	hud_map.text=d.maps[p.map].name+"\n"+("เขตปลอดภัย" if g.safe(p) else "เขตปะทะ" if p.pos.x<-28 or p.map==7 else "เขตเมือง" if g.in_town(p) else "เขตล่าอสูร")
 	var t=g.entity(p.target)
 	target.visible=t and t.map==p.map
 	if target.visible: target.text="%s   •   %.1f ม.\nเลือด %d"%[t.name,p.pos.distance_to(t.pos),t.hp]
-	var text="ไปที่บริการในเมนู เพื่อหา NPC" if g.safe(p) else "แตะเลือกอสูร • กดโจมตี"
+	var text="เปิดแผนที่เพื่อเลือกจุดบริการ" if g.in_town(p) else "แตะเลือกอสูร • กดโจมตี"
 	if p.quests:
 		var k=p.quests.keys()[0]
 		text=d.quests[k].name+"  %d/%d"%[p.quests[k],d.quests[k].count]
@@ -293,13 +302,14 @@ func navigate():
 		if old=="exit": talk()
 		elif npc_target: visit(int(old.get_slice("_",1)))
 		elif auto_fight:
+			if p.target!=old:action("target",old)
 			if planned_skill:
 				action("skill",planned_skill)
 				planned_skill=""
 			else: action("attack")
 		return Vector2.ZERO
 	if p.pos.distance_to(dest)<3: return p.pos.direction_to(dest)
-	if not route or route[-1].distance_to(dest)>26:
+	if not route or route[0].distance_to(p.pos)>5:
 		route=Array(terrain.route(p.pos,dest))
 	while route and route[0].distance_to(p.pos)<1.2:route.pop_front()
 	return p.pos.direction_to(route[0] if route else dest)

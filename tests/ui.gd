@@ -22,14 +22,14 @@ func go():
 		scene.p.pos=scene.npc_pos(i)
 		scene.visit(i)
 		await process_frame
-		if i==2:
+		if i==7:
 			scene.choose("w0_0_1_n")
 			scene.action("buy","w0_0_1_n",1)
 		if i==8: scene.choose(scene.p.bag.back().uid)
 		scene.close_panel()
 	scene.p.pos=Vector2.ZERO
 	scene.fight()
-	for i in 205:
+	for i in 330:
 		scene._process(.05)
 		if i%12==0: await process_frame
 	print("fight ",scene.p.pos," ",scene.p.xp," ",scene.p.hp," ",scene.p.note," ",scene.p.log," ",scene.goal," ",scene.p.target)

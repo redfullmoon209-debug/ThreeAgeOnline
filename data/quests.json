@@ -65,7 +65,7 @@
 "visit3":{"id":"visit3","name":"แสวงบุญที่เมืองอัคคีบรรพกาล","level":80,"kind":"visit","target":3,"count":1,"gold":20450,"exp":1645036,"story":"ไปยังเมืองอัคคีบรรพกาล แล้วกลับมาพบผู้เฒ่าที่เมืองหลัก"},
 "visit4":{"id":"visit4","name":"แสวงบุญที่นครสมุทรมรกต","level":43,"kind":"visit","target":4,"count":1,"gold":11200,"exp":49570,"story":"ไปยังนครสมุทรมรกต แล้วกลับมาพบผู้เฒ่าที่เมืองหลัก"},
 "visit5":{"id":"visit5","name":"แสวงบุญที่นครผลึกเหมันต์","level":73,"kind":"visit","target":5,"count":1,"gold":18700,"exp":1376035,"story":"ไปยังนครผลึกเหมันต์ แล้วกลับมาพบผู้เฒ่าที่เมืองหลัก"},
-"hello":{"id":"hello","name":"คำสาบานใต้ร่มไพร","level":1,"kind":"talk","target":11,"count":1,"gold":700,"exp":40,"story":"พบผู้เฒ่าที่ลานกลางเมือง"},
+"hello":{"id":"hello","name":"คำสาบานใต้ร่มไพร","level":1,"kind":"talk","target":11,"count":1,"gold":700,"exp":40,"story":"พบผู้เฒ่าที่ลานเควสต์ทางตะวันออก"},
 "daily":{"id":"daily","name":"ผู้พิทักษ์ประจำวัน","level":1,"kind":"daily","target":"*","count":10,"gold":700,"exp":40,"story":"กำจัดอสูร 10 ตัวก่อนเที่ยงคืน"},
 "class":{"id":"class","name":"เส้นทางแห่งพลัง","level":15,"kind":"class","target":0,"count":1,"gold":4200,"exp":8721,"story":"พบอาจารย์และผู้พิทักษ์ในเมือง"},
 "side":{"id":"side","name":"เลือกเทพหรือมาร","level":15,"kind":"side","target":0,"count":1,"gold":4200,"exp":8721,"story":"พบอาจารย์และผู้พิทักษ์ในเมือง"},

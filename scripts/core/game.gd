@@ -55,6 +55,7 @@ func command(p,op,a="",b=0,c=""):
 			if p.level<15 or p.side or not p.job or not b in [1,2] or not nearby(p,1): return BAD
 			p.side=b
 			p.done.side=true
+		"town_warp": return town_warp(p,b)
 		"warp":
 			if b<0 or b>=8 or (p.map<6 and not nearby(p,10)) or (p.map>=6 and p.pos.length()>7): return "ไปที่เสาวาร์ป"
 			if p.level<d.maps[b].low or (b in [4,5] and p.ticket.get(str(b),0)<=now): return "ตรวจระดับและสิทธิ์ตั๋ว"

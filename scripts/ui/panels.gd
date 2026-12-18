@@ -85,11 +85,11 @@ func draw_shop():
 	var shop=d.shops.get(g.npc_key(p.map,npc),{})
 	if not shop: return
 	info(shop.name+" • "+shop.service,GOLD)
-	if npc==7:
+	if npc in [5,7]:
 		var tabs=GridContainer.new()
 		tabs.columns=3
 		list.add_child(tabs)
-		for i in range(2,8):
+		for i in ([5,6] if npc==5 else [2,3,4,7]):
 			var title=["อาวุธ","ชุดเกราะ","เครื่องประดับ","ยา","อาหาร","ของทั่วไป"][i-2]
 			button(tabs,title,func():shop_category=i;selected="";page_scroll=0;draw_panel("ร้านค้า"),245,2 if shop_category==i else 0)
 	var h=row(list)
@@ -101,7 +101,7 @@ func draw_shop():
 		cmd(list,"ซื้อ %d ชิ้น • %d เหรียญ"%[quantity,d.items[selected].price*quantity],"buy",selected,quantity,"",1)
 	for k in shop.stock:
 		var a=d.items[k]
-		if npc==7 and a.shop!=shop_category:continue
+		if npc in [5,7] and a.shop!=shop_category:continue
 		if "job" in a and not g.has_job(p,a.job):continue
 		var r=row(list)
 		item_button(r,g.stack(k),choose.bind(k))
@@ -179,14 +179,15 @@ func draw_page(key):
 		"ร้านค้า":draw_shop()
 		"สกิล","คอมโบ":draw_skills()
 		"เควสต์":draw_quests()
-		"แผนที่","บริการ":
+		"แผนที่","บริการ","วาร์ปในเมือง":
 			info("%s   •   พิกัด %.0f, %.0f"%[d.maps[p.map].name,p.pos.x,p.pos.y],GOLD)
 			if p.map<6:
-				var grid=GridContainer.new()
-				list.add_child(grid)
-				grid.columns=5
-				for i in g.npc_roles(p.map):button(grid,npc_names[i],visit.bind(i),138,2)
-				if p.map!=0:button(list,"กลับเมืองหลัก • เควสต์ / อาชีพ / ฝ่าย",visit.bind(10),0,1)
+				var jump=key=="วาร์ปในเมือง"
+				info("เลือกปลายทางเพื่อวาร์ปได้ทันที" if jump else "แตะชื่อจุดบริการเพื่อเดินไปหา • วงแดงคือเขตปลอดภัย",TEAL)
+				var chart=preload("res://scripts/ui/town_chart.gd").new()
+				list.add_child(chart)
+				chart.setup(self,jump)
+				if p.map!=0 and not jump:button(list,"กลับเมืองหลัก • เควสต์ / อาชีพ / ฝ่าย",visit.bind(10),0,1)
 			else:button(list,"ทางออก",guide.bind("exit"))
 			if key=="แผนที่":
 				info("จุดล่า • เลือกเพื่อเดินไปยังพื้นที่เกิด",TEAL)
@@ -201,7 +202,9 @@ func draw_page(key):
 			for m in d.maps:
 				if m.id==p.map: continue
 				cmd(list,"%s  •  ระดับ %d–%d"%[m.name,m.low,m.high],"warp","",m.id)
-			if p.map<6:button(list,"ซื้อตั๋ว",open_panel.bind("ร้านค้า"),0,1)
+			if p.map<6:
+				button(list,"ซื้อตั๋ว",open_panel.bind("ร้านค้า"),0,1)
+				button(list,"กลับลานวาร์ปในเมือง",travel.bind(14),0,2)
 		"เปลี่ยนอาชีพ":
 			info("ระดับ 15 เลือกสายหลัก • ระดับ 60 เลือกขั้นสูง")
 			for j in d.classes:

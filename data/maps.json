@@ -1,8 +1,8 @@
-[{"id":0,"name":"นครพฤกษาศักดิ์สิทธิ์","low":1,"high":44,"safe":12,"density":1,"exp":1,"drop":1,"ground":"548b61"},
-{"id":1,"name":"เมืองไพรพิทักษ์","low":45,"high":59,"safe":12,"density":1,"exp":1,"drop":1,"ground":"608b46"},
-{"id":2,"name":"เมืองเหมันต์นิรันดร์","low":60,"high":79,"safe":12,"density":1,"exp":1,"drop":1,"ground":"b1d0e5"},
-{"id":3,"name":"เมืองอัคคีบรรพกาล","low":80,"high":100,"safe":12,"density":1,"exp":1,"drop":1,"ground":"69444b"},
-{"id":4,"name":"นครสมุทรมรกต","low":43,"high":69,"safe":12,"density":2,"exp":1.25,"drop":1.5,"ground":"daa967"},
-{"id":5,"name":"นครผลึกเหมันต์","low":73,"high":100,"safe":12,"density":3,"exp":1.5,"drop":2,"ground":"a2bed6"},
-{"id":6,"name":"ดันบอสโลก","low":100,"high":100,"safe":0,"density":1,"exp":1,"drop":1,"ground":"4d4667"},
-{"id":7,"name":"ดันบอสพิเศษ","low":100,"high":100,"safe":0,"density":1,"exp":1,"drop":1,"ground":"5e3b54"}]
+[{"id":0,"name":"นครพฤกษาศักดิ์สิทธิ์","low":1,"high":44,"safe":15,"safe_z":10,"town_x":44,"town_z":24,"density":1,"exp":1,"drop":1,"ground":"548b61","services":[5,14,7,8,9,10,0,11,1,12,13]},
+{"id":1,"name":"เมืองไพรพิทักษ์","low":45,"high":59,"safe":15,"safe_z":10,"town_x":44,"town_z":24,"density":1,"exp":1,"drop":1,"ground":"608b46","services":[5,14,7,8,9,10]},
+{"id":2,"name":"เมืองเหมันต์นิรันดร์","low":60,"high":79,"safe":15,"safe_z":10,"town_x":44,"town_z":24,"density":1,"exp":1,"drop":1,"ground":"b1d0e5","services":[5,14,7,8,9,10]},
+{"id":3,"name":"เมืองอัคคีบรรพกาล","low":80,"high":100,"safe":15,"safe_z":10,"town_x":44,"town_z":24,"density":1,"exp":1,"drop":1,"ground":"69444b","services":[5,14,7,8,9,10]},
+{"id":4,"name":"นครสมุทรมรกต","low":43,"high":69,"safe":15,"safe_z":10,"town_x":44,"town_z":24,"density":2,"exp":1.25,"drop":1.5,"ground":"daa967","services":[5,14,7,8,9,10]},
+{"id":5,"name":"นครผลึกเหมันต์","low":73,"high":100,"safe":15,"safe_z":10,"town_x":44,"town_z":24,"density":3,"exp":1.5,"drop":2,"ground":"a2bed6","services":[5,14,7,8,9,10]},
+{"id":6,"name":"ดันบอสโลก","low":100,"high":100,"safe":0,"safe_z":0,"town_x":0,"town_z":0,"density":1,"exp":1,"drop":1,"ground":"4d4667"},
+{"id":7,"name":"ดันบอสพิเศษ","low":100,"high":100,"safe":0,"safe_z":0,"town_x":0,"town_z":0,"density":1,"exp":1,"drop":1,"ground":"5e3b54"}]

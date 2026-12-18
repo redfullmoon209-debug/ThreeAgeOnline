@@ -4,21 +4,28 @@ import json
 tables={x.stem:json.loads(x.read_text()) for x in Path('data').glob('*.json')}
 skills,items,drops=(tables[x] for x in ('skills','items','drop_tables'))
 sources=set()
-assert len(tables['shops'])==29
-for m in range(6):
-    keys=[k for k in tables['shops'] if k.startswith(f'n{m}_')]
-    assert len(keys)==(9 if m==0 else 4)
-    assert {tables['shops'][k]['role'] for k in keys}==({0,1,7,8,9,10,11,12,13} if m==0 else {7,8,9,10})
-    for k in keys:
+assert len(tables['shops'])==35
+for m,city in enumerate(tables['maps'][:6]):
+    expected={5,7,8,9,10,14}|({0,1,11,12,13} if m==0 else set())
+    assert set(city['services'])==expected
+    assert {a['role'] for k,a in tables['shops'].items() if k.startswith(f'n{m}_')}==expected-{14}
+    for role in expected:
+        k=f'n{m}_{role}'
         loc=tables['spawn_points'][k]
-        assert loc['x']**2+loc['z']**2 < tables['maps'][m]['safe']**2
-        assert loc['zone']==tables['shops'][k]['zone']
-assert sum(k.startswith('n') for k in tables['spawn_points'])==29
+        x,z=loc['x'],loc['z']
+        assert ((x/city['safe'])**2+(z/city['safe_z'])**2<=1)==(role in (5,14))
+        assert ((x/city['town_x'])**2+(z/city['town_z'])**2<=1)==(role!=10)
+        if role!=14:assert loc['zone']==tables['shops'][k]['zone']
+        assert (role not in (0,11) or x>0) and (role not in (7,8,9,10) or x<0)
+    for k,loc in tables['spawn_points'].items():
+        if loc['map']==m and k[0] in 'mbt':
+            assert (loc['x']/city['town_x'])**2+(loc['z']/city['town_z'])**2>1,k
+assert sum(k.startswith('n') for k in tables['spawn_points'])==41
 for key,shop in tables['shops'].items():
     assert key in tables['spawn_points']
     for k in shop['stock']:
         assert not items[k].get('rare',False),k
-        assert shop['role']==items[k]['shop'] or (shop['role']==7 and 2<=items[k]['shop']<=7),k
+        assert shop['role']==items[k]['shop'] or (shop['role']==7 and items[k]['shop'] in (2,3,4)) or (shop['role']==5 and items[k]['shop']==6),k
         sources.add(k)
 for key,pool in drops.items():
     assert key in tables['monsters'] or key in tables['bosses']
