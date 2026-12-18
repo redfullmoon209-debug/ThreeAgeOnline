@@ -1,7 +1,11 @@
 # สามวัยพิชิตอสูร · สถานะ Patch 1
-**17 ธันวาคม 2569 • Cross Studio • redfullmoon209-debug/ThreeAgeOnline • main**
+**18 ธันวาคม 2569 • Cross Studio • redfullmoon209-debug/ThreeAgeOnline • main**
 
 อ่านไฟล์นี้และตรวจ `git log -1` ก่อนเริ่มรอบใหม่ ยึด [พิมพ์เขียว](BLUEPRINT_PATCH1.md) และคำสั่งเจ้าของล่าสุด ใช้ Godot 4 โครงการนี้เท่านั้น
+
+## งานโมเดล 18 ธันวาคม 2569
+
+- เริ่มจาก main 9b94e9c เก็บผังเมืองและการเติบโตตามอาหาร สร้างผิวตาข่าย กระดูก ท่าทาง และชุดต้นแบบใน scripts/character ตรวจภาพตัวอย่างใน Godot GL Compatibility แล้ว ขั้นถัดไปคือเชื่อมฉากจริงและตรวจทั้งชุดก่อนส่งออก
 
 ## จุดกลับมาทำต่อ
 - ชุดเกมล่าสุด [c8f72e0](https://github.com/redfullmoon209-debug/ThreeAgeOnline/commit/c8f72e06d1cfac1da9ff4a4309487487be5821d1) • [เปิดเว็บ](https://redfullmoon209-debug.github.io/ThreeAgeOnline/) • [Actions](https://github.com/redfullmoon209-debug/ThreeAgeOnline/actions/runs/50104003413)
