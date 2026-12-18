@@ -18,6 +18,10 @@ func go():
 		await process_frame
 		print("panel ",key,scene.holder.size)
 	scene.close_panel()
+	if not await check_loadout(scene):
+		printerr("FAILED loadout")
+		quit(1)
+		return
 	for i in scene.g.npc_roles(0):
 		scene.p.pos=scene.npc_pos(i)
 		scene.visit(i)
@@ -59,3 +63,75 @@ func go():
 		for i in 8:await process_frame
 		root.get_texture().get_image().save_png("/tmp/town.png")
 	quit()
+
+func check_loadout(scene):
+	var p=scene.p
+	var g=scene.g
+	var original=p.duplicate(true)
+	scene.open_panel("กระเป๋า")
+	await process_frame
+	var book=scene.holder
+	if book.stage.model.rig.get_bone_count()<16:return false
+	var potion=p.bag[0]
+	book.choose_item(potion.uid,"")
+	scene.action("lock",potion.uid)
+	book.sort_bag()
+	if p.bag[0]!=potion or not potion.lock:return false
+	scene.action("lock",potion.uid)
+	scene.action("split",potion.uid,2)
+	if potion.n!=6:return false
+	var other=p.bag.back()
+	book.choose_item(other.uid,"")
+	book.toggle_move()
+	book.choose_item(potion.uid,"")
+	if potion.n!=8 or p.bag.size()!=4:return false
+	var weapon=p.gear["0"]
+	book.choose_item(weapon.uid,"0")
+	scene.action("off","0")
+	if p.gear.has("0"):return false
+	scene.action("use",weapon.uid)
+	if p.gear["0"].uid!=weapon.uid:return false
+	book.equipment_tab(true)
+	book.equipment_tab(false)
+	g.give(p,weapon.id,45)
+	book.page_to(1)
+	if book.page!=1:return false
+	book.choose_item(p.bag.back().uid,"")
+	book.show_details(p.bag.back())
+	p.pos=scene.npc_pos(9)
+	scene.open_panel("คลัง")
+	scene.holder.switch_bank()
+	scene.action("deposit",potion.uid)
+	if not g.by_uid(p.bank,potion.uid):return false
+	scene.holder.switch_bank()
+	scene.action("withdraw",potion.uid)
+	if not g.by_uid(p.bag,potion.uid):return false
+	scene.open_panel("สกิล")
+	book=scene.holder
+	book.select_skill("s02")
+	await process_frame
+	if p.master or p.pending or book.stage.model==scene.actors[p.id]:return false
+	if g.command(p,"learn","s02",1)!=g.BAD:return false
+	book.select_skill("s01")
+	scene.action("learn","s01",1)
+	book.bind_to("hot",8)
+	book.bind_to("combo",4)
+	if p.learn.s01!=2 or p.hot[8]!="s01" or p.combo[4]!="s01":return false
+	book.toggle_clear()
+	book.bind_to("hot",8)
+	book.bind_to("combo",4)
+	if p.hot[8] or p.combo[4]:return false
+	for job in g.d.classes:
+		p.job=job.id
+		p.level=100
+		book.filter_skills(0)
+		await process_frame
+		for s in g.d.skills.values():
+			if s.job==p.job:
+				book.select_skill(s.id)
+				if book.skill_id!=s.id:return false
+	scene.close_panel()
+	p.assign(original)
+	scene.persist()
+	print("PASS gear, bag, merge, lock, pages, bank, skill previews, learning, shortcuts and combo")
+	return true

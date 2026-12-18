@@ -183,6 +183,7 @@ func observe(dt):
 	var buttons_at={}
 	buttons(ui,buttons_at)
 	var v={"page":page,"buttons":buttons_at,"fps":Engine.get_frames_per_second(),"memory":OS.get_static_memory_usage(),"yaw":yaw,"zoom":zoom,"panel":panel_kind}
+	if p and panel_kind=="สกิล":v.merge({"ninth":p.hot[8],"fifth":p.combo[4]})
 	if page=="create": v.merge({"look":look,"bones":preview.rig.get_bone_count()})
 	if p: v.merge({"look":p.look,"bones":actors[p.id].rig.get_bone_count(),"x":p.pos.x,"z":p.pos.y,"xp":p.xp,"gold":p.gold,"hp":p.hp,"kills":p.kills,"skill":p.master.size(),"bag":p.bag.size(),"attack":p.attack,"target":p.target,"has_drop":not g.loot.is_empty(),"save_error":save_error})
 	JavaScriptBridge.eval("window.threeAgeQA="+JSON.stringify(v),true)

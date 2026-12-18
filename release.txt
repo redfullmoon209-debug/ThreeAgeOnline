@@ -1,3 +1,4 @@
 patch1-world-six-zones-10
 2026-12-18 catalog fix
 2026-12-18 legendary cap test
+2026-12-18 capital hunting groups and inventory and skill panels

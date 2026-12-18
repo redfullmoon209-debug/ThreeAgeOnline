@@ -33,6 +33,13 @@ func populate():
 		for i in copies:
 			var spot=point+Vector2(3*(i%3-1),4*floor(i/3.0)) if copies>1 else point
 			spawn(key+"_"+str(i),a,loc.map,spot)
+	add_capital_packs()
+
+func add_capital_packs():
+	for pack in land.capital_packs:
+		for i in pack.slots.size():
+			var uid=pack.id+"_"+str(i)
+			if uid not in mobs:spawn(uid,pack.unit,0,pack.slots[i])
 
 func spawn(id,a,m,spot):
 	var today=floor((now+25200)/86400)*86400+46800
@@ -170,7 +177,9 @@ func tick(dt):
 	for t in mobs.values():
 		if t.rank<0 or not per_map.has(t.map): continue
 		if slow>=1: poison(t)
-		brain(t,dt,per_map[t.map])
+		var users=per_map[t.map]
+		if users.size()==1 and t.hp>0 and not t.threat and users[0].pos.distance_squared_to(t.pos)>=38*38: continue
+		brain(t,dt,users)
 	if slow>=1:
 		slow=0
 		for k in loot.keys():

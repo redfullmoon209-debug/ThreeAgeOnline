@@ -163,7 +163,26 @@ func smith(p,it,action,arg):
 		"card": it.cards.append(material)
 	return OK
 
+func bag_before(first,second):
+	var a=d.items[first.id]
+	var b=d.items[second.id]
+	var categories=["ยา","อาหาร","อาวุธ","เกราะ","ประดับ","แฟชั่น","สัตว์เลี้ยง","สัตว์ขี่","ตั๋ว","ธาตุ","การ์ด","ของทั่วไป"]
+	if a.kind!=b.kind:return categories.find(a.kind)<categories.find(b.kind)
+	if a.get("rarity",1)!=b.get("rarity",1):return a.get("rarity",1)>b.get("rarity",1)
+	if a.level!=b.level:return a.level>b.level
+	if first.id!=second.id:return first.id<second.id
+	return first.uid<second.uid
+
 func inventory(p,op,a,b,c):
+	if op=="sort_bag":
+		var free=p.bag.filter(func(item):return not item.lock)
+		free.sort_custom(bag_before)
+		var index=0
+		for i in p.bag.size():
+			if not p.bag[i].lock:
+				p.bag[i]=free[index]
+				index+=1
+		return OK
 	if op=="buy":
 		if not a in d.items or b<1 or b>999: return BAD
 		var t=d.items[a]
@@ -199,7 +218,7 @@ func inventory(p,op,a,b,c):
 			if b>=it.n or b<1 or src.size()>=d.balance.bag: return BAD
 			it.n-=b
 			src.append(stack(it.id,b))
-		"move":
+		"move","bag_move":
 			if b<0 or b>=src.size() or src[b]==it or src[b].lock: return BAD
 			if src[b].id==it.id and not "slot" in d.items[it.id]:
 				src[b].n+=it.n

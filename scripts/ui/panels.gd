@@ -45,81 +45,37 @@ func bag_grid(arr,capacity):
 			empty.mouse_filter=Control.MOUSE_FILTER_IGNORE
 			grid.add_child(empty)
 
-func draw_bag(key):
-	var obj=g.by_uid(p.bag,selected)
-	var stored=g.by_uid(p.bank,selected)
-	if obj or stored:
-		var it=obj if obj else stored
+func draw_smith():
+	var it=g.by_uid(p.bag,selected)
+	if it:
 		info(g.tooltip(it),GOLD)
 		var h=row(list)
-		if stored: cmd(h,"ถอน","withdraw",it.uid)
-		elif key=="ตีบวก":
-			var a=d.items[it.id]
-			if "slot" in a and a.slot<10:
-				if it.plus<10:
-					info("โอกาสสำเร็จ %d%%  •  %d เหรียญ  •  %s"%[d.enhancement.chance[it.plus],d.balance.fee*a.level*(it.plus+1),"หินจันทรา" if a.slot>=6 else "หินสุริยัน"],TEAL)
-					cmd(h,"ตีบวก","enhance",it.uid,int(protect),"",1)
-					cmd(h,"คราฟต์ระดับถัดไป","craft",it.uid,0,"",1)
-					button(h,("ใช้" if protect else "ไม่ใช้")+"ใบกันแตก",func():protect=not protect;refresh_panel(),140)
-					if it.plus>=3 and not protect: info("ระวัง! พลาดแล้วอุปกรณ์จะแตก","ff967e")
-				cmd(h,"ออฟล่าอสูร","mode",it.uid,1)
-				cmd(h,"ออฟประลอง","mode",it.uid,2)
-				if a.slot in [0,1,3]:
-					h=row(list)
-					for i in 6: cmd(h,d.elements.names[i],"element",it.uid,i)
-				if a.slot==3:
-					h=row(list)
-					cmd(h,"เจาะรู","hole",it.uid)
-					cmd(h,"ถอดการ์ด","extract",it.uid)
-					for i in 4:cmd(h,g.STATS[i],"card",it.uid,i)
-		else:
-			if key=="คลัง": cmd(h,"ฝาก","deposit",it.uid)
-			cmd(h,"ใช้ / สวม","use",it.uid,0,"",2)
-			cmd(h,"ปลดล็อก" if it.lock else "ล็อก","lock",it.uid)
-			cmd(h,"ขาย %d"%quantity,"sell",it.uid,quantity)
-			cmd(h,"แบ่ง","split",it.uid,quantity)
-			cmd(h,"ไปช่อง %d"%quantity,"move",it.uid,quantity-1)
-			button(h,"ทิ้ง",open_discard.bind(it),68,3)
-			var r=row(list)
-			count_input(r)
-			var dest=entry(r,"เลขช่อง")
-			button(r,"ย้าย / รวม",func():action("move",it.uid,dest.text.to_int()-1))
-	elif key=="ตีบวก":info("เลือกอุปกรณ์ในกระเป๋า • ถอดชิ้นที่สวมก่อนเสริมพลัง",GOLD)
-	if key=="คลัง":
-		info("คลังส่วนตัว %d / %d"%[p.bank.size(),d.balance.bank],TEAL)
-		bag_grid(p.bank,d.balance.bank)
+		var a=d.items[it.id]
+		if "slot" in a and a.slot<10:
+			if it.plus<10:
+				info("โอกาสสำเร็จ %d%%  •  %d เหรียญ  •  %s"%[d.enhancement.chance[it.plus],d.balance.fee*a.level*(it.plus+1),"หินจันทรา" if a.slot>=6 else "หินสุริยัน"],TEAL)
+				cmd(h,"ตีบวก","enhance",it.uid,int(protect),"",1)
+				cmd(h,"คราฟต์ระดับถัดไป","craft",it.uid,0,"",1)
+				button(h,("ใช้" if protect else "ไม่ใช้")+"ใบกันแตก",func():protect=not protect;refresh_panel(),140)
+				if it.plus>=3 and not protect: info("ระวัง! พลาดแล้วอุปกรณ์จะแตก","ff967e")
+			cmd(h,"ออฟล่าอสูร","mode",it.uid,1)
+			cmd(h,"ออฟประลอง","mode",it.uid,2)
+			if a.slot in [0,1,3]:
+				h=row(list)
+				for i in 6: cmd(h,d.elements.names[i],"element",it.uid,i)
+			if a.slot==3:
+				h=row(list)
+				cmd(h,"เจาะรู","hole",it.uid)
+				cmd(h,"ถอดการ์ด","extract",it.uid)
+				for i in 4:cmd(h,g.STATS[i],"card",it.uid,i)
+	else:info("เลือกอุปกรณ์ในกระเป๋า • ถอดชิ้นที่สวมก่อนเสริมพลัง",GOLD)
 	info("กระเป๋า %d / %d"%[p.bag.size(),d.balance.bag],TEAL)
 	bag_grid(p.bag,d.balance.bag)
-	if key!="ตีบวก":
-		info("แตะชิ้นที่สวมเพื่อถอด",TEAL)
-		var gear_grid=GridContainer.new()
-		gear_grid.columns=4
-		gear_grid.add_theme_constant_override("h_separation",8)
-		gear_grid.add_theme_constant_override("v_separation",8)
-		list.add_child(gear_grid)
-		for i in range(g.SLOTS.size()):
-			var k=str(i)
-			var tile=column(gear_grid,3)
-			var caption=label_ui(tile,g.SLOTS[i],16,GOLD)
-			caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-			if p.gear.has(k):
-				var it=p.gear[k]
-				var b=item_button(tile,it,action.bind("off",k))
-				b.custom_minimum_size=Vector2(174,76)
-				b.expand_icon=true
-				b.add_theme_constant_override("icon_max_width",52)
-			else:
-				var empty=PanelContainer.new()
-				empty.custom_minimum_size=Vector2(174,76)
-				empty.add_theme_stylebox_override("panel",skin("101a26","344655",7,4))
-				tile.add_child(empty)
-				var hint=label_ui(empty,"ว่าง",16,"657b88")
-				hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 
-func open_discard(it):
+func open_discard(it,amount):
 	open_panel("ยืนยันทิ้ง")
-	info("ทิ้ง "+g.label(it)+" จำนวน "+str(quantity)+" ชิ้นหรือไม่")
-	button(list,"ยืนยัน",func():action("discard",it.uid,quantity);open_panel("กระเป๋า"),0,3)
+	info("ทิ้ง "+g.label(it)+" จำนวน "+str(amount)+" ชิ้นหรือไม่")
+	button(list,"ยืนยัน",func():action("discard",it.uid,amount);open_panel("กระเป๋า"),0,3)
 
 func draw_shop():
 	var shop=d.shops.get(g.npc_key(p.map,npc),{})
@@ -166,31 +122,6 @@ func draw_stats():
 		info("เฉลี่ย %d • สูงสุด %d • คริติคอล %d • ต่อวินาที %d • เวลาสังหาร %.2f วิ"%[p.log.total/p.log.hits,p.log.peak,p.log.crits,p.log.dps,p.log.get("ttk",0)],TEAL)
 		info("ดาเมจครั้งล่าสุด %d • ธาตุ ×%.2f • ป้องกัน %d"%[p.log.info.amount,p.log.info.element,p.log.info.def])
 
-func draw_skills():
-	info("แต้มสกิล %d • เลือกท่าเพื่อกำหนดช่องลัดและคอมโบ"%p.sp,GOLD)
-	if skill_key in d.skills and skill_key in p.learn:
-		var s=d.skills[skill_key]
-		info(s.name+" • "+s.description+" • "+"/".join(s.weapons))
-		info("ระยะ %.1f ม.  •  รอ %.1f วิ  •  พลังเวท %d  •  พลังแรง %d  •  ใช้แล้ว %d ครั้ง"%[s.reach,s.cooldown,s.mp,s.fp,p.master.get(s.id,0)])
-		for kind in ["hot","combo"]:
-			var r=row(list)
-			label_ui(r,"ลัด" if kind=="hot" else "คอมโบ",18).custom_minimum_size.x=78
-			for i in (9 if kind=="hot" else 5):
-				cmd(r,str(i+1),"bind",s.id,i,kind,2 if p[kind][i]==s.id else 0).custom_minimum_size.x=48
-		cmd(list,"ใช้สกิลนี้","skill",s.id)
-	var h=row(list)
-	for i in 5:
-		var key=p.combo[i]
-		cmd(h,d.skills[key].name.left(8)+" ×" if key else "ว่าง","bind","",i,"combo").custom_minimum_size.x=135
-	for s in d.skills.values():
-		if not g.has_job(p,s.job): continue
-		var r=row(list)
-		var lv=p.learn.get(s.id,0)
-		button(r,"%d   %s   %d/20"%[s.level,s.name,lv],func():skill_key=s.id;page_scroll=0;draw_panel(panel_kind),385,2 if lv else 0)
-		if g.learnable(p,s):
-			cmd(r,"เรียน +1","learn",s.id,1)
-			if p.sp>=5:cmd(r,"+5","learn",s.id,5)
-
 func draw_quests():
 	for k in d.quests:
 		var q=d.quests[k]
@@ -214,10 +145,9 @@ func draw_page(key):
 		"บันทึก":
 			persist()
 			info("ข้อมูลออนไลน์จะถูกบันทึกที่เซิร์ฟเวอร์" if online else "บันทึกโปรไฟล์ในเครื่องแล้ว")
-		"กระเป๋า","คลัง","ตีบวก": draw_bag(key)
+		"ตีบวก":draw_smith()
 		"ค่าพลัง":draw_stats()
 		"ร้านค้า":draw_shop()
-		"สกิล","คอมโบ":draw_skills()
 		"เควสต์":draw_quests()
 		"แผนที่","บริการ","วาร์ปในเมือง":
 			info("%s   •   พิกัด %.0f, %.0f"%[d.maps[p.map].name,p.pos.x,p.pos.y],GOLD)

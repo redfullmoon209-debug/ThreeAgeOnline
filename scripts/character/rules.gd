@@ -21,7 +21,7 @@ const BAD = "ทำรายการไม่ได้"
 const OK = "สำเร็จ"
 
 func snapshot():
-	return {"town_layout":3,"chars":chars,"mobs":mobs,"loot":loot,"groups":groups,"guilds":guilds,"fort":fort,"seq":seq}
+	return {"town_layout":3,"capital_packs":1,"chars":chars,"mobs":mobs,"loot":loot,"groups":groups,"guilds":guilds,"fort":fort,"seq":seq}
 
 func restore(data):
 	for key in ["chars","mobs","loot","groups","guilds","fort","seq"]:
@@ -47,6 +47,8 @@ func restore(data):
 			if hero.map not in [4,5]:hero.pos=land.arrival(hero.map)
 		for drop in loot.values():
 			if drop.map not in [4,5]:drop.pos=land.arrival(drop.map)
+	if version>=3 and data.get("capital_packs",0)<1 and mobs:
+		call("add_capital_packs")
 	for t in mobs.values():
 		var base=t.get("base","")
 		var record=d.monsters.get(base,d.bosses.get(base))

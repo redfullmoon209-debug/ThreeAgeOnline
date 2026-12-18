@@ -14,11 +14,41 @@ func run():
 	g.active[hero.id]=true
 	g.populate()
 	var count=0
+	var added=0
+	var patrols=0
+	var gates=[0,0,0,0]
+	var axes=[Vector2.DOWN,Vector2.RIGHT,Vector2.LEFT,Vector2.UP]
 	for t in g.mobs.values():
 		if t.map in [4,5] or t.rank<0:continue
-		if t.map<4:count+=1
+		if t.id.begins_with("field_"):
+			patrols+=1
+			var side=int(t.id.get_slice("_",1))
+			var axis=axes[side]
+			var zone=land.areas[0].zones[side]
+			verify(t.map==0 and t.rank<2 and t.level>=zone[0] and t.level<=zone[1],"patrol tier "+t.id)
+			verify(t.pos.dot(axis)>absf(t.pos.dot(axis.orthogonal())),"patrol side "+t.id)
+			if t.pos.distance_to(axis*147)<26:gates[side]+=1
+		elif t.map<4:
+			if "_extra" in t.id:added+=1
+			else:count+=1
 		verify(land.open(t.map,t.pos) and not g.safe(t),t.id)
 	verify(count==712,"anchors")
+	verify(added==1352,"original companions")
+	verify(patrols>650 and gates.min()>=4,"capital gate coverage")
+	print("CAPITAL patrols ",patrols," visible per gate ",gates)
+	var old=g.snapshot().duplicate(true)
+	old.erase("capital_packs")
+	var total=g.mobs.size()
+	for id in old.mobs.keys():
+		if id.begins_with("field_"):old.mobs.erase(id)
+	old.mobs.m00_1_1.hp=0
+	old.mobs.m00_1_1.ready=g.now+90
+	var copy=preload("res://scripts/core/game.gd").new()
+	copy.restore(old)
+	verify(copy.mobs.size()==total and copy.mobs.m00_1_1.hp==0 and copy.mobs.m00_1_1.ready==old.mobs.m00_1_1.ready,"capital upgrade")
+	copy.mobs.field_0_0_0_0.hp=0
+	copy.restore(copy.snapshot())
+	verify(copy.mobs.size()==total and copy.mobs.field_0_0_0_0.hp==0,"do not duplicate or revive packs")
 	for m in [0,1,2,3,6,7]:
 		g.warp(hero,m)
 		var area=land.areas[m]

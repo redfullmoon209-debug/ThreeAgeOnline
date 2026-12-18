@@ -87,9 +87,22 @@ func build_hud():
 	hud_button("ยาแดง",-246,-226,88,48,quick_potion)
 	hotkeys.clear()
 	for i in 5:
-		var b=hud_button(str(i+1),-633+i*75,-104,70,73,quick.bind(i))
-		b.add_theme_font_size_override("font_size",15)
-		hotkeys.append(b)
+		var b=hud_button("",-633+i*75,-104,70,73,quick.bind(i))
+		b.set_meta("qa_key","quick_"+str(i+1))
+		b.add_theme_stylebox_override("normal",skin("0c2130f5","71928e",9,0))
+		var art=preload("res://scripts/ui/slot_art.gd").new()
+		b.add_child(art)
+		art.position=Vector2(10,1)
+		art.size=Vector2(50,50)
+		art.configure("empty",WHITE)
+		var number=label_ui(b,str(i+1),14,GOLD)
+		number.position=Vector2(5,1)
+		var nameplate=label_ui(b,"",14,WHITE)
+		nameplate.clip_text=true
+		nameplate.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		nameplate.position=Vector2(1,48)
+		nameplate.size=Vector2(68,22)
+		hotkeys.append([b,art,nameplate])
 	aim_label=label_ui(null,"",17,TEAL)
 	aim_label.add_theme_stylebox_override("normal",skin("102335dc"))
 	place(aim_label,-627,-161,358,44)
@@ -291,6 +304,7 @@ func use_gate(index):
 	goal=""
 	route.clear()
 	action("gate","",index)
+	if p.map==0: yaw=[PI,-PI/2,PI/2,0.0][index]
 
 func transfer(index):
 	close_panel()
@@ -321,12 +335,22 @@ func refresh_panel():
 	draw_panel(panel_kind)
 
 func draw_panel(key):
+	if is_instance_valid(holder) and holder.has_method("rebuild") and key==panel_kind:
+		holder.rebuild()
+		return
 	if is_instance_valid(holder):
 		ui.remove_child(holder)
 		holder.queue_free()
 	hide_tip()
 	axis=Vector2.ZERO
 	panel_kind=key
+	if key in ["กระเป๋า","คลัง","สกิล","คอมโบ"]:
+		current_scroll=null
+		holder=preload("res://scripts/ui/loadout.gd").new()
+		ui.add_child(holder)
+		holder.setup(self,key)
+		if is_instance_valid(notice):ui.move_child(notice,-1)
+		return
 	var size_view=get_viewport().get_visible_rect().size
 	holder=panel((size_view.x-814)/2,28,814,size_view.y-56,"0d2436fc")
 	var v=column(holder)
@@ -396,7 +420,14 @@ func hud_refresh():
 	for i in 5:
 		var key=p.hot[i]
 		var cd=ceili(p.cd.get(key,0)-g.now)
-		hotkeys[i].text=str(i+1)+"\n"+(str(cd)+" วิ" if cd>0 and key else d.skills[key].name.left(6) if key else "+")
+		var slot=hotkeys[i]
+		var effect=d.skills[key].effect if key else "empty"
+		if slot[1].glyph!=effect:
+			slot[1].configure(effect,Sparks.tint(effect))
+		slot[1].modulate.a=.4 if key and cd>0 else 1.0
+		slot[0].tooltip_text=d.skills[key].name if key else "เลือกสกิล"
+		slot[0].text="" if key else "+"
+		slot[2].text=(str(cd)+" วิ" if cd>0 else d.skills[key].name.left(7)) if key else ""
 	if p.note and p.note!=last_note: toast(p.note);last_note=p.note
 	radar.queue_redraw()
 

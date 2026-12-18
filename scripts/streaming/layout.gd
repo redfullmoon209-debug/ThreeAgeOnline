@@ -6,6 +6,7 @@ var d=preload("res://scripts/core/catalog.gd").load_all()
 var areas={}
 var buckets={}
 var blockers={}
+var capital_packs=[]
 
 func _init():
 	for key in d.landscape:
@@ -29,6 +30,7 @@ func _init():
 					var id=Vector2i(x,z)
 					if not buckets[m].has(id): buckets[m][id]=[]
 					buckets[m][id].append(shape)
+	capital_packs=preload("res://scripts/streaming/hunting.gd").build(self)
 
 func cell(v):
 	return Vector2i((v/BIN).floor())

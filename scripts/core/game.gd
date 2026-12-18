@@ -66,7 +66,7 @@ func command(p,op,a="",b=0,c=""):
 			warp(p,b)
 		"quest": return quest(p,a)
 		"pickup": return pickup(p)
-		"buy","off","sell","discard","use","lock","split","move","deposit","withdraw","enhance","element","mode","hole","card","extract":
+		"buy","off","sell","discard","use","lock","split","move","bag_move","sort_bag","deposit","withdraw","enhance","element","mode","hole","card","extract":
 			return inventory(p,op,a,b,c)
 		_: return social(p,op,a,b,c)
 	return OK
