@@ -108,6 +108,23 @@ func smith(p,it,action,arg):
 	if not "slot" in a or a.slot>=10: return BAD
 	var fee=d.balance.fee*a.level*(1+it.plus)
 	var material=""
+	if action=="craft":
+		var next={}
+		for candidate in d.items.values():
+			if candidate.get("craft_from","")==it.id:
+				next=candidate
+				break
+		if not next: return "ไม่มีสูตรขั้นถัดไป"
+		var prev_id=next.get("craft_prev","")
+		var prev=find_item(p.bag,prev_id) if prev_id else {}
+		if prev_id and not prev: return "ต้องมีตำนานเวลขั้นก่อนหน้า"
+		var cost=maxi(1,a.price*next.rarity)
+		if p.gold<cost: return "เงินไม่พอ"
+		p.gold-=cost
+		take(p,it)
+		if prev: take(p,prev)
+		give(p,next.id)
+		return OK
 	match action:
 		"enhance":
 			if it.plus>=10 or (arg and not available(p,"safe")): return BAD
