@@ -250,7 +250,7 @@ func label(it):
 func tooltip(it):
 	var a=d.items[it.id]
 	var lines=[label(it),a.kind+" • เวล %d"%a.level]
-	if "slot" in a: lines.append("ระดับหายาก" if a.get("rare",false) else "ระดับธรรมดา")
+	if "slot" in a: lines.append(["","ระดับธรรมดา","ระดับดี","ระดับหายาก","ระดับมหากาพย์","ระดับตำนาน"][int(a.get("rarity",1))])
 	if "slot" in a:
 		var v=scaled(it)
 		if a.job>=0: lines.append(d.classes[a.job].name)
