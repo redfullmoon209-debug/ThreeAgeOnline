@@ -29,7 +29,7 @@ func available(p,k):
 
 func equip(p,it,slot=-1):
 	var a=d.items[it.id]
-	if p.level<a.level or not has_job(p,a.job): return "อาชีพหรือระดับไม่ตรง"
+	if p.level<a.level or not has_job(p,a.job): return "อาชีพหรือเวลไม่ตรง"
 	if slot!=8 or a.slot!=7: slot=8 if a.slot==7 and p.gear.has("7") and not p.gear.has("8") else a.slot
 	if slot==1 and "0" in p.gear and d.items[p.gear["0"].id].two: return "อาวุธใช้สองมือ"
 	if a.two and "1" in p.gear and "0" in p.gear and p.bag.size()>=d.balance.bag: return "กระเป๋าเต็ม"
@@ -76,7 +76,7 @@ func promote(p,j):
 
 func use(p,it,slot):
 	var a=d.items[it.id]
-	if a.level>p.level: return "ระดับยังไม่ถึง"
+	if a.level>p.level: return "เวลยังไม่ถึง"
 	if "slot" in a: return equip(p,it,slot)
 	if it.lock: return BAD
 	if it.id in d.pets:
