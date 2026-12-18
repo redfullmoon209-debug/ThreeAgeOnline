@@ -144,11 +144,11 @@ func draw_shop():
 		if "job" in a and not g.has_job(p,a.job):continue
 		var r=row(list)
 		item_button(r,g.stack(k),choose.bind(k))
-		button(r,"%s   ·   ระดับ %d   ·   %d เหรียญ"%[a.name,a.level,a.price],choose.bind(k),580)
+		button(r,"%s   ·   เวล %d   ·   %d เหรียญ"%[a.name,a.level,a.price],choose.bind(k),580)
 
 func draw_stats():
 	var v=g.stats(p)
-	info("ระดับ %d  •  %s  •  %s  •  %s  •  เติบโต %d"%[p.level,d.classes[p.job].name,["อิสระ","เทพ","มาร"][p.side],d.growth.names[g.age(p)],p.growth],GOLD)
+	info("เวล %d  •  %s  •  %s  •  %s  •  เติบโต %d"%[p.level,d.classes[p.job].name,["อิสระ","เทพ","มาร"][p.side],d.growth.names[g.age(p)],p.growth],GOLD)
 	info("โจมตี %d–%d   ป้องกัน %d–%d   ชีวิต %d\nคริติคอล %.1f%%   ความเร็วโจมตี %.2f   ความเร็วร่าย %.2f"%[v.lo,v.hi,v.dlo,v.dhi,v.hp,v.crit*100,v.speed,v.cast])
 	info("แต้มคงเหลือ %d"%g.points(p),TEAL)
 	for i in 4:
@@ -258,12 +258,12 @@ func draw_page(key):
 		"วาร์ป":
 			for m in d.maps:
 				if m.id==p.map: continue
-				button(list,"%s  •  ระดับ %d–%d"%[m.name,m.low,m.high],transfer.bind(m.id))
+				button(list,"%s  •  เวล %d–%d"%[m.name,m.low,m.high],transfer.bind(m.id))
 			if p.map<6:
 				button(list,"ซื้อตั๋ว",open_panel.bind("ร้านค้า"),0,1)
 				button(list,"กลับลานวาร์ปในเมือง",travel.bind(14),0,2)
 		"เปลี่ยนอาชีพ":
-			info("ระดับ 15 เลือกสายหลัก • ระดับ 60 เลือกขั้นสูง")
+			info("เวล 15 เลือกสายหลัก • เวล 60 เลือกขั้นสูง")
 			for j in d.classes:
 				if j.id and j.parent==p.job:cmd(list,j.name+"  •  "+"/".join(j.weapons),"job","",j.id,"",2)
 		"เลือกฝ่าย":
@@ -348,7 +348,7 @@ func draw_social(key):
 			cmd(h,"ออกกลุ่ม","leave","party")
 			for i in 3:cmd(h,["อิสระ","วนรอบ","สุ่ม"][i],"share","",i,"",2 if i==group.mode else 0)
 			for id in group.members:
-				if id in g.chars:info(g.chars[id].name+"  ระดับ %d  ชีวิต %d"%[g.chars[id].level,g.chars[id].hp])
+				if id in g.chars:info(g.chars[id].name+"  เวล %d  ชีวิต %d"%[g.chars[id].level,g.chars[id].hp])
 		if u:
 			info(u.name,GOLD)
 			var h=row(list)
@@ -385,7 +385,7 @@ func draw_gm():
 	grid.columns=4
 	list.add_child(grid)
 	var ops="level gold xp stats clearstats sp skills reskill job side sex age food heal god reset item materials clear gear element plus holes card map pos spawn respawn dummyhp dummydef dummyelement sim rate".split(" ")
-	var labels="ระดับ เงิน ประสบการณ์ แต้ม คืนแต้ม แต้มสกิล ปรับสกิล คืนสกิล อาชีพ ฝ่าย เพศ วัย เติบโต ฟื้นฟู อมตะ เริ่มใหม่ เรียกของ วัตถุดิบ ล้างกระเป๋า ชุด ธาตุ ระดับบวก รู การ์ด แผนที่ พิกัด เรียกอสูร รอบเกิด เลือดหุ่น ป้องกันหุ่น ธาตุหุ่น จำลองดรอป จำลองตีบวก".split(" ")
+	var labels="เวล เงิน ประสบการณ์ แต้ม คืนแต้ม แต้มสกิล ปรับสกิล คืนสกิล อาชีพ ฝ่าย เพศ วัย เติบโต ฟื้นฟู อมตะ เริ่มใหม่ เรียกของ วัตถุดิบ ล้างกระเป๋า ชุด ธาตุ ระดับบวก รู การ์ด แผนที่ พิกัด เรียกอสูร รอบเกิด เลือดหุ่น ป้องกันหุ่น ธาตุหุ่น จำลองดรอป จำลองตีบวก".split(" ")
 	for i in ops.size():
 		button(grid,labels[i],func():
 			gm_n=n.text.to_int()
