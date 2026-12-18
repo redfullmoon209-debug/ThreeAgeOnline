@@ -7,6 +7,8 @@ def part(n):
 def table(n):
     return [[c.strip() for c in line.strip('|').split('|')] for line in part(n).splitlines() if line.startswith('| ')][1:]
 def save(name,data):
+    # Equipment and loot are maintained as authoritative checked-in catalogs.
+    if name in ('items','drop_tables'): return
     Path(f'data/{name}.json').write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')).replace('},' ,'},\n')+'\n')
 def asset(icon='gem',anim='idle'):
     return dict(icon_path='res://assets/icons/'+icon+'.svg',model_path='',texture_path='',animation_profile=anim,vfx_path='')
