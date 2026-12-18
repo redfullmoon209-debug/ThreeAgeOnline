@@ -83,7 +83,10 @@ func brain(t,dt,players):
 func hit_player(t,p,f):
 	var v=stats(p)
 	var a=d.monsters.get(t.base,d.bosses.get(t.base))
-	t.anim_end=now+.36
+	t.anim_target=p.id
+	t.anim_hit=now
+	t.anim_start=now-.12
+	t.anim_end=now+.28
 	if buff(p,"evade") or randf()<v.evade: p.buff.erase("evade");return
 	var raw=a.atk*f*randf_range(.93,1.07)*(.72 if buff(t,"weaken") else 1.0)
 	var armor=randi_range(v.dlo,v.dhi)

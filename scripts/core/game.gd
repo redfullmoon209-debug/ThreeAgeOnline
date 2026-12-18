@@ -44,6 +44,10 @@ func command(p,op,a="",b=0,c=""):
 			p.cd.dash=now+7
 			p.pos=bound(p.pos+(p.move.normalized() if p.move else Vector2.UP)*5)
 			p.anim="dash"
+			p.anim_target=""
+			p.anim_start=now
+			p.anim_hit=now+.09
+			p.anim_hits=1
 			p.anim_end=now+.27
 		"walk": p.walk=not p.walk
 		"job": return promote(p,b)

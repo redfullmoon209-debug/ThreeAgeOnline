@@ -238,6 +238,7 @@ func persist():
 
 func show_page(key):
 	page=key
+	preview_user={}
 	clear_ui()
 	if key=="play": build_hud();return
 	for actor in actors.values(): actor.hide()
@@ -276,6 +277,7 @@ func show_page(key):
 				var u=g.chars[id]
 				if u.account!=account: continue
 				n+=1
+				preview_user=u
 				look=u.look.duplicate()
 				button(box,"%s   ·   ระดับ %d   %s"%[u.name,u.level,d.classes[u.job].name],enter.bind(id),0,2)
 			if n<d.balance.slots: button(box,"+  สร้างตัวละคร",show_page.bind("create"),0,1)
@@ -284,11 +286,16 @@ func show_page(key):
 			var txt=entry(box,"ชื่อตัวละคร 2–18 ตัว",nickname)
 			txt.max_length=18
 			txt.text_changed.connect(func(t): nickname=t)
-			for i in 5:
+			if look.size()==5: look.append(0)
+			for i in 6:
 				var h=row(box)
-				label_ui(h,["เพศ","ทรงผม","สีผม","สีผิว","ใบหน้า"][i],19).custom_minimum_size.x=95
-				for j in [2,4,5,4,3][i]:
-					button(h,["ชาย","หญิง"][j] if i==0 else str(j+1),choose_look.bind(i,j),52,2 if look[i]==j else 0)
+				label_ui(h,["เพศ","ทรงผม","สีผม","สีผิว","ใบหน้า","สีตา"][i],19).custom_minimum_size.x=95
+				for j in [2,4,5,4,3,5][i]:
+					var swatches={2:Actor.People.HAIR,3:Actor.People.SKIN,5:Actor.People.IRIS}
+					var b=button(h,["ชาย","หญิง"][j] if i==0 else "●" if i in swatches else str(j+1),choose_look.bind(i,j),52,2 if look[i]==j else 0)
+					if i in swatches:
+						b.add_theme_color_override("font_color",Color(swatches[i][j]))
+						b.add_theme_font_size_override("font_size",22)
 			var h=row(box)
 			button(h,"ยืนยันสร้าง",create_hero.bind(txt),220,1)
 			button(h,"ย้อนกลับ",show_page.bind("select"),135)

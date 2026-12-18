@@ -37,7 +37,7 @@ func test():
 	for i in 2:
 		if not seen[i].has("lobby"):return fail("auth")
 		if restart: send(i,{"op":"enter","a":seen[i].lobby.keys()[0]})
-		else: send(i,{"op":"create","a":["เทียน","หลง"][i],"look":[i,1,2,0,0]})
+		else: send(i,{"op":"create","a":["เทียน","หลง"][i],"look":[i,1,2,0,0,3] if i else [i,1,2,0,0]})
 	await pump()
 	if seen[0].active.size()!=2 or seen[1].active.size()!=2:return fail("visibility")
 	if restart:

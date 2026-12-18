@@ -106,7 +106,7 @@ func view(p):
 		var u=g.chars[id]
 		if (u.map!=p.map or p.pos.distance_to(u.pos)>48) and not g.allies(p,u):continue
 		var public_data={}
-		for k in ["name","id","look","job","side","level","growth","hp","pos","map","party","guild","buff","anim","anim_end","hit_at","mount","pet","target","gear"]:
+		for k in ["name","id","look","job","side","level","growth","hp","pos","map","party","guild","buff","walk","anim","anim_end","anim_start","anim_target","anim_hit","anim_hits","hit_at","mount","pet","target","gear"]:
 			if k in u: public_data[k]=u[k]
 		public_data.bag=[]
 		if id in g.stalls:

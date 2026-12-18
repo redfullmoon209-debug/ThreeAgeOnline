@@ -142,10 +142,10 @@ func locks(o,w):
 			var pin=o+Vector3(.153,.072,.143)
 			jewel(pin+Vector3(i*.028,abs(i)*.018,0),.022,.047,gold if i else sash)
 		jewel(o+Vector3(.153,.072,.159),.014,.022,gem)
-	if gear[0] or role in [1,10,13]:
+	if (gear[0] and job!=0) or role in [1,10,13]:
 		loft(o,[[.071,.218,.228],[.085,.218,.228],[.1,.215,.223]],gold,20)
 		jewel(o+Vector3(0,.089,.232),.045,.064,gem)
-	if role in [7,12,4] or (job==4 and gear[0]):
+	if role in [7,12] or (job==4 and gear[0]):
 		loft(o,[[.126,.32,.313],[.145,.34,.336,0,gold],[.154,.21,.2],[.21,.2,.19,0,sash],[.263,.178,.17],[.48 if job==4 else .294,.008,.008,-.052]],cloth,18)
 
 func costume(hip,shoulder,w):
@@ -216,7 +216,7 @@ func limbs(end,side,root,elbow,hand,thigh,knee,foot):
 	var pauldron=(.132 if job==1 else .103)*s
 	loft(root,[[elbow.y-root.y-.03,.072*s,.073*s],[-.141*s,.083*s,.085*s],[-.106*s,pauldron,pauldron,0,trim],[-.075*s,pauldron,pauldron],[.019*s,pauldron*.91,pauldron*.95],[.066*s,.064*s,.062*s],[.078*s,.01,.01]],cloth,10)
 	jewel(root+Vector3(side*.036,-.041,pauldron),.032*s,.048*s,trim)
-	if job==1 or gear[1]:
+	if job==1 or (gear[1] and job!=0):
 		curl([root+Vector3(0,.035,0),root+Vector3(side*.068,.055,0),root+Vector3(side*.146,.125,0)],[.061,.065,.002],trim,6,.55)
 	use("elbow"+end)
 	var reach=elbow.y-hand.y

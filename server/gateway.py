@@ -67,7 +67,7 @@ async def client(ws):
                 if not all(type(msg.get(k)) in (int,float) and -1<=msg[k]<=1 for k in ('x','z')):continue
             elif msg["op"]=="create":
                 look=msg.get("look")
-                if not isinstance(look,list) or len(look)!=5 or not all(type(i) is int and 0<=i<cap for i,cap in zip(look,[2,4,5,4,3])):continue
+                if not isinstance(look,list) or len(look) not in (5,6) or not all(type(i) is int and 0<=i<cap for i,cap in zip(look,[2,4,5,4,3,5])):continue
             if not all(isinstance(msg.get(k,''),str) and len(msg.get(k,''))<=160 for k in ('a','c','op')):continue
             if type(msg.get('b',0)) is not int or abs(msg.get('b',0))>100000000:continue
             pending.append([name,{k:v for k,v in msg.items() if k in ('op','a','b','c','look','x','z')},name==gm_name])

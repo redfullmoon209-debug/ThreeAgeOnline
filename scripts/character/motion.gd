@@ -87,8 +87,8 @@ func step(dt,move,fx,hit,dead,stun,walk,turn,mounted,beast,wp):
 	var twist=-.62+t*1.03
 	var reach=-.54
 	var other=.32
-	var angle=-.72+t*.94
-	var wrist=.52+t*.92
+	var angle=-.72+t*.49
+	var wrist=.52+t*1.35
 	var spread=.31
 	match mode:
 		"buff","heal":
@@ -101,11 +101,12 @@ func step(dt,move,fx,hit,dead,stun,walk,turn,mounted,beast,wp):
 			wrist=.73
 			spread=.57
 		"shot":
-			lift=-1.51+(.36 if fx.name=="rain" else 0.0)
+			lift=-1.51-(.36 if fx.name=="rain" else 0.0)
 			reach=-.09
-			wrist=-lift-reach
+			wrist=1.60
+			lean=0
 			twist=.35*(1.0-t)
-			angle=.12
+			angle=.24
 			other=-.42-.98*t
 			spread=.06
 		"cast":
@@ -161,5 +162,5 @@ func critter(cycle,wave,fx,flinch,down):
 		for i in 4:
 			var leg=side+str(i)
 			var swing=cycle*k*(1 if i%2 else -1)
-			pose("leg"+leg,swing-(1.31*attack if i==0 else 0.0)+down*.67,0,.13*k*attack)
+			pose("leg"+leg,swing-(1.31*attack if i==0 or (i==1 and not index.has("legR2")) else 0.0)+down*.67,0,.13*k*attack)
 			pose("shin"+leg,maxf(0,-swing)*.7+attack*.31)

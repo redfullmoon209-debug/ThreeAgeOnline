@@ -78,7 +78,11 @@ func cast(p,key):
 	p.cd.action=now+max((.66 if key else 1.0)/speed,s.impact/speed+.11*s.hits)
 	p.pending.append({"at":now+s.impact/speed,"key":key,"target":t.id,"hits":s.hits})
 	p.anim=s.effect
-	p.anim_end=now+.48/speed
+	p.anim_start=now
+	p.anim_target=t.id
+	p.anim_hit=p.pending.back().at
+	p.anim_hits=s.hits
+	p.anim_end=p.anim_hit+.1*(s.hits-1)+.22
 	if not s.utility: p.battle=now+5
 	return OK
 
@@ -163,6 +167,10 @@ func resolve(p,job):
 	var s=d.skills[job.key] if job.key else normal(p)
 	var t=entity(job.target)
 	if not t or p.hp<=0 or buff(p,"stun") or t.map!=p.map or t.pos.distance_to(p.pos)>s.reach+1: return
+	# The authoritative tick may land after the scheduled sub-frame instant.
+	if p.get("anim","")==s.effect:
+		p.anim_hit=now-.1*(s.hits-job.hits)
+		p.anim_end=now+.1*(job.hits-1)+.22
 	if s.utility and s.effect!="taunt":
 		if not allies(p,t) or not t.id in active: return
 		if t.hp>0 or s.effect=="revive": support(p,t,s)
@@ -173,6 +181,7 @@ func resolve(p,job):
 		events.append([p.id,t.id,0,s.effect,false])
 		return
 	if t!=p and not legal(p,t): return
+	if s.effect=="taunt": events.append([p.id,p.id,0,s.effect,false])
 	var targets=[] if t==p else [t]
 	if s.radius:
 		for u in mobs.values():
