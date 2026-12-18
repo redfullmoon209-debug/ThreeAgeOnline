@@ -1,6 +1,6 @@
 extends RefCounted
 static var db = {}
-const TABLES = "balance growth classes skills items stat_scaling exp_curve enhancement equipment_sets elements cards tickets maps shops monsters bosses drop_tables spawn_points quests pets mounts"
+const TABLES = "balance growth classes skills items stat_scaling exp_curve enhancement equipment_sets elements cards tickets maps shops monsters bosses drop_tables spawn_points landscape quests pets mounts"
 
 static func normalize(v):
 	if v is Dictionary:

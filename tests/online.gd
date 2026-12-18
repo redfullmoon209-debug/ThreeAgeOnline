@@ -49,7 +49,7 @@ func test():
 	send(0,{"op":"move","x":50,"z":0})
 	send(1,{"op":"warp","b":7})
 	await pump()
-	if me(0).gold!=2200 or me(0).pos!=Vector2.ZERO or me(1).map!=0:return fail("authority")
+	if me(0).gold!=2200 or me(0).pos!=Vector2(0,20) or me(1).map!=0:return fail("authority")
 	send(0,{"op":"move","x":1,"z":0})
 	await pump(.65)
 	if me(0).pos.x<=0 or me(0).pos.x>3.3:return fail("speed")

@@ -71,6 +71,9 @@ func _init():
 				if roll.group in ["ตำนาน","เซ็ต"]:check(roll.factor==10,"10x")
 	g.warp(u,7)
 	p.pos=u.pos
+	check(g.safe(u) and not g.legal(p,u),"external foyer")
+	p.pos=Vector2.ZERO
+	u.pos=p.pos
 	check(g.legal(p,u),"enemy faction")
 	p.target=u.id
 	var enemy_hp=u.hp

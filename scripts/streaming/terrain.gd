@@ -2,6 +2,8 @@ extends Node3D
 const SIDE=32
 var chunks={}
 var plaza=preload("res://scripts/streaming/plaza.gd").new()
+var district=preload("res://scripts/streaming/district.gd").new()
+var land=preload("res://scripts/streaming/layout.gd").new()
 var pads=[]
 var paving=ShaderMaterial.new()
 var d=preload("res://scripts/core/catalog.gd").load_all()
@@ -12,12 +14,12 @@ var gate_dir=Vector2.ZERO
 var region=-1
 var ground=Color.WHITE
 var surface=StandardMaterial3D.new()
-var grid=AStarGrid2D.new()
 var pending=[]
 var center=Vector2i(999,999)
 
 func _init():
 	add_child(plaza)
+	add_child(district)
 	paving.shader=preload("res://scripts/streaming/paving.gdshader")
 	surface.vertex_color_use_as_albedo=true
 	surface.vertex_color_is_srgb=true
@@ -40,11 +42,20 @@ func prepare_city(m):
 		paving.set_shader_parameter("city_axes",town_axes)
 		paving.set_shader_parameter("gate",gate)
 	plaza.rebuild(city,pads)
+	district.build(self,m,land.areas.get(m,{}))
 
 func gate_distance(v):
 	return v.distance_to(gate_dir*clampf(v.dot(gate_dir),0,gate.length()))
 
 func height(x,z):
+	if region>=6:return 0.0
+	if region>=0 and region<4:
+		var edge=maxf(absf(x),absf(z))
+		if edge<town_axes.x+5 or region==3:return 0.0
+		var strength=[1.3,2.5,4.1,0.0][region]
+		if region==0 and z>=absf(x):strength=.32
+		var wave=sin(x*.019)*cos(z*.021)+.45*sin(z*.033+x*.014)
+		return strength*wave*smoothstep(town_axes.x+5,town_axes.x+70,edge)
 	var radius=sqrt(x*x+z*z)
 	var fade=smoothstep(12,35,radius)
 	if region>=0 and region<6:
@@ -62,6 +73,19 @@ func point(v):
 func color_at(x,z):
 	var v=Vector2(x,z)
 	var c=ground
+	if region<4:
+		var edge=maxf(absf(x),absf(z))
+		var wash=.039*sin(x*.39+z*.24)+.04*cos(x*.115-z*.093)
+		if edge<=town_axes.x:
+			c=Color("7fb3a1") if region!=2 else Color("9eb7cd")
+			if region==0 and v.length()<27:c=Color("a2c6b2")
+			for pad in pads:
+				if v.distance_to(pad.at)<3.3:c=c.lerp(pad.tint,.72)
+		elif region==0:
+			if z>=absf(x):c=Color("85aa5f")
+			elif -z>=absf(x):c=Color("417568")
+			elif x<0:c=Color("96915b")
+		return c.lightened(wash)
 	if abs(x)>66 or z>42 or z<-222: c=c.lerp(Color("39495b"),.65)
 	var branch=abs(fposmod(z+36+9.5,19)-9.5)
 	var road=min(abs(x),branch if x>-12 and x<31 and z<-28 else 10)
@@ -98,6 +122,10 @@ func make_chunk(cell,step):
 		for j in width:
 			var x=cell.x*SIDE+i*step
 			var z=cell.y*SIDE+j*step
+			if region<4:
+				var limit=int(d.maps[region].size/2)
+				x=clampi(x,-limit,limit)
+				z=clampi(z,-limit,limit)
 			st.set_uv(Vector2(x,z))
 			st.set_color(color_at(x,z))
 			st.set_normal(Vector3(height(x-1,z)-height(x+1,z),2,height(x,z-1)-height(x,z+1)).normalized())
@@ -107,10 +135,10 @@ func make_chunk(cell,step):
 				for a in [k-width-1,k-1,k,k-width-1,k,k-width]: st.add_index(a)
 	var tile=MeshInstance3D.new()
 	tile.mesh=st.commit()
-	tile.material_override=paving if region<6 else surface
+	tile.material_override=paving if region in [4,5] else surface
 	tile.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(tile)
-	if step==1: tile.create_trimesh_collision()
+	if step==1 and region in [4,5]: tile.create_trimesh_collision()
 	if cell in chunks: chunks[cell].queue_free()
 	chunks[cell]=tile
 	tile.set_meta("step",step)
@@ -124,6 +152,7 @@ func update(v,m,color):
 		region=m
 		prepare_city(m)
 		ground=Color(color)
+	if m>=6:return
 	if center!=cell:
 		center=cell
 		pending.clear()
@@ -134,20 +163,14 @@ func update(v,m,color):
 		for i in range(-2,3):
 			for j in range(-2,3):
 				var key=cell+Vector2i(i,j)
+				if m<4 and maxf(absf(key.x*SIDE+16),absf(key.y*SIDE+16))>=d.maps[m].size*.5+16:continue
 				var step=1 if max(abs(i),abs(j))<=1 else 2
 				if key not in chunks or chunks[key].get_meta("step")!=step: pending.append([key,step])
 		pending.sort_custom(func(a,b):return a[0].distance_squared_to(cell)<b[0].distance_squared_to(cell))
-		grid.region=Rect2i(cell*SIDE-Vector2i(32,32),Vector2i(96,96))
-		grid.update()
-		for x in range(grid.region.position.x,grid.region.end.x):
-			for z in range(grid.region.position.y,grid.region.end.y):
-				if abs(x)>90 or z<-246 or z>65: grid.set_point_solid(Vector2i(x,z))
-				elif abs(x)<3: grid.set_point_weight_scale(Vector2i(x,z),.85)
 	for n in (9 if chunks.is_empty() else 1):
 		if pending:
 			var entry=pending.pop_front()
 			make_chunk(entry[0],entry[1])
 
 func route(v,dest):
-	var diff=(dest-v).limit_length(25)
-	return grid.get_point_path(Vector2i(v.round()),Vector2i((v+diff).round()))
+	return land.route(region,v,dest)

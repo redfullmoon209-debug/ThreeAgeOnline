@@ -27,9 +27,9 @@ func go():
 			scene.action("buy","w0_0_1_n",1)
 		if i==8: scene.choose(scene.p.bag.back().uid)
 		scene.close_panel()
-	scene.p.pos=Vector2.ZERO
+	scene.p.pos=scene.g.land.arrival(0)
 	scene.fight()
-	for i in 330:
+	for i in 1050:
 		scene._process(.05)
 		if i%12==0: await process_frame
 	print("fight ",scene.p.pos," ",scene.p.xp," ",scene.p.hp," ",scene.p.note," ",scene.p.log," ",scene.goal," ",scene.p.target)
@@ -44,7 +44,7 @@ func go():
 	if DisplayServer.get_name()!="headless":
 		for i in 6:await process_frame
 		root.get_texture().get_image().save_png("/tmp/fight.png")
-		scene.p.pos=Vector2(0,1.5)
+		scene.p.pos=scene.g.land.arrival(0)
 		scene.focus=scene.p.pos
 		for i in 8:await process_frame
 		root.get_texture().get_image().save_png("/tmp/town.png")

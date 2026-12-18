@@ -8,7 +8,8 @@ func allies(p,t):
 
 func legal(p,t):
 	if not t or t.map!=p.map or t.hp<=0 or t.id==p.id: return false
-	if "rank" in t: return t.rank<0 or not safe(p)
+	if p.map==7 and not land.clear(p.map,p.pos,t.pos):return false
+	if "rank" in t: return t.rank<0 or (not safe(p) and not safe(t))
 	if safe(t) or safe(p) or not t.id in active or not p.side or t.side==p.side or not t.side: return false
 	return p.map==7 or (p.pos.x<-28 and t.pos.x<-28) or (p.get("duel","")==t.id and t.get("duel","")==p.id)
 
@@ -68,8 +69,8 @@ func cast(p,key):
 	elif not legal(p,t): return "เลือกเป้าหมายก่อน"
 	if t.map!=p.map or p.pos.distance_to(t.pos)>s.reach: return "ไกลเกินไป"
 	if s.effect in ["thrust","ambush","blink","stun"] and buff(p,"root"): return "ถูกตรึง"
-	if s.effect=="blink": p.pos=bound(p.pos+(p.move if p.move.length()>0 else Vector2.UP)*10)
-	elif s.effect in ["thrust","stun","ambush"]: p.pos=t.pos+(p.pos-t.pos).normalized()*(1.6 if s.effect!="ambush" else -1.6)
+	if s.effect=="blink": p.pos=land.move(p.map,p.pos,p.pos+(p.move if p.move.length()>0 else Vector2.UP)*10)
+	elif s.effect in ["thrust","stun","ambush"]: p.pos=land.move(p.map,p.pos,t.pos+(p.pos-t.pos).normalized()*(1.6 if s.effect!="ambush" else -1.6))
 	p.mp-=s.mp
 	p.fp-=s.fp
 	if key: p.master[key]=p.master.get(key,0)+1
@@ -258,6 +259,3 @@ func pickup(p):
 			loot.erase(k)
 			msg="เก็บ "+d.items[x.item].name+" ×%d"%x.n
 	return msg
-
-func bound(v):
-	return Vector2(clampf(v.x,-90,90),clampf(v.y,-246,65))

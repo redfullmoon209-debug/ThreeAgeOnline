@@ -4,23 +4,29 @@ import json
 tables={x.stem:json.loads(x.read_text()) for x in Path('data').glob('*.json')}
 skills,items,drops=(tables[x] for x in ('skills','items','drop_tables'))
 sources=set()
-assert len(tables['shops'])==35
+assert len(tables['shops'])==38
 for m,city in enumerate(tables['maps'][:6]):
-    expected={5,7,8,9,10,14}|({0,1,11,12,13} if m==0 else set())
+    expected={5,7,8,9,10,14}|({0,1,11,12,13} if m==0 else {11} if m<4 else set())
     assert set(city['services'])==expected
     assert {a['role'] for k,a in tables['shops'].items() if k.startswith(f'n{m}_')}==expected-{14}
     for role in expected:
         k=f'n{m}_{role}'
         loc=tables['spawn_points'][k]
         x,z=loc['x'],loc['z']
-        assert ((x/city['safe'])**2+(z/city['safe_z'])**2<=1)==(role in (5,14))
-        assert ((x/city['town_x'])**2+(z/city['town_z'])**2<=1)==(role!=10)
+        if m<4:
+            assert max(abs(x),abs(z))<city['safe']==city['safe_z']
+            assert (role not in (0,11) or x>0) and (role not in (7,9,10) or x<0)
+            if m and role in (5,8,9,11):
+                assert (x>0,z>0)=={5:(False,False),8:(True,False),9:(False,True),11:(True,True)}[role]
+        else:
+            assert ((x/city['safe'])**2+(z/city['safe_z'])**2<=1)==(role in (5,14))
+            assert ((x/city['town_x'])**2+(z/city['town_z'])**2<=1)==(role!=10)
         if role!=14:assert loc['zone']==tables['shops'][k]['zone']
-        assert (role not in (0,11) or x>0) and (role not in (7,8,9,10) or x<0)
+
     for k,loc in tables['spawn_points'].items():
         if loc['map']==m and k[0] in 'mbt':
             assert (loc['x']/city['town_x'])**2+(loc['z']/city['town_z'])**2>1,k
-assert sum(k.startswith('n') for k in tables['spawn_points'])==41
+assert sum(k.startswith('n') for k in tables['spawn_points'])==44
 for key,shop in tables['shops'].items():
     assert key in tables['spawn_points']
     for k in shop['stock']:
@@ -48,3 +54,19 @@ for k,q in tables['quests'].items():
     if q['kind'] in ('kill','boss'):assert q['target'] in drops,k
     if q['kind']=='collect':assert q['target'] in sources,k
 print('PASS shop/drop coverage',len(sources),'items,',len(skills),'weapon and skill gates,',len(drops),'loot sources')
+
+for m in range(4):
+    r=tables["landscape"][str(m)]
+    assert r["size"]==[1000,600,800,1000][m] and 8<=r["width"]<=12
+    camps={tuple(pt):r["zones"][zone] for zone,_,points in r["camps"] for pt in points}
+    assert len(camps)==[124,56,180,352][m]
+    for key,loc in tables["spawn_points"].items():
+        if loc['map']!=m or 'slots' not in loc:continue
+        base=tables["monsters"].get(key) or tables["bosses"][key]
+        for x,z in loc["slots"]:
+            low,high=camps.pop((x,z))
+            assert low<=base["level"]<=high and max(abs(x),abs(z))>r["safe"]
+            if m==0:
+                assert (z>=abs(x),x>=abs(z),-x>=abs(z),-z>=abs(x))[[1,16,26,36].index(low)]
+    assert not camps
+print("PASS 712 assigned anchors across four fields, 38 service NPCs")

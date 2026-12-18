@@ -47,8 +47,8 @@ func _init():
 	for i in 25:game.tick(.05)
 	check(game.available(hero,"seed")==before+1 and game.loot.has(members[1].id),"pet ownership")
 	var victim=game.mobs.m00_1_0
-	members[1].pos=hero.pos
-	members[2].pos=Vector2(61,55)
+	members[1].pos=victim.pos+Vector2.RIGHT*game.d.balance.party_radius
+	members[2].pos=victim.pos+Vector2.RIGHT*(game.d.balance.party_radius+1)
 	check(members[1] in game.party_near(hero,victim) and not members[2] in game.party_near(hero,victim),"party distance")
 	check(game.command(hero,"leader",members[1].id,0,"party")==game.OK,"transfer")
 	check(game.command(hero,"kick",members[2].id,0,"party")==game.BAD,"old leader")

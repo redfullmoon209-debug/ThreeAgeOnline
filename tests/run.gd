@@ -32,11 +32,13 @@ func run():
 			for key in r.items:
 				var a=d.items[key]
 				if a.get("rare",false) and a.slot<2 and a.level>=60: check(table in d.bosses,"legend")
-	check(d.shops.size()==35 and g.npc_roles(0).size()==10 and g.npc_roles(1).size()==5,"town layout")
+	check(d.shops.size()==38 and g.npc_roles(0).size()==10 and g.npc_roles(1).size()==6,"town layout")
 	for m in 6:
 		var test={"map":m,"pos":Vector2.ZERO}
 		check(g.safe(test),"centre "+str(m))
-		for pos in [Vector2(15,0),Vector2(0,10),Vector2(9,8)]:
+		var h=d.maps[m].safe
+		var edges=[Vector2(h,0),Vector2(0,h),Vector2(h,-h)] if m<4 else [Vector2(15,0),Vector2(0,10),Vector2(9,8)]
+		for pos in edges:
 			test.pos=pos
 			check(g.safe(test),"red edge")
 			test.pos*=1.001
@@ -45,8 +47,8 @@ func run():
 			var loc=d.spawn_points[g.npc_key(m,role)]
 			test.pos=Vector2(loc.x,loc.z)
 			check(g.nearby(test,role),"service "+str(role))
-			check(g.safe(test)==(role in [5,14]),"safe area "+str(role))
-			check(g.in_town(test)==(role!=10),"gate placement")
+			check(g.safe(test)==(m<4 or role in [5,14]),"safe area "+str(role))
+			check(g.in_town(test)==(m<4 or role!=10),"gate placement")
 		g.warp(p,m)
 		check(g.command(p,"town_warp","",7)==g.BAD,"no remote pad")
 		at(p,14)
@@ -54,7 +56,7 @@ func run():
 		check(g.command(p,"warp","",0)!=g.OK,"pad cannot cross maps")
 		check(g.command(p,"town_warp","",10)==g.OK and g.nearby(p,10) and p.map==m,"pad to gate")
 		check(g.command(p,"town_warp","",14)==g.OK and g.nearby(p,14) and g.safe(p),"gate return")
-		check(g.command(p,"town_warp","",7)==g.OK and g.nearby(p,2) and not g.safe(p),"weapon district")
+		check(g.command(p,"town_warp","",7)==g.OK and g.nearby(p,2) and g.safe(p)==(m<4),"weapon district")
 		check(g.command(p,"buy","hp",1)==g.BAD,"pharmacy distance")
 		check(not g.nearby(p,8),"separate smith")
 	g.warp(p,0)
@@ -86,9 +88,9 @@ func run():
 	resale.plus=1
 	p.bag.append(resale)
 	var cash=p.gold
-	check(not g.safe(p) and g.in_town(p) and g.command(p,"sell",resale.uid,1)==g.OK,"sell at smith outside red ring")
+	check(g.safe(p) and g.in_town(p) and g.command(p,"sell",resale.uid,1)==g.OK,"sell in walled town")
 	check(p.gold==cash+d.items[resale.id].sell and not p.bag.has(resale),"resale value")
-	p.pos=Vector2(0,-34)
+	p.pos=Vector2(0,-184)
 	check(g.command(p,"sell",uid,1)!=g.OK and g.by_uid(p.bag,uid),"no field sale")
 	at(p,8)
 	g.command(p,"off","3")
@@ -149,7 +151,7 @@ func run():
 	g.command(p,"invite",u.id,0,"guild")
 	check(g.command(u,"accept","guild")==g.BAD,"guild faction")
 	check(not g.legal(p,u),"safe")
-	p.pos=Vector2(-35,-25)
+	p.pos=Vector2(-185,-25)
 	u.pos=p.pos
 	check(g.legal(p,u),"pvp zone")
 	g.outfit(p,true,10,1)
@@ -158,7 +160,7 @@ func run():
 	g.leave(p,"party")
 	g.leave(u,"party")
 	p.map=0
-	p.pos=Vector2(-32,-12)
+	p.pos=Vector2(-182,-12)
 	u.pos=p.pos
 	var tested=0
 	var models=preload("res://tests/models.gd").new()

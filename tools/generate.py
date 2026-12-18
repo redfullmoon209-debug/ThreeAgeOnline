@@ -111,9 +111,21 @@ common={5:(-3,-6,"ลานสมุนไพร","ffdc31"),14:(-3,5,"วาร�
         9:(-37,-6,"คลังหลวง","ff91b9"),10:(-72,-37,"ประตูวาร์ป","ff902f")}
 capital={0:(33,-10,"สำนักอาชีพ","16baff"),11:(36,-2,"ลานเควสต์","16baff"),
          1:(26,-15,"สำนักฝ่าย","16baff"),12:(-21,13,"ลานสัตว์","bba0ed"),13:(21,13,"ลานกิล","bba0ed")}
+# Compact geometry source in metres. Keep the two ticket towns on their own layout.
+land=json.loads(Path("data/landscape.json").read_text())
+for key,r in land.items():
+    m=maps[int(key)]
+    m.update(size=r["size"],safe=r["safe"],safe_z=r["safe"],town_x=r["safe"],town_z=r["safe"],arrival=r["arrival"],road=r["width"])
+city_places={5:(-41,-24),14:(-6,20),7:(-66,-41),8:(-85,-65),9:(-111,-85),10:(-48,-92),
+             0:(66,-41),11:(85,-65),1:(48,-89),12:(-53,72),13:(53,72)}
+outpost={5:(-36,-24),14:(0,0),7:(-26,-34),8:(36,-24),9:(-36,24),10:(-10,8),11:(36,24)}
 services=[line.strip('| ').split(' | ') for line in part(25).splitlines() if line.startswith('| ')][-14:]
 for m in maps[:6]:
-    layout={**common,**(capital if m['id']==0 else {})}
+    layout=common
+    if m['id']<4:
+        roles=common|capital
+        positions=city_places if m['id']==0 else outpost
+        layout={j:(x,z,*roles[j][2:]) for j,(x,z) in positions.items()}
     m['services']=list(layout)
     for j,(x,z,zone,color) in layout.items():
         k=f"n{m['id']}_{j}"
@@ -183,9 +195,27 @@ for i,(_,n) in enumerate(table(28)):
     m=next(a['id'] for a in maps if a['low']<=l<=a['high'])
     k=f'b{i:02}';enemy(k,n,m,l,3,*position((l-1)//4-[0,11,15,20][m],3),300)
     quest('hunt'+k,'พันธสัญญาแห่ง'+n,l,'boss',k,1,'หยุดความคลุ้มคลั่งของ'+n)
-enemy('world','มหาอสูรวิญญาณบรรพกาล',6,100,4,0,-32,86400)
+enemy('world','มหาอสูรวิญญาณบรรพกาล',6,100,4,0,0,86400)
 for i,n in enumerate('เงาสุริยคราส นาคราชหมอก วานรเกราะเพชร ราชินีบุปผาพิษ อสูรกระจก มารกระเรียนดำ สุนัขสวรรค์ กิเลนเพลิง เหยี่ยวอสนี ยักษ์คีรี ผีเสื้อโลหิต เขี้ยวจันทรา มัจฉาหิมะ ปีศาจทราย จอมปลวกศิลา อสูรขนนิล คชสารวายุ เทพอสูรเจ็ดตา แมงมุมดารา มังกรสูญสิ้น'.split()):
-    enemy(f'x{i:02}',n,7,100,5,(i%5-2)*28,-(24+i//5*36),21600)
+    # Leave the gate and the four diagonal cover pillars clear.
+    radius=20 if i<8 else 43
+    angle=math.tau*(i/8 if i<8 else (i-8)/12)
+    enemy(f'x{i:02}',n,7,100,5,round(radius*math.cos(angle),2),round(radius*math.sin(angle),2),21600)
+# A camp can contain several ranks. Sort radially so the easiest encounters are close.
+for m in range(4):
+    region=land[str(m)]
+    for z,(lo,hi) in enumerate(region['zones']):
+        points=[p for sector,_,group in region['camps'] if sector==z for p in group]
+        points.sort(key=lambda p:math.hypot(*p))
+        enemies=sorted((v for v in [*monsters.values(),*bosses.values()] if v['map']==m and lo<=v['level']<=hi),key=lambda v:v['level'])
+        counts=[1 for a in enemies]
+        while sum(counts)<len(points):
+            index=min((j for j,a in enumerate(enemies) if a["rank"]<2),key=lambda j:counts[j])
+            counts[index]+=1
+        assert sum(counts)==len(points)
+        for a,count in zip(enemies,counts):
+            slots,points=points[:count],points[count:]
+            spawns[a["id"]]=dict(map=m,x=slots[0][0],z=slots[0][1],slots=slots)
 for m in maps[4:6]:
     for k,a in monsters.items():
         if m['low']<=a['level']<=m['high']:
@@ -193,12 +223,12 @@ for m in maps[4:6]:
             x,z=position((a['level']-m['low'])//4,a['rank'])
             spawns[s]=dict(map=m['id'],x=x,z=z,base=k)
 for i,m in enumerate(maps[:6]):
-    for j in range(3):spawns[f'd{i}_{j}']=dict(map=i,x=(j-1)*5,z=16)
+    for j in range(3):spawns[f'd{i}_{j}']=dict(map=i,x=(j-1)*5,z=[36,16,16,16,16,16][i])
     quest('visit'+str(i),'แสวงบุญที่'+m['name'],m['low'],'visit',i,1,'ไปยัง'+m['name']+' แล้วกลับมาพบผู้เฒ่าที่เมืองหลัก')
 quest('hello','คำสาบานใต้ร่มไพร',1,'talk',11,1,'พบผู้เฒ่าที่ลานเควสต์ทางตะวันออก')
 quest('daily','ผู้พิทักษ์ประจำวัน',1,'daily','*',10,'กำจัดอสูร 10 ตัวก่อนเที่ยงคืน')
 for k,l in [('class',15),('side',15),('advance',60)]:quest(k,{'class':'เส้นทางแห่งพลัง','side':'เลือกเทพหรือมาร','advance':'บรรลุวิชาขั้นสูง'}[k],l,k,0,1,'พบอาจารย์และผู้พิทักษ์ในเมือง')
-assert len(monsters)==75 and len(bosses)==32 and len(shops)==35
+assert len(monsters)==75 and len(bosses)==32 and len(shops)==38
 assert all(it['shop']>=0 or any(u in row['items'] for pool in drops.values() for row in pool) for u,it in items.items())
 for n,d in [('monsters',monsters),('bosses',bosses),('drop_tables',drops),('quests',quests),('spawn_points',spawns)]:save(n,d)
 print('catalog',len(items),len(skills),len(drops),len(quests))

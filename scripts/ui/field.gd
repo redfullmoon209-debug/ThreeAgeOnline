@@ -139,6 +139,7 @@ func render_field(dt):
 	if not p:
 		terrain.update(Vector2.ZERO,0,d.maps[0].ground)
 		terrain.plaza.hide()
+		terrain.district.hide()
 		warp_label.hide()
 		preview.show()
 		if preview_user: dress_hero(preview,preview_user,[1.61,1.39,1.23][g.age(preview_user)],false)
@@ -155,12 +156,13 @@ func render_field(dt):
 		focus=p.pos
 	frame_keys.clear()
 	terrain.update(p.pos,p.map,d.maps[p.map].ground)
+	terrain.district.show()
 	terrain.plaza.visible=p.map<6
 	warp_label.hide()
 	if p.map<6:
 		var pad=d.spawn_points[g.npc_key(p.map,14)]
 		var ground=Vector2(pad.x,pad.z)
-		warp_label.position=terrain.point(ground)+Vector3.UP*3.11
+		warp_label.position=terrain.point(ground)+Vector3.UP*(7.95 if p.map in [1,2,3] else 3.11)
 		warp_label.visible=ground.distance_to(p.pos)<18
 	for uid in g.active:
 		var u=g.chars[uid]
@@ -176,7 +178,7 @@ func render_field(dt):
 			if point.distance_to(p.pos)<24:
 				avatar(k,"npc",point,[i%2,i%4,i%5,i%3,1],palettes[(i+1)%13],.94,d.shops[k].zone+" • "+d.shops[k].service+"\n"+d.shops[k].name,{},i)
 				actors[k].title.modulate=Color(loc.color).lightened(.24)
-	else: avatar("exit","npc",Vector2.ZERO,[0,1,2,0,1],"785cd1",1.1,"ทางออก",{},14)
+	elif p.pos.distance_to(g.land.exit_at(p.map))<30: avatar("exit","npc",g.land.exit_at(p.map),[0,1,2,0,1],"785cd1",1.1,"ทางออก",{},14)
 	for t in g.mobs.values():
 		if t.map!=p.map or t.pos.distance_to(p.pos)>26 or (t.hp<=0 and t.get("hit_at",0)+.65<g.now): continue
 		var scale_value=.65 if t.rank<0 else [.64,.87,1.15,2.76,3.4,2.96][t.rank]
@@ -203,7 +205,14 @@ func render_field(dt):
 			actors.erase(key)
 	focus=focus.lerp(p.pos,minf(dt*15,1))
 	var center=terrain.point(focus)+Vector3.UP*1.04
-	cam.position=center+Vector3(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))*zoom
+	var back=Vector3(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))
+	var camera_distance=zoom
+	if p.map not in [4,5]:
+		for step in range(3,ceili(zoom*2)+1):
+			if not g.land.open(p.map,focus+Vector2(back.x,back.z)*step*.5,.2):
+				camera_distance=maxf(1.4,step*.5-.65)
+				break
+	cam.position=center+back*camera_distance
 	cam.look_at(center)
 	for ev in g.events:
 		if ev[1] in actors and effects.size()<14: show_fx(ev)

@@ -158,7 +158,7 @@ func draw_quests():
 		var h=row(list)
 		var b=button(h,q.name+" • "+str(q.level),choose.bind(k),334)
 		if k in p.quests: b.text+="  %d/%d"%[p.quests[k],q.count]
-		if p.map!=0:button(h,"กลับเมืองหลัก",visit.bind(10))
+		if p.map!=0 and not g.local_quest(q,p.map):button(h,"กลับเมืองหลัก",visit.bind(10))
 		elif q.kind in ["side","class","advance"]:button(h,"พบอาจารย์" if q.kind!="side" else "พบผู้พิทักษ์",visit.bind(int(q.kind=="side")))
 		elif not g.nearby(p,11):button(h,"พบผู้เฒ่า",visit.bind(11))
 		else:cmd(h,"ส่งภารกิจ" if k in p.quests else "รับภารกิจ","quest",k)
@@ -183,13 +183,25 @@ func draw_page(key):
 			info("%s   •   พิกัด %.0f, %.0f"%[d.maps[p.map].name,p.pos.x,p.pos.y],GOLD)
 			if p.map<6:
 				var jump=key=="วาร์ปในเมือง"
-				info("เลือกปลายทางเพื่อวาร์ปได้ทันที" if jump else "แตะชื่อจุดบริการเพื่อเดินไปหา • วงแดงคือเขตปลอดภัย",TEAL)
+				info("เลือกปลายทางเพื่อวาร์ปได้ทันที" if jump else "แตะชื่อเพื่อเดินไปหา • เส้นแดงคือเขตปลอดภัย",TEAL)
 				var chart=preload("res://scripts/ui/town_chart.gd").new()
 				list.add_child(chart)
 				chart.setup(self,jump)
+				if jump and p.map<4:
+					var gates=row(list)
+					for index in 4:button(gates,["ประตูใต้","ประตูตะวันออก","ประตูตะวันตก","ประตูเหนือ"][index],use_gate.bind(index),175,1)
 				if p.map!=0 and not jump:button(list,"กลับเมืองหลัก • เควสต์ / อาชีพ / ฝ่าย",visit.bind(10),0,1)
 			else:button(list,"ทางออก",guide.bind("exit"))
 			if key=="แผนที่":
+				if p.map not in [4,5]:
+					var plan=preload("res://scripts/ui/zone_plan.gd").new()
+					list.add_child(plan)
+					plan.setup(self)
+				if p.map==0:
+					var paths=g.land.areas[0].portals
+					for i in paths.size():
+						var title=d.maps[paths[i][2]].name
+						button(list,("ไปประตูเหนือ • " if paths[i][1]<-150 else "ไปแท่นวาร์ป • ")+title,guide.bind("portal"+str(i)))
 				info("จุดล่า • เลือกเพื่อเดินไปยังพื้นที่เกิด",TEAL)
 				for k in d.spawn_points:
 					var loc=d.spawn_points[k]
@@ -198,10 +210,16 @@ func draw_page(key):
 					var t=d.monsters.get(base,d.bosses.get(base))
 					if t and (t.rank==0 or t.rank>=3):
 						button(list,"%d    %s   •   %.0f ม."%[t.level,t.name,p.pos.distance_to(Vector2(loc.x,loc.z))],guide.bind("@"+k))
+		"ประตูปลายทาง":
+			var destination=g.land.portal(p.map,p.pos)
+			if destination>=0:
+				var entry=d.maps[destination]
+				info("ปลายทาง • "+entry.name+"   Lv."+str(entry.low),GOLD)
+				button(list,"ยืนยันวาร์ป",transfer.bind(destination),0,1)
 		"วาร์ป":
 			for m in d.maps:
 				if m.id==p.map: continue
-				cmd(list,"%s  •  ระดับ %d–%d"%[m.name,m.low,m.high],"warp","",m.id)
+				button(list,"%s  •  ระดับ %d–%d"%[m.name,m.low,m.high],transfer.bind(m.id))
 			if p.map<6:
 				button(list,"ซื้อตั๋ว",open_panel.bind("ร้านค้า"),0,1)
 				button(list,"กลับลานวาร์ปในเมือง",travel.bind(14),0,2)
@@ -273,7 +291,7 @@ func draw_social(key):
 	else:
 		if key=="กิล":
 			if guild:
-				info(p.guild+" • ขั้น %d • เก็บป้อมฝั่งตะวันตกเมืองอัคคี (-50,-45) • ผู้ครอง %s"%[guild.level,g.fort.owner],GOLD)
+				info(p.guild+" • ขั้น %d • เก็บป้อมฝั่งตะวันตกเมืองอัคคี (-110,0) • ผู้ครอง %s"%[guild.level,g.fort.owner],GOLD)
 				var h=row(list)
 				cmd(h,"บริจาค","donate","",1)
 				cmd(h,"ออกจากกิล","leave","guild")

@@ -13,6 +13,11 @@ func populate():
 			mobs[key]={"id":key,"map":loc.map,"rank":-1-rank,"name":["หุ่นอสูร","หุ่นบอส","หุ่นประลอง"][rank],"level":1,"pos":point,"home":point,"hp":50000000,"maxhp":50000000,"defense":[18,60000,960000][rank],"element":0,"buff":{},"threat":{},"warn":0,"ready":0}
 			continue
 		var a=d.monsters.get(base,d.bosses.get(base))
+		if loc.has("slots"):
+			for i in loc.slots.size():
+				var coords=loc.slots[i]
+				spawn(key+"_"+str(i),a,loc.map,Vector2(coords[0],coords[1]))
+			continue
 		var copies=3*d.maps[loc.map].density if a.rank<2 else d.maps[loc.map].density
 		for i in copies:
 			var spot=point+Vector2(3*(i%3-1),4*floor(i/3.0)) if copies>1 else point
@@ -50,7 +55,7 @@ func brain(t,dt,players):
 	if t.warn:
 		if now>=t.warn:
 			for p in players:
-				if p.hp>0 and not safe(p) and p.pos.distance_to(t.aim)<5.5: hit_player(t,p,2.4)
+				if p.hp>0 and not safe(p) and p.pos.distance_to(t.aim)<5.5 and land.clear(t.map,t.pos,p.pos): hit_player(t,p,2.4)
 			t.warn=0
 			t.next=now+1
 		return
@@ -58,7 +63,7 @@ func brain(t,dt,players):
 	var speed=a.speed
 	if target:
 		dest=target.pos
-		if t.pos.distance_to(dest)<=a.reach+.25:
+		if t.pos.distance_to(dest)<=a.reach+.25 and land.clear(t.map,t.pos,dest):
 			if t.next<=now:
 				if t.rank>=3 and now>=t.get("heavy",0):
 					t.warn=now+1.65
@@ -77,7 +82,7 @@ func brain(t,dt,players):
 		else: speed*=1.5
 	if buff(t,"root"): return
 	if buff(t,"ice") or buff(t,"frost") or buff(t,"weaken"): speed*=.48
-	var next=t.pos.move_toward(dest,speed*dt)
+	var next=land.move(t.map,t.pos,t.pos.move_toward(dest,speed*dt))
 	if not inside_plaza(t.map,next): t.pos=next
 
 func hit_player(t,p,f):
@@ -122,7 +127,7 @@ func tick(dt):
 			var speed=d.mounts[p.mount].speed if p.mount else d.balance.walk if p.walk else d.balance.speed
 			if buff(p,"agility"): speed*=1.25
 			if buff(p,"ice") or buff(p,"frost") or buff(p,"weaken"): speed*=.48
-			p.pos=bound(p.pos+p.move.limit_length()*speed*dt)
+			p.pos=land.move(p.map,p.pos,p.pos+p.move.limit_length()*speed*dt)
 		if p.pending and now>=p.pending[0].at:
 			var job=p.pending.pop_front()
 			resolve(p,job)
@@ -143,7 +148,7 @@ func tick(dt):
 				for k in ["hp","mp","fp"]:
 					var regen=.16 if safe(p) else .04 if k!="hp" or p.battle<now else 0
 					p[k]=mini(v[k],p[k]+ceili(v[k]*regen))
-			if p.map==3 and p.guild and p.pos.distance_to(Vector2(-50,-45))<5:
+			if p.map==3 and p.guild and p.pos.distance_to(Vector2(-110,0))<5:
 				if fort.leader!=p.guild: fort.leader=p.guild;fort.points=0
 				fort.points+=1
 				if fort.points>=60: fort.owner=p.guild
@@ -165,6 +170,7 @@ func tick(dt):
 func quest(p,key):
 	if not key in d.quests: return BAD
 	var q=d.quests[key]
+	if p.map!=0 and not local_quest(q,p.map):return BAD
 	if q.level>p.level or key in p.done or not nearby(p,11): return BAD
 	var day=int((now+25200)/86400)
 	if q.kind=="daily" and day==p.daily: return BAD
@@ -193,3 +199,8 @@ func quest(p,key):
 	p.gold+=q.gold
 	earn(p,q.exp)
 	return "รับรางวัล %d เหรียญ"%q.gold
+
+func local_quest(q,m):
+	if m not in [1,2,3]:return false
+	if q.kind in ["kill","boss"]:return d.spawn_points[q.target].map==m
+	return q.kind=="daily" or (q.kind=="collect" and q.level>=d.maps[m].low and q.level<=d.maps[m].high)

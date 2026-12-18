@@ -19,7 +19,7 @@ func inspect():
 	var count=0
 	for i in [1,2,3,4,5,6,7,0]:
 		if p.map<6: p.pos=scene.npc_pos(10)
-		else: p.pos=Vector2.ZERO
+		else: p.pos=g.land.exit_at(p.map)
 		if g.command(p,"warp","",i)!=g.OK: printerr("FAILED warp",i);quit(1);return
 		await process_frame
 		if scene.terrain.region!=i or p.map!=i: printerr("FAILED map",i);quit(1);return
@@ -32,11 +32,11 @@ func inspect():
 			if Vector2(a.position.x,a.position.z).distance_to(v)>.01 or a.rig.find_bone("head")<0: printerr("FAILED ",id);quit(1);return
 			count+=1
 	# Exercise real routes, including destinations beyond the visible actor radius.
-	p.pos=Vector2.ZERO
+	p.pos=g.land.arrival(0)
 	await process_frame
 	for role in [7,8,9,0,11,14,10]:
 		scene.visit(role)
-		for step in 650:
+		for step in 1350:
 			if not scene.goal:break
 			scene._process(.05)
 		if scene.goal or not g.nearby(p,role) or not scene.panel_kind:
@@ -77,4 +77,4 @@ func inspect():
 	p.pet="pet0"
 	await process_frame
 	print("PASS warps 8 npc positions ",count," age boundaries 5 gear swaps 5 job sword mounts 3")
-	quit(0 if count==35 else 1)
+	quit(0 if count==38 else 1)

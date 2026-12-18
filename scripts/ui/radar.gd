@@ -10,6 +10,22 @@ func ring(axes,scale_factor,ink,width):
 			draw_line(c+last,c+point,ink,width,true)
 		last=point
 
+func segment(a,b,zoom,ink,width):
+	var c=size*.5
+	var start=(a-game.p.pos).rotated(game.yaw)*zoom
+	var end=(b-game.p.pos).rotated(game.yaw)*zoom
+	var step=end-start
+	var distance=step.length()
+	if distance<.01:return
+	var dir=step/distance
+	var mid=-dir.dot(start)
+	var length2=pow(c.x-4,2)-(start+dir*mid).length_squared()
+	if length2<=0:return
+	var delta=sqrt(length2)
+	var lo=maxf(0,mid-delta)
+	var hi=minf(distance,mid+delta)
+	if hi>lo:draw_line(c+start+dir*lo,c+start+dir*hi,ink,width,true)
+
 func _draw():
 	if not game or not game.p:return
 	var r=size.x/2
@@ -20,7 +36,31 @@ func _draw():
 	var north=Vector2.UP.rotated(game.yaw)
 	draw_line(c+north*(r-10),c+north*(r-3),Color.WHITE,3)
 	var zoom=1.22 if p.map<6 and p.pos.length()<75 else 1.96
-	if p.map<6:
+	if p.map not in [4,5]:
+		var area=game.g.land.areas[p.map]
+		var at=Vector2.ZERO
+		if p.map>=6:
+			at=game.g.land.arrival(p.map)
+			zoom=.82 if p.map==7 else .57
+			ring(Vector2.ONE*area.size*.5,zoom,Color("bfab8c"),2)
+			for ob in area.objects:
+				if ob[0]=="Cover":
+					var point=(Vector2(ob[3],ob[4])-p.pos).rotated(game.yaw)*zoom
+					if point.length()<r-5:draw_circle(c+point,4,Color("95a0b6"))
+		else:
+			if game.g.safe(p):zoom=.42 if p.map==0 else 1.1
+			for path in area.roads:
+				for j in range(1,path.size()):
+					var a=path[j-1]
+					var b=path[j]
+					segment(Vector2(a[0],a[1]),Vector2(b[0],b[1]),zoom,Color("98b7b24f"),3)
+			for gate in area.portals:
+				var point=(Vector2(gate[0],gate[1])-p.pos).rotated(game.yaw)*zoom
+				if point.length()<r-5:draw_circle(c+point,3,Color("ce94ff"))
+		for axis in [Vector2.RIGHT,Vector2.LEFT,Vector2.UP,Vector2.DOWN]:
+			var side=axis.orthogonal()
+			segment(at+(axis+side)*area.safe,at+(axis-side)*area.safe,zoom,Color("ff6370"),1.7)
+	else:
 		var city=game.d.maps[p.map]
 		ring(Vector2(city.town_x,city.town_z),zoom,Color("998d70"),1.4)
 		ring(Vector2(city.safe,city.safe_z),zoom,Color("ff4959"),1.8)

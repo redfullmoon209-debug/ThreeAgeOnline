@@ -101,6 +101,7 @@ func quick(i):
 		if not s.utility:
 			var t=g.entity(p.target)
 			if not t or t.hp<=0 or t.map!=p.map: t=g.entity(select_near())
+			if not t and online:seek_spawn(s.id);return
 			if t and (t.pos.distance_to(p.pos)>s.reach or (g.safe(p) and t.get("rank",0)>=0)):
 				guide(t.id,true)
 				planned_skill=s.id
@@ -112,6 +113,23 @@ func toggle_lock():
 	lock_target=not lock_target
 	if lock_target: select_near()
 	toast("ล็อกเป้าหมาย" if lock_target else "ปลดล็อกแล้ว")
+
+# The server sends only nearby enemies. Outside that radius guide toward a
+# spawn group and acquire a live target when it enters interest range.
+func seek_spawn(skill=""):
+	var key=""
+	var score=INF
+	for k in d.spawn_points:
+		var loc=d.spawn_points[k]
+		if loc.map!=p.map:continue
+		var base=loc.get("base",k)
+		if base not in d.monsters and base not in d.bosses:continue
+		var mob=d.monsters.get(base,d.bosses.get(base))
+		var cost=p.pos.distance_to(Vector2(loc.x,loc.z))+max(0,mob.level-p.level)*5
+		if cost<score:score=cost;key=k
+	if key:
+		guide("@"+key,true)
+		planned_skill=skill
 
 func select_near():
 	var best=1000000
@@ -127,14 +145,14 @@ func fight():
 	var t=g.entity(p.target)
 	if not t or t.hp<=0 or t.map!=p.map:
 		var id=select_near()
-		if not id: toast("ไม่พบอสูร");return
+		if not id: seek_spawn();return
 		t=g.entity(id)
 	if t.pos.distance_to(p.pos)>g.stats(p).reach or (g.safe(p) and t.get("rank",0)>=0):
 		guide(t.id,true)
 	else: action("attack")
 
 func npc_pos(i):
-	if p.map>=6:return Vector2.ZERO
+	if p.map>=6:return g.land.exit_at(p.map)
 	var s=d.spawn_points.get(g.npc_key(p.map,i),{})
 	if not s: return Vector2.ZERO
 	return Vector2(s.x,s.z)
@@ -148,8 +166,12 @@ func guide(id,attack=false):
 
 func talk():
 	if p.map>=6:
-		if p.pos.length()<7: npc=10;open_panel("วาร์ป")
+		if p.pos.distance_to(g.land.exit_at(p.map))<=5: npc=10;open_panel("วาร์ป")
 		else:guide("exit")
+		return
+	var destination=g.land.portal(p.map,p.pos)
+	if destination>=0:
+		open_panel("ประตูปลายทาง")
 		return
 	var nearest=-1
 	var distance=INF
@@ -182,6 +204,18 @@ func travel(role):
 	action("town_warp","",role)
 	if role!=14 and (online or g.nearby(p,role)):guide(g.npc_key(p.map,role))
 
+
+func use_gate(index):
+	close_panel()
+	goal=""
+	route.clear()
+	action("gate","",index)
+
+func transfer(index):
+	close_panel()
+	goal=""
+	route.clear()
+	action("warp","",index)
 
 func close_panel():
 	if is_instance_valid(holder):
@@ -285,31 +319,41 @@ func hud_refresh():
 
 func navigate():
 	if not goal: return Vector2.ZERO
+	if goal.begins_with("@") and auto_fight:
+		var found=select_near()
+		if found:
+			goal=found
+			route.clear()
 	var t=g.entity(goal)
 	var npc_target=goal.begins_with("n") or goal=="exit"
 	var dest
-	if npc_target: dest=npc_pos(int(goal.get_slice("_",1))) if goal!="exit" else Vector2.ZERO
+	if npc_target:
+		dest=npc_pos(int(goal.get_slice("_",1))) if goal!="exit" else g.land.exit_at(p.map)
+		if goal==g.npc_key(p.map,14) and p.map in [1,2,3]:dest=Vector2(0,2.6)
+	elif goal.begins_with("portal"):
+		if p.map!=0:goal="";return Vector2.ZERO
+		var portal=g.land.areas[0].portals[int(goal.trim_prefix("portal"))]
+		dest=Vector2(portal[0],portal[1])
 	elif t and t.hp>0 and p.map==t.map: dest=t.pos
 	elif goal.begins_with("@"):
 		var loc=d.spawn_points[goal.substr(1)]
 		dest=Vector2(loc.x,loc.z)
 	else: goal="";return Vector2.ZERO
 	var reach=d.skills[planned_skill].reach if planned_skill else g.stats(p).reach
-	var mindist=2.35 if npc_target else max(1.8,reach-1) if auto_fight else 2.0
+	var mindist=1.2 if goal==g.npc_key(p.map,14) and p.map in [1,2,3] else 2.35 if npc_target else max(1.8,reach-1) if auto_fight else 2.0
 	if p.pos.distance_to(dest)<mindist and (not auto_fight or not g.safe(p) or t.get("rank",0)<0):
 		var old=goal
 		goal=""
-		if old=="exit": talk()
+		if old=="exit" or old.begins_with("portal"): talk()
 		elif npc_target: visit(int(old.get_slice("_",1)))
-		elif auto_fight:
+		elif auto_fight and t:
 			if p.target!=old:action("target",old)
 			if planned_skill:
 				action("skill",planned_skill)
 				planned_skill=""
 			else: action("attack")
 		return Vector2.ZERO
-	if p.pos.distance_to(dest)<3: return p.pos.direction_to(dest)
-	if not route or route[0].distance_to(p.pos)>5:
+	if not route or route.back().distance_to(dest)>2.5:
 		route=Array(terrain.route(p.pos,dest))
-	while route and route[0].distance_to(p.pos)<1.2:route.pop_front()
+	while route and route[0].distance_to(p.pos)<.45:route.pop_front()
 	return p.pos.direction_to(route[0] if route else dest)

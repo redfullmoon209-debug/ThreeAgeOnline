@@ -62,12 +62,18 @@ func admin(p,op,n,arg):
 				if op=="holes" and slot==3: it.holes=clampi(n,0,4);it.cards.resize(min(it.holes,it.cards.size()))
 				if op=="card" and slot==3 and it.cards.size()<it.holes: it.cards.append("card"+str(clampi(n,0,3)))
 		"map": warp(p,clampi(n,0,7))
-		"pos": p.pos=bound(Vector2(n,arg.to_int()))
+		"pos":
+			var spot=Vector2(n,arg.to_int())
+			if not land.open(p.map,spot):return BAD
+			p.pos=spot
 		"spawn":
 			var a=d.monsters.get(arg,d.bosses.get(arg,{}))
 			if not a: return BAD
 			spawn("gm"+new_id(),a,p.map,p.pos+Vector2(0,-4))
-			if safe(p): p.pos=Vector2(0,-16);mobs["gm"+str(seq)].pos=p.pos+Vector2.UP*3;mobs["gm"+str(seq)].home=mobs["gm"+str(seq)].pos
+			if safe(p):
+				p.pos=Vector2.UP*(d.maps[p.map].safe+7) if p.map<6 else Vector2.DOWN*10
+				mobs["gm"+str(seq)].pos=p.pos+Vector2.UP*3
+				mobs["gm"+str(seq)].home=mobs["gm"+str(seq)].pos
 		"respawn":
 			for t in mobs.values():
 				if t.map==p.map and t.hp<=0: t.ready=now+max(n,0)

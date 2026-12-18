@@ -31,6 +31,16 @@ func rebuild(city,pads):
 	if not visible:return
 	surface.clear()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if city.id<4:
+		for entry in pads:
+			var o=Vector3(entry.at.x,.105,entry.at.y)
+			band(o,Vector2.ONE*2,.14,entry.tint,false,40)
+			band(o,Vector2.ONE*2.36,.065,Color("fff4cb"),false,48,2)
+			if entry.role in [10,14] and (entry.role==10 or city.id==0):
+				band(o+Vector3(0,2,-.8),Vector2.ONE*1.9,.16,entry.tint,true,48)
+		mesh=surface.commit()
+		material_override=palette
+		return
 	var red=Vector2(city.safe,city.safe_z)
 	var edge=Vector2(city.town_x,city.town_z)
 	band(Vector3.UP*.039,edge,.235,Color("393848"),false,192)

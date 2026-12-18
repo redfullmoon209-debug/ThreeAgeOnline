@@ -42,7 +42,7 @@ func command(p,op,a="",b=0,c=""):
 		"dash":
 			if p.cd.get("dash",0)>now or buff(p,"root") or buff(p,"stun") or p.mount: return BAD
 			p.cd.dash=now+7
-			p.pos=bound(p.pos+(p.move.normalized() if p.move else Vector2.UP)*5)
+			p.pos=land.move(p.map,p.pos,p.pos+(p.move.normalized() if p.move else Vector2.UP)*5)
 			p.anim="dash"
 			p.anim_target=""
 			p.anim_start=now
@@ -55,9 +55,13 @@ func command(p,op,a="",b=0,c=""):
 			if p.level<15 or p.side or not p.job or not b in [1,2] or not nearby(p,1): return BAD
 			p.side=b
 			p.done.side=true
+		"gate":
+			if p.map>=4 or not nearby(p,14) or b<0 or b>=4 or buff(p,"root") or buff(p,"stun"):return BAD
+			warp(p,p.map)
+			p.pos=[Vector2.DOWN,Vector2.RIGHT,Vector2.LEFT,Vector2.UP][b]*(d.maps[p.map].safe-3)
 		"town_warp": return town_warp(p,b)
 		"warp":
-			if b<0 or b>=8 or (p.map<6 and not nearby(p,10)) or (p.map>=6 and p.pos.length()>7): return "ไปที่เสาวาร์ป"
+			if b<0 or b>=8 or not at_gate(p,b): return "ไปที่เสาวาร์ป"
 			if p.level<d.maps[b].low or (b in [4,5] and p.ticket.get(str(b),0)<=now): return "ตรวจระดับและสิทธิ์ตั๋ว"
 			warp(p,b)
 		"quest": return quest(p,a)

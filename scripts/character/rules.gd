@@ -1,5 +1,6 @@
 extends RefCounted
 var d = preload("res://scripts/core/catalog.gd").load_all()
+var land=preload("res://scripts/streaming/layout.gd").new()
 var now = Time.get_unix_time_from_system()
 var chars = {}
 var active = {}
@@ -20,25 +21,33 @@ const BAD = "ทำรายการไม่ได้"
 const OK = "สำเร็จ"
 
 func snapshot():
-	return {"town_layout":2,"chars":chars,"mobs":mobs,"loot":loot,"groups":groups,"guilds":guilds,"fort":fort,"seq":seq}
+	return {"town_layout":3,"chars":chars,"mobs":mobs,"loot":loot,"groups":groups,"guilds":guilds,"fort":fort,"seq":seq}
 
 func restore(data):
 	for key in ["chars","mobs","loot","groups","guilds","fort","seq"]:
 		if data.has(key): set(key,data[key])
-	for t in mobs.values():
-		# Old snapshots hold world-space homes. Relocate once, retaining HP and respawn times.
-		if data.get("town_layout",1)<2 and t.map<6:
-			if t.rank<0 and d.spawn_points.has(t.id):
-				var loc=d.spawn_points[t.id]
-				t.home=Vector2(loc.x,loc.z)
-				t.pos=t.home
-			elif d.spawn_points.has(t.id.rsplit("_",true,1)[0]):
-				t.home+=Vector2.UP*12
-				t.pos=t.home
-				t.patrol=t.home
-				t.aim=t.home
+	var version=data.get("town_layout",1)
+	if version<3:
+		# Recreate the new formations once. Retain individual HP, timers and ticket progress.
+		var old=mobs
+		mobs={}
+		call("populate")
+		for id in mobs:
+			if id not in old:continue
+			var t=old[id]
+			if t.map not in [4,5] or version<2:
+				t.pos=mobs[id].home
+				t.home=t.pos
+				t.patrol=t.pos
+				t.aim=t.pos
 				t.warn=0
 				t.threat.clear()
+			mobs[id]=t
+		for hero in chars.values():
+			if hero.map not in [4,5]:hero.pos=land.arrival(hero.map)
+		for drop in loot.values():
+			if drop.map not in [4,5]:drop.pos=land.arrival(drop.map)
+	for t in mobs.values():
 		var base=t.get("base","")
 		var record=d.monsters.get(base,d.bosses.get(base))
 		if record:
@@ -70,7 +79,7 @@ func create(account,n,look):
 		if a.account==account: count+=1
 	if count>=d.balance.slots: return ""
 	var id="p"+new_id()
-	var p={"id":id,"name":n,"account":account,"look":look,"level":1,"xp":0,"gold":d.balance.initial_gold,"job":0,"side":0,"growth":0,"stats":[0,0,0,0],"extra":0,"sp":1,"learn":{"s01":1},"master":{},"bag":[stack("hp",8),stack("mp",3),stack("fp",5),stack("return",2)],"bank":[],"gear":{"0":stack("w0_0_1_n")},"buff":{},"cd":{},"hp":1,"mp":1,"fp":1,"loss":0,"map":0,"pos":Vector2.ZERO,"move":Vector2.ZERO,"walk":false,"target":"","pending":[],"queue":[],"attack":false,"combo":["s01","","","",""],"hot":["s01","","","","","","","",""],"ticket":{},"mount":"","pet":"","quests":{},"done":{},"daily":-1,"kills":0,"party":"","guild":"","invites":{},"friends":[],"battle":0,"god":false,"log":{},"note":"","visited":[0],"keys":{}}
+	var p={"id":id,"name":n,"account":account,"look":look,"level":1,"xp":0,"gold":d.balance.initial_gold,"job":0,"side":0,"growth":0,"stats":[0,0,0,0],"extra":0,"sp":1,"learn":{"s01":1},"master":{},"bag":[stack("hp",8),stack("mp",3),stack("fp",5),stack("return",2)],"bank":[],"gear":{"0":stack("w0_0_1_n")},"buff":{},"cd":{},"hp":1,"mp":1,"fp":1,"loss":0,"map":0,"pos":land.arrival(0),"move":Vector2.ZERO,"walk":false,"target":"","pending":[],"queue":[],"attack":false,"combo":["s01","","","",""],"hot":["s01","","","","","","","",""],"ticket":{},"mount":"","pet":"","quests":{},"done":{},"daily":-1,"kills":0,"party":"","guild":"","invites":{},"friends":[],"battle":0,"god":false,"log":{},"note":"","visited":[0],"keys":{}}
 	for slot in range(2,6): p.gear[str(slot)]=stack("a0_1_n"+str(slot-2))
 	chars[id]=p
 	refill(p)
@@ -182,17 +191,18 @@ func earn(p,n):
 	if p.level>=d.balance.ActivePatchCap: p.xp=0
 
 func inside_plaza(m,pos):
-	if m<0 or m>=6: return false
-	var city=d.maps[m]
-	return (pos/Vector2(city.safe,city.safe_z)).length_squared()<=1.0
+	return m>=0 and m<8 and land.protected_at(m,pos)
 
 func safe(p):
 	return inside_plaza(p.map,p.pos)
 
 func in_town(p):
-	if p.map>=6: return false
-	var city=d.maps[p.map]
-	return (p.pos/Vector2(city.town_x,city.town_z)).length_squared()<=1.0
+	if p.map in [4,5]:return (p.pos/Vector2(44,24)).length_squared()<=1.0
+	return p.map<4 and safe(p)
+
+func at_gate(p,destination):
+	if p.map>=6:return p.pos.distance_to(land.exit_at(p.map))<=5
+	return nearby(p,10) or land.portal(p.map,p.pos)==destination
 
 func npc_role(role):
 	if role in [5,6]:return 5
@@ -218,12 +228,13 @@ func town_warp(p,role):
 	var loc=d.spawn_points[npc_key(p.map,role)]
 	var spot=Vector2(loc.x,loc.z)
 	warp(p,p.map)
-	p.pos=spot.move_toward(Vector2.ZERO,1.9)
+	p.pos=spot.move_toward(land.arrival(p.map),1.9)
+	if not land.open(p.map,p.pos):p.pos=spot if role!=14 else Vector2(0,3)
 	return OK
 
 func warp(p,m):
 	p.map=m
-	p.pos=Vector2.ZERO
+	p.pos=land.arrival(m)
 	p.move=Vector2.ZERO
 	p.target=""
 	p.attack=false
