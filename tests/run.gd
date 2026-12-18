@@ -16,7 +16,9 @@ func player(n):
 	g.active[id]=true
 	return g.chars[id]
 
-func _init():
+func _initialize(): run.call_deferred()
+
+func run():
 	seed(1974)
 	g.populate()
 	var p=player("อรุณ")
@@ -125,6 +127,9 @@ func _init():
 	p.pos=Vector2(-32,-12)
 	u.pos=p.pos
 	var tested=0
+	var models=preload("res://tests/models.gd").new()
+	root.add_child(models.actor)
+	models.exercise(g,check)
 	for s in d.skills.values():
 		p.job=s.job
 		p.learn={s.id:20}
@@ -151,10 +156,12 @@ func _init():
 		check(g.cast(p,s.id)!=g.OK,"cooldown "+s.id)
 		if not p.pending: continue
 		var task=p.pending.pop_front()
+		models.skill(g,p,s,task)
 		for hit in s.hits:g.resolve(p,task)
 		if s.effect=="revive":check(u.hp>0,"revive");u.party="";p.party=""
 		check(p.master[s.id]==1,"mastery")
 		tested+=1
+	models.finish()
 	check(tested==66,"skill count")
 	print("CHECKS ",count," failures ",failures," skill activations ",tested)
 	quit(1 if failures else 0)

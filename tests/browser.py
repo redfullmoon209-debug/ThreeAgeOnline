@@ -33,11 +33,17 @@ def test(browser,mobile):
         hit('ป่าศักดิ์สิทธิ์')
         if new:
             hit('+  สร้าง')
+            wait("v.page=='create' && v.bones>=16")
+            if mobile:hit('หญิง')
+            hit('look_5_3')
+            wait("v.look[5]==3")
+            page.screenshot(path=out/(tag+'-avatar.png'))
             hit('input')
             page.keyboard.type('Nara')
             hit('ยืนยันสร้าง')
         else: hit('Nara')
-        wait("v.page=='play'")
+        wait("v.page=='play' && v.bones>=16")
+        assert state()['look'][0]==int(mobile) and state()['look'][5]==3
     try:
         t=time.monotonic()
         page.goto(url)
@@ -72,7 +78,7 @@ def test(browser,mobile):
         print('restore xp/gold/kills',[(key,last[key],restored[key]) for key in ('xp','gold','kills')],flush=True)
         assert not restored.get('save_error')
         assert all(restored[key]==last[key] for key in ('xp','gold','kills'))
-        assert not any('SCRIPT ERROR' in e or 'can_process' in e for e in errors),errors
+        assert not any('SCRIPT ERROR' in e or 'can_process' in e or 'shader' in e.lower() or 'skeleton' in e.lower() for e in errors),errors
         print('PASS full hunt and restore',tag,flush=True)
         if os.getenv('SITE') and mobile:
             before=state()['zoom']

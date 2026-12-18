@@ -23,14 +23,16 @@ func pose(key,x,y=0.0,z=0.0):
 static func family(effect,wp):
 	match effect:
 		"heal","groupheal","revive","cleanse": return "heal"
-		"armor","taunt","aura","agility","sight","evade","str","dex","sta","int","haste","focus","frenzy","guard","reflect","hawk","mark","barrier","spirit","tiger","mind","absorb": return "buff"
+		"armor","taunt","aura","agility","sight","evade","str","dex","sta","int","haste","focus","frenzy","guard","reflect","power","barrier","spirit","absorb": return "buff"
 		"blink","dash","ambush","thrust": return "dash"
 		"spin","cross":return "spin"
-		"quake","smash","power","finish","burst":return "heavy"
-		"arrow","rain","pierce","fan","poison":return "shot"
-		"fire","ice","bolt","wind","earth","storm","inferno","chaos","frost","root","weaken":return "cast"
-		"flurry","twin","double","throw":return "combo"
-		"punch","stun":return "punch"
+		"quake","smash","finish":return "heavy"
+		"arrow","rain","pierce","fan","poison","hawk":return "shot"
+		"root": return "shot" if wp in ["ธนู","หน้าไม้"] else "cast"
+		"weaken": return "shield"
+		"fire","ice","bolt","wind","earth","storm","inferno","chaos","frost","mind","burst":return "cast"
+		"flurry","twin","double","throw","mark":return "combo"
+		"punch","stun","tiger":return "punch"
 	if wp in ["ธนู","หน้าไม้","อาวุธขว้าง"]: return "shot"
 	if wp in ["คทา","ไม้เท้า","ลูกแก้ว"]: return "cast"
 	if wp in ["กรงเล็บ","สนับมือ"]: return "punch"
@@ -121,7 +123,7 @@ func step(dt,move,fx,hit,dead,stun,walk,turn,mounted,beast,wp):
 			twist=alt*(t*1.47-.83)
 			other=-1.54+.51*t
 			spread=.94
-			if mode=="spin": pose("hips",0,TAU*clampf(fx.time/(fx.impact+.11),0,1))
+			if mode=="spin": pose("hips",0,TAU*clampf(fx.time/maxf(.01,fx.impact),0,1))
 		"heavy":
 			lift=-2.97+t*1.85
 			other=lift+.14
@@ -129,6 +131,13 @@ func step(dt,move,fx,hit,dead,stun,walk,turn,mounted,beast,wp):
 			angle=.09
 			spread=.06
 			wrist=.32+t*1.09
+		"shield":
+			twist=.35-t*.83
+			lean=.23*t
+			lift=.32
+			angle=0
+			other=-.52-.94*t
+			spread=.08
 		"punch","dash":
 			lift=-.24-t*1.28
 			reach=-1.4+1.32*t
@@ -138,6 +147,11 @@ func step(dt,move,fx,hit,dead,stun,walk,turn,mounted,beast,wp):
 			other=.95
 			pose("legL",-.62*a)
 			pose("kneeL",.84*a)
+	if wp=="ดาบใหญ่" and not index.has("gripL"):
+		angle=.36
+		spread=.018
+		reach-=.39
+		wrist+=.39
 	pose("spine",lean*a,twist*a)
 	pose("head",-lean*.47*a,-twist*.77*a)
 	pose("armR",lift*a,angle*a,-spread*a)
@@ -146,6 +160,33 @@ func step(dt,move,fx,hit,dead,stun,walk,turn,mounted,beast,wp):
 	pose("armL",other*a,-angle*a,spread*a)
 	pose("elbowL",(-1.31+t*1.18 if mode=="shot" else -.33)*a)
 	pose("gripL",wrist*a)
+	if mode=="shield":
+		pose("gripL",1.3*a,-1.11*a)
+		pose("elbowL",(-1.24+t*1.12)*a)
+	if wp in ["ธนู","หน้าไม้","ดาบใหญ่"] and not index.has("gripL") and a>.01:
+		var scale_body=.81 if height<.8 else .94 if height<1 else 1.02
+		var offset=-.239 if wp=="ธนู" else -.109
+		var anchor=rig.get_bone_global_pose(index.gripR)*Vector3(0,0,offset*scale_body)
+		support_hand(anchor,a)
+
+# Two-link solution in skeleton space keeps the second hand on a moving grip.
+func support_hand(anchor,blend):
+	var upper=index.armL
+	var lower=index.elbowL
+	var palm=index.handL
+	var start=rig.get_bone_global_pose(upper).origin
+	var end=rig.get_bone_global_pose(palm).origin.lerp(anchor,blend)
+	var dir=(end-start).normalized()
+	var u=rig.get_bone_rest(lower).origin
+	var v=rig.get_bone_rest(palm).origin
+	var length=clampf(start.distance_to(end),absf(u.length()-v.length())+.001,u.length()+v.length()-.001)
+	var mid=(length*length+u.length_squared()-v.length_squared())/(2*length)
+	var bend=Vector3(1,-1,0).slide(dir).normalized()
+	var elbow=start+dir*mid+bend*sqrt(maxf(0,u.length_squared()-mid*mid))
+	var parent=rig.get_bone_global_pose(index.spine).basis
+	var rot=Quaternion(u.normalized(),(parent.inverse()*(elbow-start)).normalized())
+	rig.set_bone_pose_rotation(upper,rot)
+	rig.set_bone_pose_rotation(lower,Quaternion(v.normalized(),((parent*Basis(rot)).inverse()*(end-elbow)).normalized()))
 
 func critter(cycle,wave,fx,flinch,down):
 	var attack=0.0
@@ -162,5 +203,5 @@ func critter(cycle,wave,fx,flinch,down):
 		for i in 4:
 			var leg=side+str(i)
 			var swing=cycle*k*(1 if i%2 else -1)
-			pose("leg"+leg,swing-(1.31*attack if i==0 or (i==1 and not index.has("legR2")) else 0.0)+down*.67,0,.13*k*attack)
+			pose("leg"+leg,swing-(1.31*attack if i==0 or (i==1 and not index.has("legR2") and not index.has("earR")) else 0.0)+down*.67,0,.13*k*attack)
 			pose("shin"+leg,maxf(0,-swing)*.7+attack*.31)

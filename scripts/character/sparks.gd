@@ -36,10 +36,14 @@ func build(effect,shot):
 					line(o-Vector3.UP*.137,o+Vector3.UP*.137,.034,c)
 					line(o-Vector3.RIGHT*.115,o+Vector3.RIGHT*.115,.036,c)
 				else: jewel(o,.066,.192 if family=="buff" else .364,c)
+	elif effect in ["bolt","chaos","mind"]:
+		for i in 3:
+			var o=Vector3(i*.23-.23,0,0)
+			curl([o+Vector3.UP*.86,o+Vector3(-.11,.31,.07),o+Vector3(.083,.17,.12),o-Vector3.UP*.43],[.001,.075,.035,.001],c,5)
 	elif family=="cast" or family=="heavy":
 		for i in 7:
 			var dir=Vector3.RIGHT.rotated(Vector3.UP,i*TAU/7)
-			var end=dir*.426+Vector3.UP*(.38 if i%2 else .16)
+			var end=dir*(.193 if effect in ["fire","inferno"] else .426)+Vector3.UP*((.65 if i%2 else .35) if effect in ["inferno","frost"] else (.38 if i%2 else .16))
 			curl([dir*.167-Vector3.UP*.45,dir*.34,end],[.002,.097,.002],c,5)
 	else:
 		for j in 2 if family in ["combo","punch"] else 1:

@@ -220,7 +220,8 @@ func show_fx(ev):
 	effects.append({"node":node,"wave":wave,"life":.46})
 
 func launch(a,aim,fx,stamp):
-	if Actor.Motion.family(fx.name,a.weapon) not in ["cast","shot","heal","combo"] or fx.impact<=0: return
+	if Actor.Motion.family(fx.name,a.weapon) not in ["cast","shot","heal"] and fx.name!="throw": return
+	if fx.impact<=0: return
 	if a.last_cast!=stamp:
 		a.last_cast=stamp
 		if is_instance_valid(a.projectile): a.projectile.queue_free()
@@ -237,4 +238,4 @@ func launch(a,aim,fx,stamp):
 	var end=terrain.point(aim.pos)+Vector3.UP*.84
 	a.projectile.position=origin.lerp(end,t)
 	if fx.name=="rain": a.projectile.position.y+=sin(PI*t)*2.6
-	if a.projectile.position.distance_to(end)>.01: a.projectile.look_at(end,Vector3.UP,true)
+	if Vector2(a.projectile.position.x-end.x,a.projectile.position.z-end.z).length()>.01: a.projectile.look_at(end,Vector3.UP,true)

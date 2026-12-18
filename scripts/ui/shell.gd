@@ -294,6 +294,7 @@ func show_page(key):
 					var swatches={2:Actor.People.HAIR,3:Actor.People.SKIN,5:Actor.People.IRIS}
 					var b=button(h,["ชาย","หญิง"][j] if i==0 else "●" if i in swatches else str(j+1),choose_look.bind(i,j),52,2 if look[i]==j else 0)
 					if i in swatches:
+						b.set_meta("qa_key","look_%d_%d"%[i,j])
 						b.add_theme_color_override("font_color",Color(swatches[i][j]))
 						b.add_theme_font_size_override("font_size",22)
 			var h=row(box)

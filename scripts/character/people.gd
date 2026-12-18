@@ -142,7 +142,7 @@ func locks(o,w):
 			var pin=o+Vector3(.153,.072,.143)
 			jewel(pin+Vector3(i*.028,abs(i)*.018,0),.022,.047,gold if i else sash)
 		jewel(o+Vector3(.153,.072,.159),.014,.022,gem)
-	if (gear[0] and job!=0) or role in [1,10,13]:
+	if gear[0]==2 or (gear[0] and job!=0) or role in [1,10,13]:
 		loft(o,[[.071,.218,.228],[.085,.218,.228],[.1,.215,.223]],gold,20)
 		jewel(o+Vector3(0,.089,.232),.045,.064,gem)
 	if role in [7,12] or (job==4 and gear[0]):
@@ -209,8 +209,8 @@ func costume(hip,shoulder,w):
 
 func limbs(end,side,root,elbow,hand,thigh,knee,foot):
 	var s=scale_body
-	var boot=cloth if gear[3] else leather
-	var glove=shade if gear[2] else leather
+	var boot=Color("b44972") if gear[3]==2 else cloth if gear[3] else leather
+	var glove=Color("b44972") if gear[2]==2 else shade if gear[2] else leather
 	var trim=gold if job==1 or gear[1] else cream
 	use("arm"+end)
 	var pauldron=(.132 if job==1 else .103)*s
@@ -282,7 +282,7 @@ func tool(o,kind,side,plus):
 				curl([tip-f*.045,tip+u*k*.136+f*.136,tip+f*.342+u*k*.04],[.041,.041,.002],gold,7)
 			oval(tip+f*.141,Vector3(.071,.089,.091)*scale_body,gem)
 		return
-	line(o-f*.16,o+f*.19,.036,leather)
+	line(o-f*.21,o+f*.19,.036,leather)
 	line(o-u*.142+f*.142,o+u*.142+f*.142,.04,gold)
 	oval(o-f*.152,Vector3.ONE*.055,gold,7)
 	u=(u+r*side*.95).normalized()*scale_body

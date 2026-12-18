@@ -175,6 +175,17 @@ func mammal():
 			for i in 3:
 				var p=o+x*w*.65+Vector3(0,.238,z*.34-i*.166)
 				curl([p,p+x*w*.33+Vector3(0,-.109,-.018),p+x*w*.38+Vector3(0,-.329,.107)],[.061,.056,.002],ink if cat else light,5)
+	if dragon or type in ["frostwolf","hound","polar","kirin","moon","skyhound"]:
+		use("body")
+		for i in 5:
+			var stem=o+Vector3(0,w*.66,z*(.75-i*.34))
+			var crest=Vector3(0,(.47-i*.052) if dragon else (.317-i*.029),-.221)
+			curl([stem,stem+crest*.41,stem+crest],[.104,.078,.002],accent if i%2 else light,6,.7)
+	if type in ["snowfox","moon","void"]:
+		use("head")
+		for k in [-1,1]:
+			var p=skull+Vector3(k*.199,.024,.087)
+			curl([p,p+Vector3(.125*k,.045,.029),p+Vector3(.211*k,.237,-.084)],[.075,.064,.002],accent)
 	if type=="tusker":
 		use("jaw")
 		curl([skull+Vector3.BACK*.332,skull+Vector3(0,-.462,.513),skull+Vector3(0,-.528,.76)],[.108,.071,.046],fur,9)
@@ -188,6 +199,9 @@ func mammal():
 		curl([base,mid],[.143 if dragon else .061,.172 if fox else .066],fur,9)
 		joint("tip","tail",mid)
 		curl([mid,mid.lerp(end,.593),end],[.172 if fox else .069,.137 if fox else .057,.002],light if fox else ink,8)
+	if type in ["snowfox","kirin"] or (boss and cat):
+		for k in [-1,1]:
+			curl([base,base+Vector3(.267*k,.157,-.336),base+Vector3(.39*k,.577,-.413)],[.066,.124,.002],light,8)
 	if dragon or type=="skyhound": wings(o+Vector3.UP*.184,1.12,not dragon)
 	if seat:
 		use("body")
@@ -240,7 +254,7 @@ func serpent():
 	var skull=o+Vector3(0,.124 if type=="fish" else .832,.421)
 	use("chest")
 	curl([o,skull+Vector3(0,-.411,-.236) if type!="fish" else o+Vector3.BACK*.215,skull],[.194,.211,.146],fur,10)
-	if type=="naga":
+	if type in ["naga","sand"]:
 		for k in [-1,1]: oval(skull+Vector3(.209*k,-.159,-.114),Vector3(.24,.371,.085),accent)
 	head(skull,Vector3(.286,.199,.242),.13)
 	use("jaw")
@@ -275,6 +289,11 @@ func insect():
 				oval(knee,Vector3(.138,.124,.188),fur)
 				line(knee+x*.104,toe+x*.09,.076,accent,.001)
 			curl([knee,knee.lerp(toe,.35),toe],[.071,.11 if i==0 and mantis else .055,.003],light if mantis else fur,6)
+	if type in ["magma","star","termite"]:
+		use("body")
+		for k in [-1,0,1]:
+			var p=o+Vector3(.152*k,.121,-.201)
+			line(p,p+Vector3(k*.119,.394,-.293),.116,accent,.001)
 	if sting:
 		var tail=o+Vector3.FORWARD*.286
 		var hook=tail+Vector3(0,.706,-.351)
@@ -291,6 +310,13 @@ func titan():
 	core(o,Vector3(width,.331,.296))
 	loft(o,[[-.182,width*.68,.192],[.189,width,.322],[.478,width*1.182,.324],[.539,.144,.15]],fur,7)
 	jewel(o+Vector3(0,.261,.329),.136,.186,accent)
+	if type in ["mirror","eclipse","seven"]:
+		for k in [-1,1]:
+			jewel(o+Vector3(k*.455,.509,.126),.101,.286,gold if type=="seven" else accent)
+	if type=="root":
+		for i in 6:
+			var p=Vector3.RIGHT.rotated(Vector3.UP,TAU*i/6)
+			curl([o,o+p*.323-Vector3.UP*.329,o+p*.621-Vector3.UP*.613],[.081,.055,.003],ink)
 	if slim: loft(o,[[-.557,.459,.371],[-.524,.448,.369,0,gold],[.038,.229,.186]],ink,12)
 	var skull=o+Vector3(0,.635,.032)
 	head(skull,Vector3(.24,.239,.232),.093 if type=="ape" else 0.0)
