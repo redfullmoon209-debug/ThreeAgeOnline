@@ -1234,24 +1234,6 @@
       "factor": 1
     },
     {
-      "group": "แรร์",
-      "chance": 0.5,
-      "items": [
-        "w1_0_15_r",
-        "w1_1_15_r",
-        "w2_0_15_r",
-        "w2_1_15_r",
-        "w3_0_15_r",
-        "w3_1_15_r",
-        "w4_0_15_r"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 14,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
       "group": "เควสต์",
       "chance": 65,
       "items": [
@@ -1421,24 +1403,6 @@
         "a4_15_r1",
         "a4_15_r2",
         "a4_15_r3"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 15,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
-      "group": "แรร์",
-      "chance": 0.05,
-      "items": [
-        "w1_0_15_r",
-        "w1_1_15_r",
-        "w2_0_15_r",
-        "w2_1_15_r",
-        "w3_0_15_r",
-        "w3_1_15_r",
-        "w4_0_15_r"
       ],
       "low": 1,
       "high": 1,
@@ -1623,24 +1587,6 @@
       "factor": 1
     },
     {
-      "group": "แรร์",
-      "chance": 0.1,
-      "items": [
-        "w1_0_15_r",
-        "w1_1_15_r",
-        "w2_0_15_r",
-        "w2_1_15_r",
-        "w3_0_15_r",
-        "w3_1_15_r",
-        "w4_0_15_r"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 16,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
       "group": "เควสต์",
       "chance": 45,
       "items": [
@@ -1809,24 +1755,6 @@
         "a4_15_r1",
         "a4_15_r2",
         "a4_15_r3"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 17,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
-      "group": "แรร์",
-      "chance": 0.5,
-      "items": [
-        "w1_0_15_r",
-        "w1_1_15_r",
-        "w2_0_15_r",
-        "w2_1_15_r",
-        "w3_0_15_r",
-        "w3_1_15_r",
-        "w4_0_15_r"
       ],
       "low": 1,
       "high": 1,
@@ -2011,24 +1939,6 @@
       "factor": 1
     },
     {
-      "group": "แรร์",
-      "chance": 0.05,
-      "items": [
-        "w1_0_15_r",
-        "w1_1_15_r",
-        "w2_0_15_r",
-        "w2_1_15_r",
-        "w3_0_15_r",
-        "w3_1_15_r",
-        "w4_0_15_r"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 17,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
       "group": "เควสต์",
       "chance": 35,
       "items": [
@@ -2195,24 +2105,6 @@
         "a4_15_r1",
         "a4_15_r2",
         "a4_15_r3"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 19,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
-      "group": "แรร์",
-      "chance": 0.1,
-      "items": [
-        "w1_0_15_r",
-        "w1_1_15_r",
-        "w2_0_15_r",
-        "w2_1_15_r",
-        "w3_0_15_r",
-        "w3_1_15_r",
-        "w4_0_15_r"
       ],
       "low": 1,
       "high": 1,
@@ -2398,24 +2290,6 @@
       "factor": 1
     },
     {
-      "group": "แรร์",
-      "chance": 0.5,
-      "items": [
-        "w1_0_15_r",
-        "w1_1_15_r",
-        "w2_0_15_r",
-        "w2_1_15_r",
-        "w3_0_15_r",
-        "w3_1_15_r",
-        "w4_0_15_r"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 20,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
       "group": "เควสต์",
       "chance": 65,
       "items": [
@@ -2581,24 +2455,6 @@
         "a4_15_r1",
         "a4_15_r2",
         "a4_15_r3"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 21,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
-      "group": "แรร์",
-      "chance": 0.05,
-      "items": [
-        "w1_0_15_r",
-        "w1_1_15_r",
-        "w2_0_15_r",
-        "w2_1_15_r",
-        "w3_0_15_r",
-        "w3_1_15_r",
-        "w4_0_15_r"
       ],
       "low": 1,
       "high": 1,
@@ -2790,24 +2646,6 @@
       "factor": 1
     },
     {
-      "group": "แรร์",
-      "chance": 0.1,
-      "items": [
-        "w1_0_15_r",
-        "w1_1_15_r",
-        "w2_0_15_r",
-        "w2_1_15_r",
-        "w3_0_15_r",
-        "w3_1_15_r",
-        "w4_0_15_r"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 23,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
       "group": "เควสต์",
       "chance": 45,
       "items": [
@@ -2991,24 +2829,6 @@
       "factor": 1
     },
     {
-      "group": "แรร์",
-      "chance": 0.5,
-      "items": [
-        "w1_0_15_r",
-        "w1_1_15_r",
-        "w2_0_15_r",
-        "w2_1_15_r",
-        "w3_0_15_r",
-        "w3_1_15_r",
-        "w4_0_15_r"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 24,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
       "group": "เควสต์",
       "chance": 65,
       "items": [
@@ -3176,24 +2996,6 @@
       "factor": 1
     },
     {
-      "group": "แรร์",
-      "chance": 0.05,
-      "items": [
-        "w1_0_15_r",
-        "w1_1_15_r",
-        "w2_0_15_r",
-        "w2_1_15_r",
-        "w3_0_15_r",
-        "w3_1_15_r",
-        "w4_0_15_r"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 25,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
       "group": "เควสต์",
       "chance": 35,
       "items": [
@@ -3353,24 +3155,6 @@
         "a4_15_r1",
         "a4_15_r2",
         "a4_15_r3"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 27,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
-      "group": "แรร์",
-      "chance": 0.1,
-      "items": [
-        "w1_0_15_r",
-        "w1_1_15_r",
-        "w2_0_15_r",
-        "w2_1_15_r",
-        "w3_0_15_r",
-        "w3_1_15_r",
-        "w4_0_15_r"
       ],
       "low": 1,
       "high": 1,
@@ -3565,31 +3349,6 @@
       "factor": 1
     },
     {
-      "group": "แรร์",
-      "chance": 0.5,
-      "items": [
-        "w1_0_15_r",
-        "w1_0_30_r",
-        "w1_1_15_r",
-        "w1_1_30_r",
-        "w2_0_15_r",
-        "w2_0_30_r",
-        "w2_1_15_r",
-        "w2_1_30_r",
-        "w3_0_15_r",
-        "w3_0_30_r",
-        "w3_1_15_r",
-        "w3_1_30_r",
-        "w4_0_15_r",
-        "w4_0_30_r"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 29,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
       "group": "เควสต์",
       "chance": 65,
       "items": [
@@ -3765,31 +3524,6 @@
         "a4_30_r1",
         "a4_30_r2",
         "a4_30_r3"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 30,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
-      "group": "แรร์",
-      "chance": 0.05,
-      "items": [
-        "w1_0_15_r",
-        "w1_0_30_r",
-        "w1_1_15_r",
-        "w1_1_30_r",
-        "w2_0_15_r",
-        "w2_0_30_r",
-        "w2_1_15_r",
-        "w2_1_30_r",
-        "w3_0_15_r",
-        "w3_0_30_r",
-        "w3_1_15_r",
-        "w3_1_30_r",
-        "w4_0_15_r",
-        "w4_0_30_r"
       ],
       "low": 1,
       "high": 1,
@@ -3981,24 +3715,6 @@
       "factor": 1
     },
     {
-      "group": "แรร์",
-      "chance": 0.1,
-      "items": [
-        "w1_0_30_r",
-        "w1_1_30_r",
-        "w2_0_30_r",
-        "w2_1_30_r",
-        "w3_0_30_r",
-        "w3_1_30_r",
-        "w4_0_30_r"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 31,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
       "group": "เควสต์",
       "chance": 45,
       "items": [
@@ -4174,24 +3890,6 @@
         "a4_30_r1",
         "a4_30_r2",
         "a4_30_r3"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 32,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
-      "group": "แรร์",
-      "chance": 0.5,
-      "items": [
-        "w1_0_30_r",
-        "w1_1_30_r",
-        "w2_0_30_r",
-        "w2_1_30_r",
-        "w3_0_30_r",
-        "w3_1_30_r",
-        "w4_0_30_r"
       ],
       "low": 1,
       "high": 1,
@@ -4383,24 +4081,6 @@
       "factor": 1
     },
     {
-      "group": "แรร์",
-      "chance": 0.05,
-      "items": [
-        "w1_0_30_r",
-        "w1_1_30_r",
-        "w2_0_30_r",
-        "w2_1_30_r",
-        "w3_0_30_r",
-        "w3_1_30_r",
-        "w4_0_30_r"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 33,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
       "group": "เควสต์",
       "chance": 35,
       "items": [
@@ -4560,24 +4240,6 @@
         "a4_30_r1",
         "a4_30_r2",
         "a4_30_r3"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 35,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
-      "group": "แรร์",
-      "chance": 0.1,
-      "items": [
-        "w1_0_30_r",
-        "w1_1_30_r",
-        "w2_0_30_r",
-        "w2_1_30_r",
-        "w3_0_30_r",
-        "w3_1_30_r",
-        "w4_0_30_r"
       ],
       "low": 1,
       "high": 1,
@@ -4753,24 +4415,6 @@
       "factor": 1
     },
     {
-      "group": "แรร์",
-      "chance": 0.5,
-      "items": [
-        "w1_0_30_r",
-        "w1_1_30_r",
-        "w2_0_30_r",
-        "w2_1_30_r",
-        "w3_0_30_r",
-        "w3_1_30_r",
-        "w4_0_30_r"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 36,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
       "group": "เควสต์",
       "chance": 65,
       "items": [
@@ -4923,24 +4567,6 @@
         "a4_30_r1",
         "a4_30_r2",
         "a4_30_r3"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 37,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
-      "group": "แรร์",
-      "chance": 0.05,
-      "items": [
-        "w1_0_30_r",
-        "w1_1_30_r",
-        "w2_0_30_r",
-        "w2_1_30_r",
-        "w3_0_30_r",
-        "w3_1_30_r",
-        "w4_0_30_r"
       ],
       "low": 1,
       "high": 1,
@@ -5119,24 +4745,6 @@
       "factor": 1
     },
     {
-      "group": "แรร์",
-      "chance": 0.1,
-      "items": [
-        "w1_0_30_r",
-        "w1_1_30_r",
-        "w2_0_30_r",
-        "w2_1_30_r",
-        "w3_0_30_r",
-        "w3_1_30_r",
-        "w4_0_30_r"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 39,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
       "group": "เควสต์",
       "chance": 45,
       "items": [
@@ -5296,24 +4904,6 @@
         "a4_30_r1",
         "a4_30_r2",
         "a4_30_r3"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 40,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
-      "group": "แรร์",
-      "chance": 0.5,
-      "items": [
-        "w1_0_30_r",
-        "w1_1_30_r",
-        "w2_0_30_r",
-        "w2_1_30_r",
-        "w3_0_30_r",
-        "w3_1_30_r",
-        "w4_0_30_r"
       ],
       "low": 1,
       "high": 1,
@@ -5505,24 +5095,6 @@
       "factor": 1
     },
     {
-      "group": "แรร์",
-      "chance": 0.05,
-      "items": [
-        "w1_0_30_r",
-        "w1_1_30_r",
-        "w2_0_30_r",
-        "w2_1_30_r",
-        "w3_0_30_r",
-        "w3_1_30_r",
-        "w4_0_30_r"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 41,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
       "group": "เควสต์",
       "chance": 35,
       "items": [
@@ -5706,31 +5278,6 @@
       "factor": 1
     },
     {
-      "group": "แรร์",
-      "chance": 0.1,
-      "items": [
-        "w1_0_30_r",
-        "w1_0_45_r",
-        "w1_1_30_r",
-        "w1_1_45_r",
-        "w2_0_30_r",
-        "w2_0_45_r",
-        "w2_1_30_r",
-        "w2_1_45_r",
-        "w3_0_30_r",
-        "w3_0_45_r",
-        "w3_1_30_r",
-        "w3_1_45_r",
-        "w4_0_30_r",
-        "w4_0_45_r"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 43,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
       "group": "เควสต์",
       "chance": 45,
       "items": [
@@ -5899,31 +5446,6 @@
         "a4_45_r1",
         "a4_45_r2",
         "a4_45_r3"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 44,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
-      "group": "แรร์",
-      "chance": 0.5,
-      "items": [
-        "w1_0_30_r",
-        "w1_0_45_r",
-        "w1_1_30_r",
-        "w1_1_45_r",
-        "w2_0_30_r",
-        "w2_0_45_r",
-        "w2_1_30_r",
-        "w2_1_45_r",
-        "w3_0_30_r",
-        "w3_0_45_r",
-        "w3_1_30_r",
-        "w3_1_45_r",
-        "w4_0_30_r",
-        "w4_0_45_r"
       ],
       "low": 1,
       "high": 1,
@@ -6115,31 +5637,6 @@
       "factor": 1
     },
     {
-      "group": "แรร์",
-      "chance": 0.05,
-      "items": [
-        "w1_0_30_r",
-        "w1_0_45_r",
-        "w1_1_30_r",
-        "w1_1_45_r",
-        "w2_0_30_r",
-        "w2_0_45_r",
-        "w2_1_30_r",
-        "w2_1_45_r",
-        "w3_0_30_r",
-        "w3_0_45_r",
-        "w3_1_30_r",
-        "w3_1_45_r",
-        "w4_0_30_r",
-        "w4_0_45_r"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 45,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
       "group": "เควสต์",
       "chance": 35,
       "items": [
@@ -6299,24 +5796,6 @@
         "a4_45_r1",
         "a4_45_r2",
         "a4_45_r3"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 46,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
-      "group": "แรร์",
-      "chance": 0.1,
-      "items": [
-        "w1_0_45_r",
-        "w1_1_45_r",
-        "w2_0_45_r",
-        "w2_1_45_r",
-        "w3_0_45_r",
-        "w3_1_45_r",
-        "w4_0_45_r"
       ],
       "low": 1,
       "high": 1,
@@ -6492,24 +5971,6 @@
       "factor": 1
     },
     {
-      "group": "แรร์",
-      "chance": 0.5,
-      "items": [
-        "w1_0_45_r",
-        "w1_1_45_r",
-        "w2_0_45_r",
-        "w2_1_45_r",
-        "w3_0_45_r",
-        "w3_1_45_r",
-        "w4_0_45_r"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 47,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
       "group": "เควสต์",
       "chance": 65,
       "items": [
@@ -6672,24 +6133,6 @@
         "a4_45_r1",
         "a4_45_r2",
         "a4_45_r3"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 49,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
-      "group": "แรร์",
-      "chance": 0.05,
-      "items": [
-        "w1_0_45_r",
-        "w1_1_45_r",
-        "w2_0_45_r",
-        "w2_1_45_r",
-        "w3_0_45_r",
-        "w3_1_45_r",
-        "w4_0_45_r"
       ],
       "low": 1,
       "high": 1,
@@ -6874,24 +6317,6 @@
       "factor": 1
     },
     {
-      "group": "แรร์",
-      "chance": 0.1,
-      "items": [
-        "w1_0_45_r",
-        "w1_1_45_r",
-        "w2_0_45_r",
-        "w2_1_45_r",
-        "w3_0_45_r",
-        "w3_1_45_r",
-        "w4_0_45_r"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 51,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
       "group": "เควสต์",
       "chance": 45,
       "items": [
@@ -7068,24 +6493,6 @@
       "factor": 1
     },
     {
-      "group": "แรร์",
-      "chance": 0.5,
-      "items": [
-        "w1_0_45_r",
-        "w1_1_45_r",
-        "w2_0_45_r",
-        "w2_1_45_r",
-        "w3_0_45_r",
-        "w3_1_45_r",
-        "w4_0_45_r"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 52,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
       "group": "เควสต์",
       "chance": 65,
       "items": [
@@ -7245,24 +6652,6 @@
         "a4_45_r1",
         "a4_45_r2",
         "a4_45_r3"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 53,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
-      "group": "แรร์",
-      "chance": 0.05,
-      "items": [
-        "w1_0_45_r",
-        "w1_1_45_r",
-        "w2_0_45_r",
-        "w2_1_45_r",
-        "w3_0_45_r",
-        "w3_1_45_r",
-        "w4_0_45_r"
       ],
       "low": 1,
       "high": 1,
@@ -7438,24 +6827,6 @@
       "factor": 1
     },
     {
-      "group": "แรร์",
-      "chance": 0.1,
-      "items": [
-        "w1_0_45_r",
-        "w1_1_45_r",
-        "w2_0_45_r",
-        "w2_1_45_r",
-        "w3_0_45_r",
-        "w3_1_45_r",
-        "w4_0_45_r"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 55,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
       "group": "เควสต์",
       "chance": 45,
       "items": [
@@ -7623,24 +6994,6 @@
       "factor": 1
     },
     {
-      "group": "แรร์",
-      "chance": 0.5,
-      "items": [
-        "w1_0_45_r",
-        "w1_1_45_r",
-        "w2_0_45_r",
-        "w2_1_45_r",
-        "w3_0_45_r",
-        "w3_1_45_r",
-        "w4_0_45_r"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 56,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
       "group": "เควสต์",
       "chance": 65,
       "items": [
@@ -7793,24 +7146,6 @@
         "a4_45_r1",
         "a4_45_r2",
         "a4_45_r3"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 57,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
-      "group": "แรร์",
-      "chance": 0.05,
-      "items": [
-        "w1_0_45_r",
-        "w1_1_45_r",
-        "w2_0_45_r",
-        "w2_1_45_r",
-        "w3_0_45_r",
-        "w3_1_45_r",
-        "w4_0_45_r"
       ],
       "low": 1,
       "high": 1,
@@ -8059,24 +7394,6 @@
       "factor": 1
     },
     {
-      "group": "แรร์",
-      "chance": 0.1,
-      "items": [
-        "w1_0_45_r",
-        "w1_1_45_r",
-        "w2_0_45_r",
-        "w2_1_45_r",
-        "w3_0_45_r",
-        "w3_1_45_r",
-        "w4_0_45_r"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 59,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
       "group": "เควสต์",
       "chance": 45,
       "items": [
@@ -8309,24 +7626,6 @@
         "a12_60_r1",
         "a12_60_r2",
         "a12_60_r3"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 59,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
-      "group": "แรร์",
-      "chance": 0.5,
-      "items": [
-        "w1_0_45_r",
-        "w1_1_45_r",
-        "w2_0_45_r",
-        "w2_1_45_r",
-        "w3_0_45_r",
-        "w3_1_45_r",
-        "w4_0_45_r"
       ],
       "low": 1,
       "high": 1,
@@ -8596,24 +7895,6 @@
         "a12_60_r1",
         "a12_60_r2",
         "a12_60_r3"
-      ],
-      "low": 1,
-      "high": 1,
-      "level": 60,
-      "condition": "owner",
-      "factor": 1
-    },
-    {
-      "group": "แรร์",
-      "chance": 0.05,
-      "items": [
-        "w1_0_45_r",
-        "w1_1_45_r",
-        "w2_0_45_r",
-        "w2_1_45_r",
-        "w3_0_45_r",
-        "w3_1_45_r",
-        "w4_0_45_r"
       ],
       "low": 1,
       "high": 1,
@@ -15527,7 +14808,7 @@
     },
     {
       "group": "แรร์",
-      "chance": 3,
+      "chance": 0.05,
       "items": [
         "w1_0_15_r",
         "w1_1_15_r",
@@ -15540,7 +14821,7 @@
       "low": 1,
       "high": 1,
       "level": 14,
-      "condition": "owner",
+      "condition": "boss",
       "factor": 1
     },
     {
@@ -15731,7 +15012,7 @@
     },
     {
       "group": "แรร์",
-      "chance": 3,
+      "chance": 0.05,
       "items": [
         "w1_0_15_r",
         "w1_0_30_r",
@@ -15751,7 +15032,7 @@
       "low": 1,
       "high": 1,
       "level": 29,
-      "condition": "owner",
+      "condition": "boss",
       "factor": 1
     },
     {
@@ -15916,7 +15197,7 @@
     },
     {
       "group": "แรร์",
-      "chance": 3,
+      "chance": 0.05,
       "items": [
         "w1_0_30_r",
         "w1_1_30_r",
@@ -15929,7 +15210,7 @@
       "low": 1,
       "high": 1,
       "level": 37,
-      "condition": "owner",
+      "condition": "boss",
       "factor": 1
     },
     {
@@ -16110,7 +15391,7 @@
     },
     {
       "group": "แรร์",
-      "chance": 3,
+      "chance": 0.05,
       "items": [
         "w1_0_30_r",
         "w1_0_45_r",
@@ -16130,7 +15411,7 @@
       "low": 1,
       "high": 1,
       "level": 44,
-      "condition": "owner",
+      "condition": "boss",
       "factor": 1
     },
     {
@@ -16311,7 +15592,7 @@
     },
     {
       "group": "แรร์",
-      "chance": 3,
+      "chance": 0.05,
       "items": [
         "w1_0_45_r",
         "w1_1_45_r",
@@ -16324,7 +15605,7 @@
       "low": 1,
       "high": 1,
       "level": 51,
-      "condition": "owner",
+      "condition": "boss",
       "factor": 1
     },
     {
@@ -16569,7 +15850,7 @@
     },
     {
       "group": "แรร์",
-      "chance": 3,
+      "chance": 0.05,
       "items": [
         "w1_0_45_r",
         "w1_1_45_r",
@@ -16582,7 +15863,7 @@
       "low": 1,
       "high": 1,
       "level": 59,
-      "condition": "owner",
+      "condition": "boss",
       "factor": 1
     },
     {
@@ -18107,7 +17388,7 @@
     },
     {
       "group": "ตำนาน",
-      "chance": 0,
+      "chance": 2,
       "items": [
         "w5_0_90_r",
         "w6_0_90_r",
@@ -18374,7 +17655,7 @@
     },
     {
       "group": "ตำนาน",
-      "chance": 0,
+      "chance": 0.05,
       "items": [
         "w5_0_90_r",
         "w6_0_90_r",
@@ -18394,7 +17675,7 @@
       "high": 1,
       "level": 100,
       "condition": "boss",
-      "factor": 10
+      "factor": 1
     },
     {
       "group": "เควสต์",
@@ -18641,7 +17922,7 @@
     },
     {
       "group": "ตำนาน",
-      "chance": 0,
+      "chance": 0.05,
       "items": [
         "w5_0_90_r",
         "w6_0_90_r",
@@ -18661,7 +17942,7 @@
       "high": 1,
       "level": 100,
       "condition": "boss",
-      "factor": 10
+      "factor": 1
     },
     {
       "group": "เควสต์",
@@ -18908,7 +18189,7 @@
     },
     {
       "group": "ตำนาน",
-      "chance": 0,
+      "chance": 0.05,
       "items": [
         "w5_0_90_r",
         "w6_0_90_r",
@@ -18928,7 +18209,7 @@
       "high": 1,
       "level": 100,
       "condition": "boss",
-      "factor": 10
+      "factor": 1
     },
     {
       "group": "เควสต์",
@@ -19175,7 +18456,7 @@
     },
     {
       "group": "ตำนาน",
-      "chance": 0,
+      "chance": 0.05,
       "items": [
         "w5_0_90_r",
         "w6_0_90_r",
@@ -19195,7 +18476,7 @@
       "high": 1,
       "level": 100,
       "condition": "boss",
-      "factor": 10
+      "factor": 1
     },
     {
       "group": "เควสต์",
@@ -19442,7 +18723,7 @@
     },
     {
       "group": "ตำนาน",
-      "chance": 0,
+      "chance": 0.05,
       "items": [
         "w5_0_90_r",
         "w6_0_90_r",
@@ -19462,7 +18743,7 @@
       "high": 1,
       "level": 100,
       "condition": "boss",
-      "factor": 10
+      "factor": 1
     },
     {
       "group": "เควสต์",
@@ -19709,7 +18990,7 @@
     },
     {
       "group": "ตำนาน",
-      "chance": 0,
+      "chance": 0.05,
       "items": [
         "w5_0_90_r",
         "w6_0_90_r",
@@ -19729,7 +19010,7 @@
       "high": 1,
       "level": 100,
       "condition": "boss",
-      "factor": 10
+      "factor": 1
     },
     {
       "group": "เควสต์",
@@ -19976,7 +19257,7 @@
     },
     {
       "group": "ตำนาน",
-      "chance": 0,
+      "chance": 0.05,
       "items": [
         "w5_0_90_r",
         "w6_0_90_r",
@@ -19996,7 +19277,7 @@
       "high": 1,
       "level": 100,
       "condition": "boss",
-      "factor": 10
+      "factor": 1
     },
     {
       "group": "เควสต์",
@@ -20243,7 +19524,7 @@
     },
     {
       "group": "ตำนาน",
-      "chance": 0,
+      "chance": 0.05,
       "items": [
         "w5_0_90_r",
         "w6_0_90_r",
@@ -20263,7 +19544,7 @@
       "high": 1,
       "level": 100,
       "condition": "boss",
-      "factor": 10
+      "factor": 1
     },
     {
       "group": "เควสต์",
@@ -20510,7 +19791,7 @@
     },
     {
       "group": "ตำนาน",
-      "chance": 0,
+      "chance": 0.05,
       "items": [
         "w5_0_90_r",
         "w6_0_90_r",
@@ -20530,7 +19811,7 @@
       "high": 1,
       "level": 100,
       "condition": "boss",
-      "factor": 10
+      "factor": 1
     },
     {
       "group": "เควสต์",
@@ -20777,7 +20058,7 @@
     },
     {
       "group": "ตำนาน",
-      "chance": 0,
+      "chance": 0.05,
       "items": [
         "w5_0_90_r",
         "w6_0_90_r",
@@ -20797,7 +20078,7 @@
       "high": 1,
       "level": 100,
       "condition": "boss",
-      "factor": 10
+      "factor": 1
     },
     {
       "group": "เควสต์",
@@ -21044,7 +20325,7 @@
     },
     {
       "group": "ตำนาน",
-      "chance": 0,
+      "chance": 0.05,
       "items": [
         "w5_0_90_r",
         "w6_0_90_r",
@@ -21064,7 +20345,7 @@
       "high": 1,
       "level": 100,
       "condition": "boss",
-      "factor": 10
+      "factor": 1
     },
     {
       "group": "เควสต์",
@@ -21311,7 +20592,7 @@
     },
     {
       "group": "ตำนาน",
-      "chance": 0,
+      "chance": 0.05,
       "items": [
         "w5_0_90_r",
         "w6_0_90_r",
@@ -21331,7 +20612,7 @@
       "high": 1,
       "level": 100,
       "condition": "boss",
-      "factor": 10
+      "factor": 1
     },
     {
       "group": "เควสต์",
@@ -21578,7 +20859,7 @@
     },
     {
       "group": "ตำนาน",
-      "chance": 0,
+      "chance": 0.05,
       "items": [
         "w5_0_90_r",
         "w6_0_90_r",
@@ -21598,7 +20879,7 @@
       "high": 1,
       "level": 100,
       "condition": "boss",
-      "factor": 10
+      "factor": 1
     },
     {
       "group": "เควสต์",
@@ -21845,7 +21126,7 @@
     },
     {
       "group": "ตำนาน",
-      "chance": 0,
+      "chance": 0.05,
       "items": [
         "w5_0_90_r",
         "w6_0_90_r",
@@ -21865,7 +21146,7 @@
       "high": 1,
       "level": 100,
       "condition": "boss",
-      "factor": 10
+      "factor": 1
     },
     {
       "group": "เควสต์",
@@ -22112,7 +21393,7 @@
     },
     {
       "group": "ตำนาน",
-      "chance": 0,
+      "chance": 0.05,
       "items": [
         "w5_0_90_r",
         "w6_0_90_r",
@@ -22132,7 +21413,7 @@
       "high": 1,
       "level": 100,
       "condition": "boss",
-      "factor": 10
+      "factor": 1
     },
     {
       "group": "เควสต์",
@@ -22379,7 +21660,7 @@
     },
     {
       "group": "ตำนาน",
-      "chance": 0,
+      "chance": 0.05,
       "items": [
         "w5_0_90_r",
         "w6_0_90_r",
@@ -22399,7 +21680,7 @@
       "high": 1,
       "level": 100,
       "condition": "boss",
-      "factor": 10
+      "factor": 1
     },
     {
       "group": "เควสต์",
@@ -22646,7 +21927,7 @@
     },
     {
       "group": "ตำนาน",
-      "chance": 0,
+      "chance": 0.05,
       "items": [
         "w5_0_90_r",
         "w6_0_90_r",
@@ -22666,7 +21947,7 @@
       "high": 1,
       "level": 100,
       "condition": "boss",
-      "factor": 10
+      "factor": 1
     },
     {
       "group": "เควสต์",
@@ -22913,7 +22194,7 @@
     },
     {
       "group": "ตำนาน",
-      "chance": 0,
+      "chance": 0.05,
       "items": [
         "w5_0_90_r",
         "w6_0_90_r",
@@ -22933,7 +22214,7 @@
       "high": 1,
       "level": 100,
       "condition": "boss",
-      "factor": 10
+      "factor": 1
     },
     {
       "group": "เควสต์",
@@ -23180,7 +22461,7 @@
     },
     {
       "group": "ตำนาน",
-      "chance": 0,
+      "chance": 0.05,
       "items": [
         "w5_0_90_r",
         "w6_0_90_r",
@@ -23200,7 +22481,7 @@
       "high": 1,
       "level": 100,
       "condition": "boss",
-      "factor": 10
+      "factor": 1
     },
     {
       "group": "เควสต์",
@@ -23447,7 +22728,7 @@
     },
     {
       "group": "ตำนาน",
-      "chance": 0,
+      "chance": 0.05,
       "items": [
         "w5_0_90_r",
         "w6_0_90_r",
@@ -23467,7 +22748,7 @@
       "high": 1,
       "level": 100,
       "condition": "boss",
-      "factor": 10
+      "factor": 1
     },
     {
       "group": "เควสต์",
