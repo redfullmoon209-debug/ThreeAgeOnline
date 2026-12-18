@@ -41,6 +41,16 @@ func go():
 	scene.enter(uid)
 	print("restored ",scene.p.xp)
 	if scene.p.xp<=0:quit(1);return
+	# Reproduce the return from a southern hunt on Chrome at 3-4 fps.
+	scene.p.pos=Vector2(43.6610565,222.94513)
+	scene.visit(14)
+	for i in 230:
+		scene._process(.32)
+		if scene.panel_kind:break
+	print("return from hunt ",scene.p.pos," ",scene.panel_kind)
+	if scene.panel_kind!="วาร์ปในเมือง" or not scene.g.nearby(scene.p,14):
+		quit(1);return
+	scene.close_panel()
 	if DisplayServer.get_name()!="headless":
 		for i in 6:await process_frame
 		root.get_texture().get_image().save_png("/tmp/fight.png")

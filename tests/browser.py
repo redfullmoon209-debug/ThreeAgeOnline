@@ -142,7 +142,7 @@ def test(browser,mobile):
             print('PASS live shop, enhancement and sell',flush=True)
     finally:
         page.screenshot(path=out/(tag+'-last.png'))
-        print(tag,'errors',errors[:5],'last state',str(state())[:1100],flush=True)
+        print(tag,'errors',errors[:5],'last state',{k:v for k,v in (state() or {}).items() if k!='buttons'},flush=True)
         ctx.close()
 with sync_playwright() as pw:
     browser=pw.chromium.launch(channel='chrome',args=['--enable-unsafe-swiftshader','--use-angle=swiftshader'])

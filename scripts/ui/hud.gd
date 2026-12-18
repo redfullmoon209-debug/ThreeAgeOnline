@@ -317,7 +317,7 @@ func hud_refresh():
 	if p.note and p.note!=last_note: toast(p.note);last_note=p.note
 	radar.queue_redraw()
 
-func navigate():
+func navigate(interval=.25):
 	if not goal: return Vector2.ZERO
 	if goal.begins_with("@") and auto_fight:
 		var found=select_near()
@@ -355,5 +355,8 @@ func navigate():
 		return Vector2.ZERO
 	if not route or route.back().distance_to(dest)>2.5:
 		route=Array(terrain.route(p.pos,dest))
-	while route and route[0].distance_to(p.pos)<.45:route.pop_front()
-	return p.pos.direction_to(route[0] if route else dest)
+	# Several 50 ms ticks can share one steering input on a slow client.
+	# Brake on the last step so we cannot oscillate across a turn or cut a wall.
+	while route and route[0].distance_to(p.pos)<.12:route.pop_front()
+	var offset=(route[0] if route else dest)-p.pos
+	return (offset/(maxf(.05,interval)*g.movement_speed(p))).limit_length()

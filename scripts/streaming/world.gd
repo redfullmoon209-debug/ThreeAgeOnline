@@ -113,6 +113,12 @@ func poison(t):
 	s.mult=.22
 	strike(p,t,s)
 
+func movement_speed(p):
+	var speed=d.mounts[p.mount].speed if p.mount else d.balance.walk if p.walk else d.balance.speed
+	if buff(p,"agility"): speed*=1.25
+	if buff(p,"ice") or buff(p,"frost") or buff(p,"weaken"): speed*=.48
+	return speed
+
 func tick(dt):
 	now+=dt
 	slow+=dt
@@ -124,9 +130,7 @@ func tick(dt):
 		per_map[p.map].append(p)
 		if p.hp<=0: continue
 		if p.move and not buff(p,"root") and not buff(p,"stun") and not id in stalls:
-			var speed=d.mounts[p.mount].speed if p.mount else d.balance.walk if p.walk else d.balance.speed
-			if buff(p,"agility"): speed*=1.25
-			if buff(p,"ice") or buff(p,"frost") or buff(p,"weaken"): speed*=.48
+			var speed=movement_speed(p)
 			p.pos=land.move(p.map,p.pos,p.pos+p.move.limit_length()*speed*dt)
 		if p.pending and now>=p.pending[0].at:
 			var job=p.pending.pop_front()

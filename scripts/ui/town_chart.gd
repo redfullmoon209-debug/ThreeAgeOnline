@@ -75,8 +75,8 @@ func _draw():
 		draw_circle(rec[0],10,Color("09212e"))
 		draw_circle(rec[0],7,rec[2],true,-1,true)
 	var you=origin+game.p.pos*units
-	if Rect2(Vector2.ZERO,size).has_point(you):
+	if (game.g.in_town(game.p) if city.id<4 else Rect2(Vector2.ZERO,size).has_point(you)):
 		draw_arc(you,11,0,TAU,32,Color.WHITE,2,true)
 		draw_circle(you,5,Color.WHITE)
 	else:
-		draw_string(font,Vector2(18,318),"คุณอยู่นอกผังเมือง",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("e8dcb8"))
+		draw_string(font,Vector2(238,325),"คุณอยู่นอกผังเมือง",HORIZONTAL_ALIGNMENT_CENTER,276,16,Color("e8dcb8"))

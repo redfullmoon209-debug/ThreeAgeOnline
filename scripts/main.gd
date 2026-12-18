@@ -35,7 +35,7 @@ func _process(dt):
 				goal=""
 				route.clear()
 				move=move.limit_length().rotated(-yaw)
-			elif goal: move=navigate()
+			elif goal: move=navigate(maxf(.2,dt+.1) if online else minf(dt,.25)+step_timer)
 			if lock_target and p.target in actors:
 				var dir=actors[p.target].position-actors[p.id].position
 				yaw=lerp_angle(yaw,atan2(-dir.x,-dir.z),minf(dt*7,1))
