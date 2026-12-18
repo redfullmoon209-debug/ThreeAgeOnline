@@ -279,7 +279,7 @@ func show_page(key):
 				n+=1
 				preview_user=u
 				look=u.look.duplicate()
-				button(box,"%s   ·   ระดับ %d   %s"%[u.name,u.level,d.classes[u.job].name],enter.bind(id),0,2)
+				button(box,"%s   ·   เวล %d   %s"%[u.name,u.level,d.classes[u.job].name],enter.bind(id),0,2)
 			if n<d.balance.slots: button(box,"+  สร้างตัวละคร",show_page.bind("create"),0,1)
 			button(box,"กลับ",show_page.bind("world"))
 		"create":
