@@ -31,7 +31,7 @@ func bag_grid(arr,capacity):
 			b.custom_minimum_size=Vector2(82,82)
 			b.expand_icon=true
 			b.add_theme_constant_override("icon_max_width",56)
-			var edge="b6a68a" if d.items[it.id].get("rare",false) else "657b88"
+			var edge=["657b88","657b88","22c55e","a855f7","f97316","ef4444"][int(d.items[it.id].get("rarity",1))]
 			if it.lock: edge="e9c16e"
 			for state in ["normal","hover","pressed"]:
 				var frame=skin("253544" if state!="normal" or selected==it.uid else "121c29",edge,7,4)
@@ -59,6 +59,7 @@ func draw_bag(key):
 				if it.plus<10:
 					info("โอกาสสำเร็จ %d%%  •  %d เหรียญ  •  %s"%[d.enhancement.chance[it.plus],d.balance.fee*a.level*(it.plus+1),"หินจันทรา" if a.slot>=6 else "หินสุริยัน"],TEAL)
 					cmd(h,"ตีบวก","enhance",it.uid,int(protect),"",1)
+					cmd(h,"คราฟต์ระดับถัดไป","craft",it.uid,0,"",1)
 					button(h,("ใช้" if protect else "ไม่ใช้")+"ใบกันแตก",func():protect=not protect;refresh_panel(),140)
 					if it.plus>=3 and not protect: info("ระวัง! พลาดแล้วอุปกรณ์จะแตก","ff967e")
 				cmd(h,"ออฟล่าอสูร","mode",it.uid,1)
