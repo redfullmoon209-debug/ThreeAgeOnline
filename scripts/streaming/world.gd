@@ -16,7 +16,18 @@ func populate():
 		if loc.has("slots"):
 			for i in loc.slots.size():
 				var coords=loc.slots[i]
-				spawn(key+"_"+str(i),a,loc.map,Vector2(coords[0],coords[1]))
+				var anchor=Vector2(coords[0],coords[1])
+				var uid=key+"_"+str(i)
+				spawn(uid,a,loc.map,anchor)
+				if loc.map<4 and a.rank<2:
+					var added=0
+					for j in 8:
+						var spot=anchor+Vector2.RIGHT.rotated(TAU*j/8.0)*4.5
+						if land.protected_at(loc.map,spot) or not land.open(loc.map,spot) or not land.clear(loc.map,anchor,spot): continue
+						if loc.map==0 and (absf(anchor.x)>absf(anchor.y))!=(absf(spot.x)>absf(spot.y)): continue
+						spawn(uid+"_extra"+str(added),a,loc.map,spot)
+						added+=1
+						if added>=2: break
 			continue
 		var copies=3*d.maps[loc.map].density if a.rank<2 else d.maps[loc.map].density
 		for i in copies:
