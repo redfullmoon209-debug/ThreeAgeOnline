@@ -43,6 +43,11 @@ for key,pool in drops.items():
             if it.get('rare') and it['slot']<2 and it['level']>=60:
                 assert key in tables['bosses'] and row['condition']=='boss'
             sources.add(k)
+for k,it in items.items():
+    if it.get('craft_from'):
+        assert it['craft_from'] in items
+        assert not it.get('craft_prev') or it['craft_prev'] in items
+        sources.add(k)
 assert set(items)==sources,set(items)-sources
 for k,it in items.items():
     assert k==it['id'] and 0<it['sell']<it['price'],k
