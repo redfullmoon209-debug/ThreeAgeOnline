@@ -18,11 +18,32 @@ func count_input(h):
 	for i in [1,5,10,50]:
 		button(h,str(i),func():quantity=i;refresh_panel(),45,2 if quantity==i else 0)
 
-func bag_grid(arr):
+func bag_grid(arr,capacity):
 	var grid=GridContainer.new()
 	grid.columns=8
+	grid.add_theme_constant_override("h_separation",8)
+	grid.add_theme_constant_override("v_separation",8)
 	list.add_child(grid)
-	for it in arr: item_button(grid,it,choose.bind(it.uid))
+	for i in range(maxi(arr.size(),int(capacity))):
+		if i<arr.size():
+			var it=arr[i]
+			var b=item_button(grid,it,choose.bind(it.uid))
+			b.custom_minimum_size=Vector2(82,82)
+			b.expand_icon=true
+			b.add_theme_constant_override("icon_max_width",56)
+			var edge="b6a68a" if d.items[it.id].get("rare",false) else "657b88"
+			if it.lock: edge="e9c16e"
+			for state in ["normal","hover","pressed"]:
+				var frame=skin("253544" if state!="normal" or selected==it.uid else "121c29",edge,7,4)
+				frame.set_border_width_all(2 if selected==it.uid else 1)
+				b.add_theme_stylebox_override(state,frame)
+			b.tooltip_text=g.label(it)
+		else:
+			var empty=PanelContainer.new()
+			empty.custom_minimum_size=Vector2(82,82)
+			empty.add_theme_stylebox_override("panel",skin("101a26","344655",7,4))
+			empty.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			grid.add_child(empty)
 
 func draw_bag(key):
 	var obj=g.by_uid(p.bag,selected)
@@ -65,16 +86,34 @@ func draw_bag(key):
 	elif key=="ตีบวก":info("เลือกอุปกรณ์ในกระเป๋า • ถอดชิ้นที่สวมก่อนเสริมพลัง",GOLD)
 	if key=="คลัง":
 		info("คลังส่วนตัว %d / %d"%[p.bank.size(),d.balance.bank],TEAL)
-		bag_grid(p.bank)
+		bag_grid(p.bank,d.balance.bank)
 	info("กระเป๋า %d / %d"%[p.bag.size(),d.balance.bag],TEAL)
-	bag_grid(p.bag)
+	bag_grid(p.bag,d.balance.bag)
 	if key!="ตีบวก":
 		info("แตะชิ้นที่สวมเพื่อถอด",TEAL)
-		for k in p.gear:
-			var it=p.gear[k]
-			var h=row(list)
-			item_button(h,it,action.bind("off",k))
-			label_ui(h,g.SLOTS[int(k)]+"   "+g.label(it),18)
+		var gear_grid=GridContainer.new()
+		gear_grid.columns=4
+		gear_grid.add_theme_constant_override("h_separation",8)
+		gear_grid.add_theme_constant_override("v_separation",8)
+		list.add_child(gear_grid)
+		for i in range(g.SLOTS.size()):
+			var k=str(i)
+			var tile=column(gear_grid,3)
+			var caption=label_ui(tile,g.SLOTS[i],16,GOLD)
+			caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			if p.gear.has(k):
+				var it=p.gear[k]
+				var b=item_button(tile,it,action.bind("off",k))
+				b.custom_minimum_size=Vector2(174,76)
+				b.expand_icon=true
+				b.add_theme_constant_override("icon_max_width",52)
+			else:
+				var empty=PanelContainer.new()
+				empty.custom_minimum_size=Vector2(174,76)
+				empty.add_theme_stylebox_override("panel",skin("101a26","344655",7,4))
+				tile.add_child(empty)
+				var hint=label_ui(empty,"ว่าง",16,"657b88")
+				hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 
 func open_discard(it):
 	open_panel("ยืนยันทิ้ง")
