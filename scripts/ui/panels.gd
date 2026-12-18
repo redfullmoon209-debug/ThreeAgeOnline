@@ -374,13 +374,23 @@ func draw_gm():
 	var arg=entry(h,"รหัส หรือพิกัดแกนที่สอง",gm_arg)
 	var search=entry(h,"ค้นหาไอเทม",gm_filter)
 	button(h,"ค้นหา",func():gm_filter=search.text;refresh_panel())
-	if gm_filter:
-		var found=0
-		for k in d.items:
-			if gm_filter in d.items[k].name or gm_filter in k:
-				button(list,k+" • "+d.items[k].name,func():arg.text=k)
-				found+=1
-				if found>=12:break
+	var catalog=OptionButton.new()
+	catalog.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	list.add_child(catalog)
+	catalog.add_item("เลือกไอเทมทั้งหมด / ผลค้นหา")
+	var keys=d.items.keys()
+	keys.sort()
+	for k in keys:
+		var item=d.items[k]
+		if gm_filter and not gm_filter in item.name and not gm_filter in k: continue
+		catalog.add_item(item.name+" • เวล "+str(item.level)+" • "+k)
+		catalog.set_item_metadata(catalog.item_count-1,k)
+	catalog.item_selected.connect(func(idx):
+		if idx>0: arg.text=str(catalog.get_item_metadata(idx)))
+	button(list,"เรียกไอเทมที่เลือก",func():
+		gm_n=n.text.to_int()
+		gm_arg=arg.text
+		action("gm","item",gm_n,gm_arg))
 	var grid=GridContainer.new()
 	grid.columns=4
 	list.add_child(grid)
