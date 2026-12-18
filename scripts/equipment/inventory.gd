@@ -170,7 +170,7 @@ func inventory(p,op,a,b,c):
 	if it.lock or it.id in [p.mount,p.pet]: return BAD
 	match op:
 		"sell","discard":
-			if op=="sell" and not safe(p) and not nearby(p,7) and not nearby(p,12) and not nearby(p,10): return "ขายในเมือง"
+			if op=="sell" and not in_town(p) and not nearby(p,10): return "ขายในเมือง"
 			if not take(p,it,b): return BAD
 			if op=="sell": p.gold+=d.items[it.id].sell*b
 		"deposit","withdraw":

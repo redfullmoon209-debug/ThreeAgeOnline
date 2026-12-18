@@ -82,6 +82,15 @@ func run():
 	check(g.command(p,"deposit",uid)==g.BAD and g.command(p,"withdraw",uid)==g.OK and g.command(p,"withdraw",uid)==g.BAD,"atomic bank")
 	p.gold=5000000
 	at(p,8)
+	var resale=g.stack("a0_1_n1")
+	resale.plus=1
+	p.bag.append(resale)
+	var cash=p.gold
+	check(not g.safe(p) and g.in_town(p) and g.command(p,"sell",resale.uid,1)==g.OK,"sell at smith outside red ring")
+	check(p.gold==cash+d.items[resale.id].sell and not p.bag.has(resale),"resale value")
+	p.pos=Vector2(0,-34)
+	check(g.command(p,"sell",uid,1)!=g.OK and g.by_uid(p.bag,uid),"no field sale")
+	at(p,8)
 	g.command(p,"off","3")
 	var shirt=p.bag.back()
 	for id in ["hole","safe","sun","card0","e1"]:g.give(p,id,80)
