@@ -1,4 +1,10 @@
 extends "res://scripts/ui/shell.gd"
+var hunt_enabled=false
+var hunt_origin=Vector2.ZERO
+var hunt_map=-1
+var hunt_player=""
+var hunt_button
+var hunt_target=""
 var next_tip=""
 var press_time=0
 var map_hint
@@ -48,6 +54,7 @@ func build_hud():
 	radar.game=self
 	radar.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	hud_button("ล็อกเป้า",-139,149,115,45,toggle_lock,2)
+	hunt_button=hud_button("AUTO: OFF",-139,200,115,45,toggle_hunt,2)
 	target=label_ui(null,"",18,GOLD)
 	target.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	target.add_theme_stylebox_override("normal",skin("102335dc","567d7c"))
@@ -89,6 +96,77 @@ func build_hud():
 	notify_area()
 	if not online: persist()
 	if p.level==1 and p.hp>0 and not p.kills: toast("แตะแผนที่แล้วเลือกเขตล่า หรือกดโจมตีเพื่อออกล่า")
+
+func toggle_hunt():
+	if hunt_enabled:
+		stop_hunt()
+		return
+	if p.hp<=0 or g.safe(p) or p.map==7 or p.mount:
+		toast("ออกไปเขตล่าอสูรก่อน")
+		return
+	hunt_enabled=true
+	hunt_origin=p.pos
+	hunt_map=p.map
+	hunt_player=p.id
+	hunt_target=""
+	goal=""
+	route.clear()
+	planned_skill=""
+	if p.attack: action("attack")
+	toast("AUTO เปิด • รัศมี 35 ม.")
+
+func stop_hunt():
+	hunt_enabled=false
+	goal=""
+	route.clear()
+	planned_skill=""
+	auto_fight=false
+	if p and p.id==hunt_player and p.hp>0 and p.attack: action("attack")
+	hunt_target=""
+
+func hunt_tick():
+	if not hunt_enabled: return
+	if p.id!=hunt_player or p.hp<=0 or p.map!=hunt_map or g.safe(p) or p.mount or panel_kind or p.pos.distance_to(hunt_origin)>40 or axis or Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_D):
+		stop_hunt()
+		return
+	var t=g.mobs.get(hunt_target,{})
+	if not hunt_valid(t):
+		hunt_target=""
+		var best=INF
+		for mob in g.mobs.values():
+			if not hunt_valid(mob): continue
+			var dist=p.pos.distance_to(mob.pos)
+			if dist<best:
+				best=dist
+				hunt_target=mob.id
+		t=g.mobs.get(hunt_target,{})
+	if not t:
+		goal=""
+		route.clear()
+		if p.attack: action("attack")
+		return
+	if p.target!=t.id:
+		if p.pos.distance_to(t.pos)<=40: action("target",t.id)
+		else: guide(t.id,true)
+		return
+	var v=g.stats(p)
+	if p.pos.distance_to(t.pos)>maxf(1.0,v.reach-.2):
+		if goal!=t.id: guide(t.id,true)
+		return
+	goal=""
+	route.clear()
+	if p.cd.get("action",0)>g.now: return
+	for key in p.hot:
+		if not key or not p.learn.get(key,0) or not key in d.skills: continue
+		var skill=d.skills[key]
+		if skill.utility or skill.effect in ["blink","thrust","ambush","stun"] or p.cd.get(key,0)>g.now or p.mp<skill.mp or p.fp<skill.fp or p.pos.distance_to(t.pos)>skill.reach: continue
+		if not g.learnable(p,skill) or not v.types.any(func(kind):return kind in skill.weapons): continue
+		action("skill",key)
+		return
+	if not p.attack: action("attack")
+
+func hunt_valid(t):
+	return not t.is_empty() and t.map==p.map and t.hp>0 and t.rank>=0 and t.pos.distance_to(hunt_origin)<=35 and not g.safe(t) and g.legal(p,t)
 
 func quick_potion():
 	var it=g.find_item(p.bag,"hp")
@@ -142,6 +220,9 @@ func select_near():
 	return best_id
 
 func fight():
+	if hunt_enabled:
+		stop_hunt()
+		return
 	var t=g.entity(p.target)
 	if not t or t.hp<=0 or t.map!=p.map:
 		var id=select_near()
@@ -287,6 +368,8 @@ func item_button(root,it,fn,show_count=true):
 	return b
 
 func hud_refresh():
+	hunt_tick()
+	if is_instance_valid(hunt_button): hunt_button.text="AUTO: ON" if hunt_enabled else "AUTO: OFF"
 	if p.hp<=0 and panel_kind!="คืนชีพ": open_panel("คืนชีพ")
 	if p.hp>0 and panel_kind=="คืนชีพ": close_panel()
 	if p.id in g.trades and panel_kind!="แลกเปลี่ยน": open_panel("แลกเปลี่ยน")
