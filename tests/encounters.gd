@@ -68,7 +68,8 @@ func _init():
 		var b=d.bosses[key]
 		if b.map==7:
 			for roll in d.drop_tables[key]:
-				if roll.group in ["ตำนาน","เซ็ต"]:check(roll.factor==10,"10x")
+				if roll.group=="ตำนาน":check(roll.factor==1 and roll.chance<=0.05,"legendary cap")
+				if roll.group=="เซ็ต":check(roll.factor==10,"set 10x")
 	g.warp(u,7)
 	p.pos=u.pos
 	check(g.safe(u) and not g.legal(p,u),"external foyer")
