@@ -37,7 +37,7 @@ func go():
 	txt.text="ศิษย์"+str(randi())
 	scene.create_hero(txt)
 	for i in 3: await process_frame
-	if scene.g.age(scene.p)!=0 or scene.actors[scene.p.id].source_model!="Child_M" or scene.preview_base or scene.p.gear.size()!=5 or scene.equipment(scene.p)!=[0,0,0,0]:
+	if scene.g.age(scene.p)!=0 or scene.actors[scene.p.id].source_model!="Child_M" or scene.preview_base or scene.p.gear.size()!=5 or scene.equipment(scene.p)!=preload("res://scripts/character/hero.gd").STARTER_LOOK:
 		printerr("FAILED preview isolation or starter visuals")
 		quit(1);return
 	print("PASS six source meshes, login, new character and starter gear")

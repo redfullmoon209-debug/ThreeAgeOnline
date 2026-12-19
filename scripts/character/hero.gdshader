@@ -23,7 +23,10 @@ vec3 garment(vec3 skin, vec2 xy, vec2 za) {
 	vec3 pants=mix(ink,edge,.19);
 	if (y>lengths.w-.015) return skin;
 	if (arm>.47) {
-		if (layers.y>.5 && y<lengths.y) return glove;
+		if (layers.y>2.5) {
+			float band=y-lengths.y+.09;
+			if (band>.0 && band<.024) return band>.018 ? gold : edge;
+		} else if (layers.y>.5 && y<lengths.y) return glove;
 		float s=y-seams.z;
 		if(s<0.) return skin;
 		if(s<.014) return ink;

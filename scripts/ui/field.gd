@@ -84,7 +84,7 @@ func equipment(u):
 		var item=u.gear.get(str(i+2),{})
 		# The starter set is the fabric on the imported mesh, even on existing saves.
 		var starter=item.get("id","")=="a0_1_n"+str(i) and not item.get("trial",false)
-		parts.append(2 if u.gear.has(str(i+10)) else int(not item.is_empty() and not starter))
+		parts.append(2 if u.gear.has(str(i+10)) else Actor.Hero.STARTER if starter else int(not item.is_empty()))
 	return parts
 
 func dress_hero(a,u,h,distant):
@@ -152,7 +152,7 @@ func render_field(dt):
 		if preview_user:
 			dress_hero(preview,preview_user,1.36,false)
 		else:
-			preview.dress("preview","sculpt" if preview_base else "hero",look,palettes[0],"",1.36,font,preview_age)
+			preview.dress("preview","sculpt" if preview_base else "hero",look,palettes[0],"",1.36,font,preview_age,0,Actor.Hero.STARTER_LOOK)
 		preview.rotation.y=preview_angle-.18
 		preview.animate(dt,false,{},false)
 		cam.position=Vector3(0,1.49,preview_zoom)

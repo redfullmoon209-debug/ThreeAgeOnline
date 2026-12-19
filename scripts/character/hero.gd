@@ -4,6 +4,9 @@ const JOINTS=["hips","spine","head","armR","elbowR","handR","legR","kneeR","foot
 const PARENTS=[-1,0,1,1,3,4,0,6,7,1,9,10,0,12,13]
 static var geometry={}
 const MATERIAL=preload("res://scripts/character/hero.gdshader")
+const STARTER=3
+const STARTER_LOOK=[STARTER,STARTER,STARTER,STARTER]
+var outfit_parts
 var crown
 var half_width
 var face_height
@@ -47,7 +50,12 @@ static func read_body(path):
 	}
 
 func outfit(look,age,school,dye,equipment,wp,left,plus,lod,sculpt=false):
-	palette(look,school,dye,equipment,-1,lod)
+	# Distinguish starter accessories from an empty slot. A full mantle is for upgraded gear.
+	outfit_parts=equipment
+	var overlays=equipment.duplicate()
+	for slot in overlays.size():
+		if overlays[slot]==STARTER: overlays[slot]=0
+	palette(look,school,dye,overlays,-1,lod)
 	var path="res://assets/heroes/"+["Child","Preteen","Adult"][age]+("_F" if female else "_M")+("_far" if far else "")+".bin"
 	if not geometry.has(path): geometry[path]=read_body(path)
 	var body=geometry[path]
@@ -89,10 +97,10 @@ func outfit(look,age,school,dye,equipment,wp,left,plus,lod,sculpt=false):
 	var hem=lerpf(rest[6].y,rest[7].y,[.51 if female else .59,.52,.56][age])
 	finish.set_shader_parameter("seams",Vector4(rest[3].y,waist,sleeve,hem))
 	finish.set_shader_parameter("lengths",Vector4(rest[8].y,rest[5].y+.128,age,rest[2].y))
-	finish.set_shader_parameter("layers",Vector3(gear[1],gear[2],gear[3]) if not sculpt else Vector3.ZERO)
+	finish.set_shader_parameter("layers",Vector3(gear[1],equipment[2],gear[3]) if not sculpt else Vector3.ZERO)
 	finish.set_shader_parameter("trim",Vector3(cloth.r,cloth.g,cloth.b))
 	finish.set_shader_parameter("glove",Vector3(cuff.r,cuff.g,cuff.b))
-	finish.set_shader_parameter("plain",sculpt)
+	finish.set_shader_parameter("plain",sculpt or not equipment[1])
 	result.mesh.surface_set_material(0,finish)
 	result.source_model=path.get_file().trim_suffix(".bin")
 	return result
@@ -196,7 +204,7 @@ func hair_style():
 			oval(bun,Vector3(.097,.088,.09),hair,14)
 			loft(bun,[[-.045,.084,.088],[-.031,.096,.094,0,gold],[-.015,.101,.097]],cloth,14)
 			jewel(bun+Vector3(.02*k,-.026,.103),.021,.037,gold)
-	if female:
+	if outfit_parts[0]==STARTER:
 		var pin=Vector3(-side*.166,.047,.139)
 		for k in [-1,1]:
 			curl([pin,pin+Vector3(k*.028,.03,-.012),pin+Vector3(k*.048,.042,-.019)],[.008,.016,.001],gold,6,.46)
@@ -271,7 +279,9 @@ func dress_body(age,boot,cuff):
 		var toe=Vector3(k*absf(foot.x),-.001,.071)
 		var length=[.146,.15,.19][age]
 		if not gear[3]:
-			loft(toe,[[0,.077,length],[.024,.084,length,0,cream],[.043,.083,length],[.075,.077,length*.92],[.107,.064,.083,-.065],[.123,.058,.064,-.071]],Color("283548"),16)
+			var shoes=outfit_parts[3]==STARTER
+			loft(toe,[[0,.077,length],[.024,.084,length,0,cream if shoes else dark],[.043,.083,length],[.075,.077,length*.92],[.107,.064,.083,-.065],[.123,.058,.064,-.071]],Color("283548" if shoes else "6b625e"),16)
+			if shoes: jewel(toe+Vector3(0,.089,.077),.017,.013,gold)
 			continue
 		loft(toe,[[0,.078,length],[.024,.083,length*1.012,0,dark],[.036,.083,length,0,leather],[.074,.077,length*.91],[.116,.065,.074,-.067],[.133,.059,.059,-.07]],boot,16)
 		use("knee"+e)
