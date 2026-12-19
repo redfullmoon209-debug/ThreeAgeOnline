@@ -256,7 +256,8 @@ func draw_inventory():
 	if not it or it.uid!=selected:
 		reset_item()
 		centre("เลือกไอเทมเพื่อดูรายละเอียด",453,407,609,58,19,SUB)
-		control("ร้านค้า",526,485,221,52,host.visit.bind(7),1)
+		if kind=="คลัง" and p.map==0 and g.nearby(p,9):control("ตลาดผู้เล่น",526,485,221,52,host.open_panel.bind("ร้านส่วนตัว"),1)
+		else:control("ร้านค้า",526,485,221,52,host.visit.bind(7),1)
 		if kind=="คลัง":
 			control("ดูกระเป๋า" if bank else "ดูคลัง",762,485,221,52,switch_bank,2)
 		else:control("คลังส่วนตัว",762,485,221,52,host.visit.bind(9),2)

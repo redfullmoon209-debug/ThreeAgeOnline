@@ -1,5 +1,6 @@
 extends RefCounted
 # Metres, north = -Z. Client and authoritative simulation share the same footprints.
+const Frontiers=preload("res://scripts/streaming/frontiers.gd")
 const BIN=16.0
 const BODY=.38
 var d=preload("res://scripts/core/catalog.gd").load_all()
@@ -9,9 +10,8 @@ var blockers={}
 var capital_packs=[]
 
 func _init():
-	for key in d.landscape:
-		var m=int(key)
-		var area=d.landscape[key]
+	for m in d.maps.size():
+		var area=Frontiers.plan(m) if m in [4,5] else d.landscape[str(m)]
 		areas[m]=area
 		buckets[m]={}
 		blockers[m]=[]
@@ -46,6 +46,7 @@ func exit_at(m):
 func protected_at(m,v):
 	if m in [4,5]:return (v/Vector2(15,10)).length_squared()<=1.0
 	var side=areas[m].safe
+	if m==0:return v.length_squared()<=side*side
 	if m>=6:
 		var r=areas[m].size*.5
 		return absf(v.x)<=side and v.y>=r and v.y<=r+2*side
@@ -58,7 +59,7 @@ func obstructed(shape,v,pad):
 	return maxf(offset.x,offset.y)<pad
 
 func open(m,v,pad=BODY):
-	if m in [4,5]:return absf(v.x)<=90 and v.y>=-246 and v.y<=65
+	if m in [4,5] and not Frontiers.walkable(m,v,pad):return false
 	var area=areas[m]
 	var r=area.size*.5
 	if m>=6:
@@ -72,7 +73,6 @@ func open(m,v,pad=BODY):
 	return true
 
 func clear(m,a,b,pad=.04):
-	if m in [4,5]:return true
 	if m>=6 and (a.y>=areas[m].size*.5)!=(b.y>=areas[m].size*.5):
 		var x=lerpf(a.x,b.x,(areas[m].size*.5-a.y)/(b.y-a.y))
 		if absf(x)>6-pad:return false
@@ -82,7 +82,6 @@ func clear(m,a,b,pad=.04):
 	return true
 
 func move(m,at,to):
-	if m in [4,5]:return Vector2(clampf(to.x,-90,90),clampf(to.y,-246,65))
 	var steps=maxi(1,ceili(at.distance_to(to)/.45))
 	var delta=(to-at)/steps
 	for j in steps:
@@ -109,10 +108,15 @@ func build_grid(m):
 	var step=2 if m<4 else 1
 	var r=int(areas[m].size*.5/step)
 	nav.region=Rect2i(-r,-r,r*2+1,r*2+1+(areas[m].safe*2 if m>=6 else 0))
+	if m in [4,5]:nav.region=Rect2i(-90,-246,181,312)
 	nav.cell_size=Vector2.ONE*step
 	nav.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	nav.update()
-	if m>=6:
+	if m in [4,5]:
+		for z in range(-246,66):
+			for x in range(-90,91):
+				if not open(m,Vector2(x,z),.74):nav.set_point_solid(Vector2i(x,z))
+	elif m>=6:
 		for x in range(-r,r+1):
 			for z in range(-r,nav.region.end.y):
 				if not open(m,Vector2(x,z)) or (z==r and abs(x)>=6): nav.set_point_solid(Vector2i(x,z))

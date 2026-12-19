@@ -21,7 +21,7 @@ const BAD = "ทำรายการไม่ได้"
 const OK = "สำเร็จ"
 
 func snapshot():
-	return {"town_layout":3,"capital_packs":2,"chars":chars,"mobs":mobs,"loot":loot,"groups":groups,"guilds":guilds,"fort":fort,"seq":seq}
+	return {"town_layout":3,"capital_packs":3,"chars":chars,"mobs":mobs,"loot":loot,"groups":groups,"guilds":guilds,"fort":fort,"seq":seq}
 
 func restore(data):
 	for key in ["chars","mobs","loot","groups","guilds","fort","seq"]:
@@ -47,7 +47,7 @@ func restore(data):
 			if hero.map not in [4,5]:hero.pos=land.arrival(hero.map)
 		for drop in loot.values():
 			if drop.map not in [4,5]:drop.pos=land.arrival(drop.map)
-	if version>=3 and (data.get("capital_packs",0)<2 or data.get("compact_packs",false)) and mobs:
+	if version>=3 and (data.get("capital_packs",0)<3 or data.get("compact_packs",false)) and mobs:
 		call("add_capital_packs")
 	for t in mobs.values():
 		var base=t.get("base","")
@@ -60,6 +60,8 @@ func restore(data):
 			t.maxhp=record.hp
 	call("index_homes")
 	for p in chars.values():
+		# A moved building or shoreline must never trap a returning character.
+		if p.map in [0,4,5] and not land.open(p.map,p.pos):p.pos=land.arrival(p.map)
 		p.move=Vector2.ZERO
 		p.pending=[]
 		p.attack=false
@@ -182,15 +184,45 @@ func skill_award(p,n):
 		if learnable(p,s): room+=s.max_level-p.learn.get(s.id,0)
 	p.sp=clampi(p.sp+n,0,room)
 
+# The character's recorded choices also cover saves from before the trials.
+# Reaching a milestone never chooses a class or allegiance on the player's behalf.
+const TRIALS=["class","side","advance"]
+
+func required_trial(p):
+	if p.level>=15:
+		if not p.job:return "class"
+		if not p.side:return "side"
+		if p.level>=60 and p.job<=4:return "advance"
+	return ""
+
+func trial_ready(p,key):
+	return key==required_trial(p) and key in TRIALS and p.quests.get(key,0)>=d.quests[key].count
+
+func finish_trial(p,key):
+	p.quests.erase(key)
+	p.done[key]=true
+	p.gold+=d.quests[key].gold
+	earn(p,d.quests[key].exp)
+
 func earn(p,n):
 	if p.level>=d.balance.ActivePatchCap: return
 	p.xp+=int(n)
 	while p.level<d.balance.ActivePatchCap and p.xp>=d.exp_curve[p.level]:
+		if required_trial(p):
+			p.xp=d.exp_curve[p.level]
+			p.note="กด Q ทำเควสต์หลักก่อนเลื่อนระดับ"
+			return
 		p.xp-=d.exp_curve[p.level]
 		p.level+=1
 		skill_award(p,2+int(p.level/20.0))
 		refill(p)
 		p.note="เลื่อนระดับเป็น %d"%p.level
+		if required_trial(p):
+			# Discard overflow from a large grant at the boundary. During a trial
+			# ordinary hunting can fill one bar, never stockpile further levels.
+			p.xp=0
+			p.note="ถึง Lv.%d • กด Q รับเควสต์หลัก"%p.level
+			return
 	if p.level>=d.balance.ActivePatchCap: p.xp=0
 
 func inside_plaza(m,pos):

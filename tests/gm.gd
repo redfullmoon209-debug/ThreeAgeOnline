@@ -38,6 +38,8 @@ func _init():
 	p.assign(clone.duplicate(true))
 	cmd("god")
 	cmd("level",100)
+	cmd("skip_trial")
+	verify(g.trial_ready(p,"class") and g.nearby(p,0) and p.job==0,"explicit skip leaves choice open")
 	cmd("side",1)
 	cmd("sex",1)
 	cmd("age",2)

@@ -15,7 +15,13 @@ for m,city in enumerate(tables['maps'][:6]):
         x,z=loc['x'],loc['z']
         if m<4:
             assert max(abs(x),abs(z))<city['safe']==city['safe_z']
-            assert (role not in (0,11) or x>0) and (role not in (7,9,10) or x<0)
+            if not m:
+                assert x*x+z*z<city['safe']**2
+                if role in (8,0,1):assert -z>abs(x)
+                if role in (5,7,11):assert z>abs(x)
+                if role in (9,13):assert x>abs(z)
+                if role in (10,12):assert -x>abs(z)
+            elif role in (7,9,10):assert x<0
             if m and role in (5,8,9,11):
                 assert (x>0,z>0)=={5:(False,False),8:(True,False),9:(False,True),11:(True,True)}[role]
         else:
@@ -75,3 +81,14 @@ for m in range(4):
                 assert (z>=abs(x),x>=abs(z),-x>=abs(z),-z>=abs(x))[[1,16,26,36].index(low)]
     assert not camps
 print("PASS 712 assigned anchors across four fields, 38 service NPCs")
+
+for level in range(30,100):
+    base=round(250*level**1.65 if level<60 else 800*level**1.95)
+    assert tables["exp_curve"][level]==base*(10 if level==99 else level//10)
+assert tables["exp_curve"][100]==0
+for key in ("class","side","advance"):
+    q=tables["quests"][key]
+    assert q["count"]>0 and q["target"] in tables["monsters"]
+    field=tables["spawn_points"][q["target"]]["map"]
+    assert field<4 and tables["maps"][field]["low"]<=q["level"]
+print("PASS decade XP costs, Lv.100 cap and accessible quest targets")

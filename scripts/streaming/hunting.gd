@@ -78,7 +78,7 @@ static func fill_gaps(land,types,packs):
 			rng.seed=(z+23)*127+(x+31)
 			var mid=Vector2(x*29+posmod(z,2)*14.5,z*25.2)+Vector2(rng.randf_range(-5,5),rng.randf_range(-4,4))
 			var depth=maxf(absf(mid.x),absf(mid.y))
-			if depth<160 or depth>493 or not spaced(bins,mid,12.0) or not land.open(0,mid,1):continue
+			if mid.length()<160 or depth>493 or not spaced(bins,mid,12.0) or not land.open(0,mid,1):continue
 			var side=(0 if mid.y>0 else 3) if absf(mid.y)>absf(mid.x) else (1 if mid.x>0 else 2)
 			var f=dirs[side]
 			var group=types[side]
@@ -88,7 +88,7 @@ static func fill_gaps(land,types,packs):
 			var angle=rng.randf_range(0,TAU)
 			for j in total:
 				var at=mid if not j else mid+Vector2.from_angle(angle+TAU*j/(total-1.0))*rng.randf_range(4,8)
-				if at.dot(f)<155 or at.dot(f)<=absf(at.dot(f.orthogonal())):continue
+				if at.length()<155 or at.dot(f)<=absf(at.dot(f.orthogonal())):continue
 				if land.areas[0].portals.any(func(pt):return at.distance_squared_to(Vector2(pt[0],pt[1]))<14*14):continue
 				if not land.open(0,at,1) or not land.clear(0,mid,at,.6) or not spaced(bins,at,3.3):continue
 				slots.append(at)
@@ -101,7 +101,7 @@ static func fill_gaps(land,types,packs):
 		for x in range(-490,491,21):
 			var pt=Vector2(x+4.0*sin(z*7.1),z+4.0*cos(x*.94))
 			var depth=maxf(absf(pt.x),absf(pt.y))
-			if depth<156 or not spaced(bins,pt,10.5) or not land.open(0,pt,1.3):continue
+			if pt.length()<156 or not spaced(bins,pt,10.5) or not land.open(0,pt,1.3):continue
 			if land.areas[0].portals.any(func(loc):return pt.distance_squared_to(Vector2(loc[0],loc[1]))<196):continue
 			var side=(0 if pt.y>0 else 3) if absf(pt.y)>absf(pt.x) else (1 if pt.x>0 else 2)
 			var group=types[side]

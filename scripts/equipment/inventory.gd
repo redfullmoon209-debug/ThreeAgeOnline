@@ -51,9 +51,10 @@ func promote(p,j):
 	if not nearby(p,0) or j<1 or j>=d.classes.size(): return BAD
 	var c=d.classes[j]
 	if p.job!=c.parent or p.level<c.level or (j>4 and not p.side): return BAD
+	var trial="class" if j<5 else "advance"
+	if not trial_ready(p,trial):return "กด Q เพื่อทำเควสต์อาชีพก่อน"
 	if p.bag.size()+p.gear.size()+1>d.balance.bag: return "เว้นช่องว่างในกระเป๋า"
 	p.job=j
-	p.done["class" if j<5 else "advance"]=true
 	for k in p.gear.keys():
 		if not has_job(p,d.items[p.gear[k].id].job):
 			p.bag.append(p.gear[k])
@@ -71,6 +72,7 @@ func promote(p,j):
 			p.learn[s.id]=1
 			p.hot[p.hot.find("")]=s.id
 			p.combo[p.combo.find("")]=s.id
+	finish_trial(p,trial)
 	refill(p)
 	return "เปลี่ยนเป็น"+c.name+"แล้ว"
 

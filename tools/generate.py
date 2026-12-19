@@ -14,9 +14,16 @@ def asset(icon='gem',anim='idle'):
     return dict(icon_path='res://assets/icons/'+icon+'.svg',model_path='',texture_path='',animation_profile=anim,vfx_path='')
 def need(l):
     return round(100*l**1.35 if l<15 else 250*l**1.65 if l<60 else 800*l**1.95) if l<100 else 0
-save('exp_curve',[0]+[need(l) for l in range(1,101)])
+# Keep monster and quest payouts in the original XP units. Only the cost of
+# reaching the next level changes. The terminal row remains a zero sentinel.
+def pace(l):
+    if l<15: return 1.82
+    if l<30: return 2.78
+    # Index = current level. Lv.100 is capped, so apply its cost to 99 -> 100.
+    return 10 if l==99 else l//10
+save('exp_curve',[0]+[round(need(l)*pace(l)) for l in range(1,101)])
 save('stat_scaling',dict(points=[3,5,10,15,20,25,30,36,42,48],base=25,main=20,armor=28,hp=540,sta_hp=4,sta_def=.25,hit=.92,crit=.05,crit_damage=1.65))
-save('balance',dict(ActivePatchCap=100,MaxSupportedLevel=1000,slots=4,bag=64,bank=120,initial_gold=2200,death=.02,options=[.60,.50,.20],pvp=.76,party_radius=28,skill_bonus=[30,60],speed=6,fee=2,walk=3,element=.12))
+save('balance',dict(training_xp=[1,1,1.10,1.45,1],ActivePatchCap=100,MaxSupportedLevel=1000,slots=4,bag=64,bank=120,initial_gold=2200,death=.02,options=[.60,.50,.20],pvp=.76,party_radius=28,skill_bonus=[30,60],speed=6,fee=2,walk=3,element=.12))
 save('growth',dict(threshold=[0,500,1500],bonus=[0,.075,.15],names=['วัยเด็ก','วัยเด็กโต','วัยผู้ใหญ่'],points=[10,20,35,60,100],cost=[500,900,1500,2500,4000]))
 save('enhancement',dict(chance=[100,100,70,50,40,30,20,10,5,2],gain=[0,.04,.09,.15,.23,.32,.42,.54,.68,.83,1],attack=.35,defense=.12,hp=.16))
 save('elements',dict(names=['ไร้ธาตุ','ไฟ','น้ำ','สายฟ้า','ลม','ดิน'],beats=[0,4,1,2,5,3]))
@@ -118,8 +125,8 @@ land=json.loads(Path("data/landscape.json").read_text())
 for key,r in land.items():
     m=maps[int(key)]
     m.update(size=r["size"],safe=r["safe"],safe_z=r["safe"],town_x=r["safe"],town_z=r["safe"],arrival=r["arrival"],road=r["width"])
-city_places={5:(-41,-24),14:(-6,20),7:(-66,-41),8:(-85,-65),9:(-111,-85),10:(-48,-92),
-             0:(66,-41),11:(85,-65),1:(48,-89),12:(-53,72),13:(53,72)}
+city_places={5:(14,42),14:(-6,20),7:(-14,42),8:(-14,-42),9:(42,-14),10:(-42,-14),
+             0:(14,-42),11:(26,35),1:(-26,-35),12:(-42,14),13:(42,14)}
 outpost={5:(-36,-24),14:(0,0),7:(-26,-34),8:(36,-24),9:(-36,24),10:(-10,8),11:(36,24)}
 services=[line.strip('| ').split(' | ') for line in part(25).splitlines() if line.startswith('| ')][-14:]
 for m in maps[:6]:
@@ -227,9 +234,14 @@ for m in maps[4:6]:
 for i,m in enumerate(maps[:6]):
     for j in range(3):spawns[f'd{i}_{j}']=dict(map=i,x=(j-1)*5,z=[36,16,16,16,16,16][i])
     quest('visit'+str(i),'แสวงบุญที่'+m['name'],m['low'],'visit',i,1,'ไปยัง'+m['name']+' แล้วกลับมาพบผู้เฒ่าที่เมืองหลัก')
-quest('hello','คำสาบานใต้ร่มไพร',1,'talk',11,1,'พบผู้เฒ่าที่ลานเควสต์ทางตะวันออก')
+quest('hello','คำสาบานใต้ร่มไพร',1,'talk',11,1,'พบผู้เฒ่าที่ลานเควสต์ทางตะวันออกเฉียงใต้')
 quest('daily','ผู้พิทักษ์ประจำวัน',1,'daily','*',10,'กำจัดอสูร 10 ตัวก่อนเที่ยงคืน')
-for k,l in [('class',15),('side',15),('advance',60)]:quest(k,{'class':'เส้นทางแห่งพลัง','side':'เลือกเทพหรือมาร','advance':'บรรลุวิชาขั้นสูง'}[k],l,k,0,1,'พบอาจารย์และผู้พิทักษ์ในเมือง')
+for k,l,title,target,count in [
+        ('class',15,'เส้นทางแห่งพลัง','m02_0',5),
+        ('side',15,'เลือกเทพหรือมาร','m03_0',3),
+        ('advance',60,'บรรลุวิชาขั้นสูง','m14_0',8)]:
+    role='ผู้พิทักษ์' if k=='side' else 'อาจารย์'
+    quest(k,title,l,k,target,count,f"ล่า {monsters[target]['name']} {count} ตัว แล้วพบ{role}ที่เมืองหลัก")
 assert len(monsters)==75 and len(bosses)==32 and len(shops)==38
 assert all(it['shop']>=0 or any(u in row['items'] for pool in drops.values() for row in pool) for u,it in items.items())
 for n,d in [('monsters',monsters),('bosses',bosses),('drop_tables',drops),('quests',quests),('spawn_points',spawns)]:save(n,d)

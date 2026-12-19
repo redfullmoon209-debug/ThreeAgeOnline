@@ -1,1 +1,1 @@
-{"ActivePatchCap":100,"MaxSupportedLevel":1000,"slots":4,"bag":64,"bank":120,"initial_gold":2200,"death":0.02,"options":[0.6,0.5,0.2],"pvp":0.76,"party_radius":28,"skill_bonus":[30,60],"speed":6,"fee":2,"walk":3,"element":0.12}
+{"training_xp":[1,1,1.1,1.45,1],"ActivePatchCap":100,"MaxSupportedLevel":1000,"slots":4,"bag":64,"bank":120,"initial_gold":2200,"death":0.02,"options":[0.6,0.5,0.2],"pvp":0.76,"party_radius":28,"skill_bonus":[30,60],"speed":6,"fee":2,"walk":3,"element":0.12}

@@ -38,6 +38,7 @@ func run():
 		check(g.safe(test),"centre "+str(m))
 		var h=d.maps[m].safe
 		var edges=[Vector2(h,0),Vector2(0,h),Vector2(h,-h)] if m<4 else [Vector2(15,0),Vector2(0,10),Vector2(9,8)]
+		if m==0:edges=[Vector2(h,0),Vector2(0,h),Vector2(90,-120)]
 		for pos in edges:
 			test.pos=pos
 			check(g.safe(test),"red edge")
@@ -84,6 +85,9 @@ func run():
 	check(g.command(p,"deposit",uid)==g.BAD and g.command(p,"withdraw",uid)==g.OK and g.command(p,"withdraw",uid)==g.BAD,"atomic bank")
 	p.gold=5000000
 	at(p,8)
+	var raw=g.stack("a0_1_n0")
+	p.bag.append(raw)
+	check(g.command(p,"craft",raw.uid)==g.OK and g.available(p,"a0_1_n0_q2")==1,"smith craft")
 	var resale=g.stack("a0_1_n1")
 	resale.plus=1
 	p.bag.append(resale)
@@ -115,13 +119,33 @@ func run():
 	d.enhancement.chance[9]=old
 	at(p,0)
 	check(g.command(p,"job","",1)==g.BAD,"early job")
-	g.earn(p,1000000000)
-	check(p.level==100 and g.points(p)==297 and p.xp==0,"level cap")
-	check(g.command(p,"job","",1)!=g.BAD,"primary")
-	at(p,1)
-	check(g.command(p,"side","",1)==g.OK,"faction")
-	at(p,0)
-	check(g.command(p,"job","",5)!=g.BAD,"advanced")
+	for key in ["class","side","advance"]:
+		var q=d.quests[key]
+		g.earn(p,3000000000)
+		check(p.level==q.level and g.required_trial(p)==key,"stop at "+key)
+		var role=1 if key=="side" else 0
+		var op="side" if role else "job"
+		var choice=5 if key=="advance" else 1
+		at(p,role)
+		g.command(p,op,"",choice)
+		check(key not in p.done and g.command(p,"gm","skip_trial")==g.BAD,"no shortcut "+key)
+		at(p,11)
+		g.command(p,"quest",key)
+		check(p.quests.get(key,-1)==0 and g.command(p,"quest",key)==g.BAD,"accept exactly once")
+		at(p,role)
+		g.command(p,op,"",choice)
+		check(key not in p.done,"accept alone insufficient")
+		var mob=g.mobs[q.target+"_0"]
+		p.map=mob.map
+		p.pos=mob.pos
+		for n in q.count:g.defeated(p,mob)
+		check(g.trial_ready(p,key),"kills counted "+key)
+		g.warp(p,0)
+		at(p,role)
+		g.command(p,op,"",choice)
+		check(key in p.done and key not in p.quests,"delivered "+key)
+	g.earn(p,3000000000)
+	check(p.level==100 and g.points(p)==297 and p.xp==0 and p.job==5 and p.side==1,"level cap")
 	at(p,10)
 	check(g.command(p,"warp","",4)!=g.OK,"ticket required")
 	g.command(p,"buy","t4_1",1)

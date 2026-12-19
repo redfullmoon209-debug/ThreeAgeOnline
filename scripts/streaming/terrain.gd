@@ -1,5 +1,9 @@
 extends Node3D
 const SIDE=32
+const Coast=preload("res://scripts/streaming/frontiers.gd")
+var skylands=preload("res://scripts/streaming/district.gd").new()
+var courtyard=ShaderMaterial.new()
+var snow=CPUParticles3D.new()
 var chunks={}
 var plaza=preload("res://scripts/streaming/plaza.gd").new()
 var district=preload("res://scripts/streaming/district.gd").new()
@@ -18,6 +22,28 @@ var pending=[]
 var center=Vector2i(999,999)
 
 func _init():
+	add_child(skylands)
+	preload("res://scripts/streaming/horizon.gd").build(skylands)
+	courtyard.shader=preload("res://scripts/streaming/courtyard.gdshader")
+	snow.emitting=false
+	snow.amount=280
+	snow.lifetime=5
+	snow.preprocess=3.0
+	snow.emission_shape=CPUParticles3D.EMISSION_SHAPE_BOX
+	snow.emission_box_extents=Vector3(14,2,14)
+	snow.direction=Vector3(.22,-1,.08)
+	snow.spread=13
+	snow.gravity=Vector3(.11,-.26,0)
+	snow.initial_velocity_min=1.8
+	snow.initial_velocity_max=2.8
+	var flake=QuadMesh.new()
+	flake.size=Vector2(.044,.044)
+	var ice=StandardMaterial3D.new()
+	ice.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	ice.billboard_mode=BaseMaterial3D.BILLBOARD_ENABLED
+	flake.material=ice
+	snow.mesh=flake
+	add_child(snow)
 	add_child(plaza)
 	add_child(district)
 	paving.shader=preload("res://scripts/streaming/paving.gdshader")
@@ -49,6 +75,10 @@ func gate_distance(v):
 
 func height(x,z):
 	if region>=6:return 0.0
+	if region==4 and x>13:
+		# Deck height is also the playable plane. Terrain below it is sunk at mesh generation.
+		if Coast.pier_distance(z)<=Coast.HALF_WIDTH:return 0.0
+		return -2.6*smoothstep(-1.2,2.6,x-Coast.shoreline(z))
 	if region>=0 and region<4:
 		var edge=maxf(absf(x),absf(z))
 		if edge<town_axes.x+5 or region==3:return 0.0
@@ -78,7 +108,7 @@ func color_at(x,z):
 		var wash=.039*sin(x*.39+z*.24)+.04*cos(x*.115-z*.093)
 		if edge<=town_axes.x:
 			c=Color("7fb3a1") if region!=2 else Color("9eb7cd")
-			if region==0 and v.length()<27:c=Color("a2c6b2")
+			if region==0 and v.length()>145:c=Color("3f7846")
 			for pad in pads:
 				if v.distance_to(pad.at)<3.3:c=c.lerp(pad.tint,.72)
 		elif region==0:
@@ -86,6 +116,9 @@ func color_at(x,z):
 			elif -z>=absf(x):c=Color("285c4e")
 			elif x<0:c=Color("8b783d")
 		return c.lightened(wash)
+	if region==5:c=Color("c1d8eb").lightened(.04*sin(x*.5+z*.11))
+	if region==4:
+		c=Color("438358").lerp(Color("efd294"),smoothstep(-21,15,x+3*sin(z*.13)))
 	if abs(x)>66 or z>42 or z<-222: c=c.lerp(Color("39495b"),.65)
 	var branch=abs(fposmod(z+36+9.5,19)-9.5)
 	var road=min(abs(x),branch if x>-12 and x<31 and z<-28 else 10)
@@ -96,7 +129,7 @@ func color_at(x,z):
 	if region<6:
 		var dist=(v/town_axes).length()
 		var lane=gate_distance(v)
-		if dist<1.1 or lane<4:
+		if (dist<1.1 or lane<4) and (region!=4 or x<17):
 			var stone=Color("ab9979") if region not in [2,5] else Color("869caf")
 			var center=(v/safe_axes).length()
 			var paving=stone.lerp(ground,.28).lightened(.025*sin(x*.5)*sin(z*.5))
@@ -129,13 +162,15 @@ func make_chunk(cell,step):
 			st.set_uv(Vector2(x,z))
 			st.set_color(color_at(x,z))
 			st.set_normal(Vector3(height(x-1,z)-height(x+1,z),2,height(x,z-1)-height(x,z+1)).normalized())
-			st.add_vertex(Vector3(x,height(x,z),z))
+			var y=height(x,z)
+			if region==4 and x>13:y=-2.6*smoothstep(-1.2,2.6,x-Coast.shoreline(z))
+			st.add_vertex(Vector3(x,y,z))
 			if i and j:
 				var k=i*width+j
 				for a in [k-width-1,k-1,k,k-width-1,k,k-width]: st.add_index(a)
 	var tile=MeshInstance3D.new()
 	tile.mesh=st.commit()
-	tile.material_override=paving if region in [4,5] else surface
+	tile.material_override=paving if region in [4,5] else courtyard if region==0 else surface
 	tile.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(tile)
 	if step==1 and region in [4,5]: tile.create_trimesh_collision()
@@ -151,9 +186,14 @@ func update(v,m,color):
 		chunks.clear()
 		center=Vector2i(999,999)
 		region=m
+		snow.visible=m==5
+		snow.emitting=m==5
 		prepare_city(m)
 		ground=Color(color)
+	if m==5:snow.position=point(v)+Vector3.UP*8
+	skylands.visible=m in [0,4,5]
 	if m>=6:return
+	skylands.position=Vector3(v.x*.983,0,v.y*.983)
 	if center!=cell:
 		center=cell
 		pending.clear()

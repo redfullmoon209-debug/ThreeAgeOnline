@@ -149,7 +149,7 @@ def test(browser,mobile):
             hit('วาร์ปในเมือง')
             wait("v.panel=='วาร์ปในเมือง'")
             hit('ประตูวาร์ป')
-            wait("v.panel=='วาร์ป' && v.x < -44 && v.z < -88")
+            wait("v.panel=='วาร์ป' && Math.abs(v.x+42)<4 && Math.abs(v.z+14)<4")
             hit('กลับลานวาร์ปในเมือง')
             wait("v.panel=='' && v.z>17 && v.x > -9")
             visit('ร้านยา','ร้านค้า')

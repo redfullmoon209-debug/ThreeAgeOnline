@@ -57,7 +57,8 @@ func _draw():
 			for gate in area.portals:
 				var point=(Vector2(gate[0],gate[1])-p.pos).rotated(game.yaw)*zoom
 				if point.length()<r-5:draw_circle(c+point,3,Color("ce94ff"))
-		for axis in [Vector2.RIGHT,Vector2.LEFT,Vector2.UP,Vector2.DOWN]:
+		if p.map==0:ring(Vector2.ONE*area.safe,zoom,Color("ff6370"),1.7)
+		for axis in ([] if p.map==0 else [Vector2.RIGHT,Vector2.LEFT,Vector2.UP,Vector2.DOWN]):
 			var side=axis.orthogonal()
 			segment(at+(axis+side)*area.safe,at+(axis-side)*area.safe,zoom,Color("ff6370"),1.7)
 	else:

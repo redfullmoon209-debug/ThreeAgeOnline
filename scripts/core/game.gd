@@ -53,8 +53,9 @@ func command(p,op,a="",b=0,c=""):
 		"job": return promote(p,b)
 		"side":
 			if p.level<15 or p.side or not p.job or not b in [1,2] or not nearby(p,1): return BAD
+			if not trial_ready(p,"side"):return "กด Q เพื่อทำเควสต์เลือกฝ่ายก่อน"
 			p.side=b
-			p.done.side=true
+			finish_trial(p,"side")
 		"gate":
 			if p.map>=4 or not nearby(p,14) or b<0 or b>=4 or buff(p,"root") or buff(p,"stun"):return BAD
 			warp(p,p.map)
@@ -66,7 +67,7 @@ func command(p,op,a="",b=0,c=""):
 			warp(p,b)
 		"quest": return quest(p,a)
 		"pickup": return pickup(p)
-		"buy","off","sell","discard","use","lock","split","move","bag_move","sort_bag","deposit","withdraw","enhance","element","mode","hole","card","extract":
+		"buy","off","sell","discard","use","lock","split","move","bag_move","sort_bag","deposit","withdraw","craft","enhance","element","mode","hole","card","extract":
 			return inventory(p,op,a,b,c)
 		_: return social(p,op,a,b,c)
 	return OK

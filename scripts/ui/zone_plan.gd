@@ -31,7 +31,8 @@ func _draw():
 			draw_colored_polygon(polygon,Color("996744"))
 			polygon.append(polygon[0])
 			draw_polyline(polygon,Color("e2a065"),1.2)
-		draw_rect(Rect2(centre-h,h*2),Color("238680"))
+		if m==0:draw_circle(centre,h.x,Color("238680"))
+		else:draw_rect(Rect2(centre-h,h*2),Color("238680"))
 		for path in plan.roads:
 			var line=PackedVector2Array()
 			for pt in path:line.append(at(pt))
@@ -46,11 +47,12 @@ func _draw():
 			if ob[0]=="Cover":draw_circle(at([ob[3],ob[4]]),4*scale_m,Color("162735"))
 		safe_at+=Vector2.DOWN*(side.y*.5+h.y)
 		draw_rect(Rect2(safe_at-h,h*2),Color("238680"))
-	draw_rect(Rect2(safe_at-h,h*2),Color("fa6770"),false,1.4)
+	if m==0:draw_arc(centre,h.x,0,TAU,96,Color("fa6770"),1.4,true)
+	else:draw_rect(Rect2(safe_at-h,h*2),Color("fa6770"),false,1.4)
 	draw_circle(centre+game.p.pos*scale_m,5,Color.WHITE)
 	caption(398,46,game.d.maps[m].name)
 	caption(398,76,("กว้าง %d ม.  •  ถนน %d ม."%[plan.size,plan.width]) if m<4 else "เส้นผ่านศูนย์กลาง %d ม."%plan.size)
-	caption(398,106,"เขตปลอดภัย %d × %d ม."%[plan.safe*2,plan.safe*2],"80ded2")
+	caption(398,106,"เขตปลอดภัยรัศมี %d ม."%plan.safe if m==0 else "เขตปลอดภัย %d × %d ม."%[plan.safe*2,plan.safe*2],"80ded2")
 	if m<4:
 		var sector=[["ใต้","ตะวันออก","ตะวันตก","เหนือ"],["ใต้","เหนือ"],["ใต้","ตะวันตก","ตะวันออกเฉียงเหนือ"],["ตะวันตก","ตะวันออก"]][m]
 		for k in sector.size():

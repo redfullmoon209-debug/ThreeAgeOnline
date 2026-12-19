@@ -20,6 +20,14 @@ func outfit(p,rare,plus,mode):
 func admin(p,op,n,arg):
 	if not gm.get(p.id,false): return BAD
 	match op:
+		"skip_trial":
+			var key=required_trial(p)
+			if not key:return "ยังไม่มีเควสต์หลักที่ต้องข้าม"
+			# Skip only the objective. Leave the actual class/faction choice to the GM.
+			p.quests[key]=d.quests[key].count
+			warp(p,0)
+			var dest=d.spawn_points[npc_key(0,1 if key=="side" else 0)]
+			p.pos=Vector2(dest.x,dest.z).move_toward(Vector2.ZERO,1.8)
 		"level": p.level=clampi(n,1,100);p.xp=0;p.stats.fill(0)
 		"job": p.job=clampi(n,0,12);p.level=max(p.level,d.classes[p.job].level);p.learn.clear();p.gear.clear()
 		"xp": earn(p,max(n,0))

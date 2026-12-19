@@ -2,7 +2,25 @@ extends Node3D
 # Prop format in landscape.json: role, mesh, material, X, Z, width, depth, height,
 # base elevation, clockwise yaw in degrees, blocks movement.
 const COLORS={"tower":"617888","dark":"38485f","stone":"8a9caa","wood":"ad754e","plaster":"f3ddaf","violet":"986df0","water":"38cbc8","pine":"226c54","roof":"37746e","copper":"ba6039","gold":"ffcc58","rock":"889492"}
+const Architecture=preload("res://scripts/streaming/architecture.gd")
+const WOOD=preload("res://assets/groves/CommonTree_5.glb")
+const PINE=preload("res://assets/groves/Pine_5.glb")
+
 var batches={}
+
+func tree_mesh(pine):
+	var scene=(PINE if pine else WOOD).instantiate()
+	var node=scene as MeshInstance3D
+	if not node:node=scene.find_children("*","MeshInstance3D",true,false)[0]
+	var model=node.mesh.duplicate()
+	scene.free()
+	if region==5:
+		var foliage=model.surface_get_material(1).duplicate()
+		foliage.emission_enabled=true
+		foliage.emission=Color("95b5cb")
+		foliage.emission_energy_multiplier=.73
+		model.surface_set_material(1,foliage)
+	return model
 var material=StandardMaterial3D.new()
 var road_material=StandardMaterial3D.new()
 var labels=[]
@@ -30,17 +48,32 @@ func flush():
 		var model
 		match kind:
 			"Box":model=BoxMesh.new()
+			"Eave":model=Architecture.eaves()
+			"Sail":
+				model=PrismMesh.new()
+				model.size=Vector3.ONE
+				model.left_to_right=.06
+			"Tree","Fir":model=tree_mesh(kind=="Fir")
+			"Shadow":
+				model=PlaneMesh.new()
+				model.size=Vector2.ONE
+			"Cloud","Gem":
+				model=SphereMesh.new()
+				model.height=1
+				model.rings=3
+				model.radial_segments=8
 			"Roof":
 				model=PrismMesh.new()
 				model.size=Vector3.ONE
 			_:
 				model=CylinderMesh.new()
-				model.radial_segments=128 if kind=="Floor" else 8 if kind in ["Rock","Cone"] else 24
+				model.radial_segments=128 if kind=="Floor" else 8 if kind in ["Rock","Cone","Spire"] else 14 if region in [0,4,5] or not field else 24
 				model.rings=1
 				model.top_radius=.5
 				model.bottom_radius=.5
 				model.height=1
 				if kind=="Rock":model.top_radius=.28
+				if kind=="Spire":model.bottom_radius=.02
 				if kind=="Cone":model.top_radius=0
 		var instance=MultiMeshInstance3D.new()
 		var mm=MultiMesh.new()
@@ -53,8 +86,13 @@ func flush():
 			mm.set_instance_transform(j,row[0])
 			mm.set_instance_color(j,row[1])
 		instance.multimesh=mm
-		instance.material_override=material
-		instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if kind=="Shadow":
+			var shade=ShaderMaterial.new()
+			shade.shader=preload("res://scripts/streaming/contact.gdshader")
+			instance.material_override=shade
+		elif kind not in ["Tree","Fir"]:instance.material_override=material
+		if OS.has_feature("web") or not field or kind in ["Shadow","Gem","Cylinder"]:
+			instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(instance)
 	batches.clear()
 
@@ -107,6 +145,7 @@ func fields(plan):
 	track.clear()
 	track.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for road in plan.roads:
+		if region==0 and Vector2(road[0][0],road[0][1]).length()<149:continue
 		# Separate crossing paths so their coloured verges do not share a depth plane.
 		road_lift=.0 if road.size()>2 else .018 if road[0][0]==road[1][0] or road[0][1]==road[1][1] else .036
 		road_path(road,plan.width)
@@ -120,6 +159,15 @@ func fields(plan):
 	for k in 4:
 		var v=[Vector2.DOWN,Vector2.RIGHT,Vector2.LEFT,Vector2.UP][k]*h
 		sign_at(v,names[region][k],Color("ffebad"),3.25)
+		if region==0:
+			var point=v*.97333
+			var turn=0 if v.y else PI*.5
+			add_shape("Box",point.x,point.y,23,6,1,Color("8b3623"),10,turn)
+			add_shape("Box",point.x,point.y,22,6.5,.35,Color("ffcc6c"),11,turn)
+			add_shape("Eave",point.x,point.y,22,10,5,Color("355c65"),11.3,turn)
+			for side in [-1,1]:
+				var post=point+v.orthogonal().normalized()*side*5.5
+				add_shape("Cylinder",post.x,post.y,1.2,1.2,2,Color("fdba48"),8)
 		add_shape("Box",v.x,v.y,12 if v.y else .45,.45 if v.y else 12,.03,Color("ff4e53"),.11)
 	for pad in plan.portals:
 		var pos=Vector2(pad[0],pad[1])
@@ -161,18 +209,88 @@ func build(terrain,m,plan):
 	if not plan:return
 	half=plan.size*.5
 	if m<4:fields(plan)
-	else:arena(plan)
+	elif m>=6:arena(plan)
+	elif m==4:preload("res://scripts/streaming/harbor.gd").build(self)
+	else:sign_at(Vector2(0,-20),"ฐานร้าง • "+field.d.maps[5].name,Color("ceeeff"))
+	if m==0:capital()
+	var kit=Architecture.new(self)
 	for ob in plan.objects:
 		var base=field.height(ob[3],ob[4])+ob[8]
+		if m==0 and (ob[0].begins_with("Shop") or ob[0]=="Station"):
+			add_shape("Shadow",ob[3]+1,ob[4]-.75,ob[5]*1.84,ob[6]*2.2,.01,Color.WHITE,.019,deg_to_rad(ob[9]))
+		if m in [0,4,5]:
+			if ob[0]=="Grove":
+				tree(Vector2(ob[3],ob[4]),ob[7],m==5,base)
+				continue
+			if kit.build(ob,base):continue
 		var ink=Color(COLORS[ob[2]])
 		if ob[0]=="Station" and m>0:ink=Color("b28159")
 		if ob[0]=="Canopy" and m==2:ink=Color("5480af")
 		if ob[0]=="Canopy" and m==3:ink=Color("b04637")
 		if ob[0]=="SpawnPlinth":base=.018
 		add_shape(ob[1],ob[3],ob[4],ob[5],ob[6],ob[7],ink,base,deg_to_rad(ob[9]))
-		if ob[0]=="Station":
+		if ob[0]=="Station" and m in [1,2,3]:
 			add_shape("Box",ob[3],ob[4],ob[5]+.1,ob[6]+.1,.65,Color("835d44"),base+.1)
 			add_shape("Box",ob[3],ob[4]+ob[6]*.5,2.2,.15,3.2,Color("624737"),base)
 		if ob[0]=="CityWall":
-			add_shape("Box",ob[3],ob[4],ob[5],ob[6],.6,Color("debe82"),base+ob[7])
+			add_shape("Box",ob[3],ob[4],ob[5],ob[6],.6,Color("debe82"),base+ob[7],deg_to_rad(ob[9]))
 	flush()
+
+func tree(at,h,pine,y):
+	var s=h/(8.49 if pine else 6.76)
+	add_shape("Fir" if pine else "Tree",at.x,at.y,s,s,s,Color.WHITE,y-s*.5,at.x+at.y)
+	if y==0.0:
+		add_shape("Shadow",at.x+1.22*s,at.y-.92*s,7.5*s,5.4*s,.01,Color.WHITE,.025,-.7)
+	if region==0 and at.length()>1:
+		for j in 7:
+			var pos=at+Vector2.from_angle(j*2.4)*(1+.27*(j%3))
+			add_shape("Rock",pos.x,pos.y,1.2,1.2,.49+j%3*.17,Color("2b653c" if j%2 else "528331"),-.07,j)
+			add_shape("Gem",pos.x,pos.y,.29,.29,.29,Color("ffd481" if j%2 else "f899b1"),.4+j%3*.17)
+	if region==5:
+		for j in 3:
+			var size=(5.2-j*1.18)*s
+			add_shape("Cone",at.x,at.y,size,size,2.52*s,Color("e0f3ff"),y+(2.65+1.55*j)*s,j)
+
+func capital():
+	# Sacred tree and turquoise tiered fountain at the hub.
+	tree(Vector2.ZERO,17,false,4.1)
+	for r in [8.57,7.33,4.12]:
+		add_shape("Cylinder",0,0,r*2,r*2,.19,Color("164947"),.85 if r>5 else 3.91)
+		add_shape("Cylinder",0,0,r*2+.02,r*2+.02,.085,Color("d6a342"),1.04 if r>5 else 4.10)
+	for i in 16:
+		var v=Vector2.from_angle(TAU*i/16)
+		var pt=v*6.45
+		add_shape("Gem",pt.x,pt.y,1.4,.32,.37,Color("88f4db"),1.24,TAU*i/16)
+		if i%2==0:
+			var jet=v*3.91
+			add_shape("Cylinder",jet.x,jet.y,1.1,1.1,2.78,Color("4cc7c7"),1.3)
+			add_shape("Cylinder",jet.x,jet.y,1.7,1.7,.21,Color("f2cc7b"),1.32)
+			add_shape("Gem",jet.x,jet.y,1.85,1.85,.63,Color("b8f9ec"),1.52)
+		for radius in [8.42,4.0]:
+			var pole=v*radius
+			add_shape("Cylinder",pole.x,pole.y,.39,.39,.47,Color("ffce62"),1.05 if radius>5 else 4)
+	for i in 4:
+		var axis=Vector2.from_angle(PI*.5*i)
+		var side=axis.orthogonal()
+		var title=["คลัง • ตลาดผู้เล่น","ยา • ของเริ่มต้น","สัตว์ • ประตูวาร์ป","ตีบวก • คราฟต์"][i]
+		sign_at(axis*29,title,Color("fff2ae"),4.9)
+		for j in [-1,1]:
+			for radius in [26,37,57,75,96,112,131]:
+				var post=axis*radius+side*j*6.4
+				add_shape("Box",post.x,post.y,.7,.7,.43,Color("574b48"))
+				add_shape("Cylinder",post.x,post.y,.27,.27,2.7,Color("932e23"),.4)
+				add_shape("Gem",post.x,post.y,.92,.92,1.06,Color("ffc258"),2.86)
+				add_shape("Eave",post.x,post.y,1.43,1.43,.58,Color("23484f"),3.85)
+			for radius in [35,61,79,99,114,127,139]:
+				var v=axis*radius+side*j*11.2
+				if field.land.open(0,v,2.4):tree(v,9+sin(radius)*2,false,0)
+	for i in 60:
+		var dir=Vector2.from_angle(i*2.4)
+		var v=dir*(55+fmod(i*37.77,80))
+		if minf(absf(v.x),absf(v.y))<8 or not field.land.open(0,v,2):continue
+		if minf(absf(v.length()-85),absf(v.length()-120))<7:continue
+		tree(v,8+i%6,i%4==0,0)
+	for pad in field.pads:
+		if pad.role!=14:
+			var shop=field.d.shops["n0_"+str(pad.role)]
+			sign_at(pad.at.normalized()*49.4,shop.zone,Color(pad.tint).lightened(.35),4.38)

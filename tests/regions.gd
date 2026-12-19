@@ -111,6 +111,20 @@ func run():
 			verify(land.move(m,edge,edge+Vector2.UP*9).y>=half,"locked outside gate")
 			hero.pos=land.exit_at(m)
 			verify(g.command(hero,"warp","",0)==g.OK,"return")
+	for m in [0,4,5]:
+		for role in g.services(m):
+			var loc=g.d.spawn_points[g.npc_key(m,role)]
+			var at=land.arrival(m)
+			for target in land.route(m,at,Vector2(loc.x,loc.z)):
+				verify(land.clear(m,at,target,.38),"service route %d/%d "%[m,role]+str(at)+" -> "+str(target))
+				at=target
+	for t in g.mobs.values():
+		if t.map in [4,5]:verify(land.open(t.map,t.home),"ticket spawn "+t.id)
+	for z in [0,-58,-116,-174]:
+		verify(land.clear(4,Vector2(0,z),Vector2(50,z),.38),"pier "+str(z))
+		verify(not land.open(4,Vector2(45,z+6)),"water boundary")
+		verify(land.move(4,Vector2(48,z),Vector2(57,z)).x<51,"pier end")
+	verify(not land.protected_at(0,Vector2(130,130)),"round corners")
 	for gate in land.areas[0].portals:
 		g.warp(hero,0)
 		hero.pos=Vector2(gate[0],gate[1])

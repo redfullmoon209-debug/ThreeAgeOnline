@@ -224,15 +224,26 @@ func defeated(p,t):
 	for u in members:
 		var share=(1+.2*(members.size()-1)+.01*min(10,party.get("level",0)))/members.size()
 		if t.rank==4: share=float(t.threat[u.id])/max(1,t.threat.values().reduce(func(x,y):return x+y,0))
-		var xp=roundi(a.exp*d.maps[t.map].exp*share*clampf(1-(u.level-t.level-4)*.13,.05,1))
+		# Do not let a carried kill cross the old reward jumps at 15 and 60.
+		var base=a.exp
+		if t.level>u.level:
+			var reference=roundi(100*pow(u.level,1.35) if u.level<15 else 250*pow(u.level,1.65) if u.level<60 else 800*pow(u.level,1.95))
+			base=mini(base,roundi(reference*[.65,1,2,10,15,12][t.rank]*1.2/(4+.32*u.level)))
+		# Equalise early solo training across the four starting kits (see tests/journey.gd).
+		var training=d.balance.training_xp[u.job] if members.size()==1 and 15<=u.level and u.level<30 and u.job<=4 else 1.0
+		var xp=roundi(base*d.maps[t.map].exp*training*share*clampf(1-(u.level-t.level-4)*.13,.05,1))
+		var before=u.level
+		if u.level>=d.balance.ActivePatchCap:xp=0
+		elif required_trial(u):xp=mini(xp,maxi(0,d.exp_curve[u.level]-u.xp))
 		var gold=roundi(randi_range(a.gold[0],a.gold[1])*share)
 		earn(u,xp)
 		u.gold+=gold
 		u.kills+=1
-		u.note="ได้รับประสบการณ์ %d • %d เหรียญ"%[xp,gold]
+		if u.level==before:
+			u.note="ได้รับประสบการณ์ %d • %d เหรียญ"%[xp,gold] if xp or not required_trial(u) else "กด Q ทำเควสต์หลักเพื่อเลื่อนระดับ"
 		for k in u.quests:
 			var q=d.quests[k]
-			if q.target==t.base or q.kind=="daily": u.quests[k]+=1
+			if q.target==t.base or q.kind=="daily": u.quests[k]=mini(q.count,u.quests[k]+1)
 	for drop in roll_drop(t.base,t.map):
 		var owners=[p.id]
 		if t.rank==4:

@@ -10,7 +10,7 @@ var actors={}
 var pool=[]
 var focus=Vector2.ZERO
 var yaw=0.0
-var pitch=.46
+var pitch=.245
 var zoom=7.7
 var preview_angle=0.0
 var preview_zoom=4.2
@@ -36,20 +36,20 @@ func setup_scene():
 	e.sky=Sky.new()
 	var sky=ProceduralSkyMaterial.new()
 	sky.sky_top_color=Color("337eb0")
-	sky.sky_horizon_color=Color("d8b693")
+	sky.sky_horizon_color=Color("ffdfaf")
 	sky.ground_horizon_color=sky.sky_horizon_color
 	sky.sun_angle_max=14
 	e.sky.sky_material=sky
 	e.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color=Color("c4deff")
-	e.ambient_light_energy=.46
+	e.ambient_light_energy=.37
 	e.fog_enabled=true
 	e.fog_light_color=Color("badad6")
-	e.fog_density=.006
+	e.fog_density=.0045
 	add_child(env)
 	var sun=DirectionalLight3D.new()
 	sun.rotation_degrees=Vector3(-48,-38,0)
-	sun.light_energy=.79
+	sun.light_energy=.68
 	sun.light_color=Color("ffe5bf")
 	sun.shadow_enabled=not OS.has_feature("web")
 	sun.directional_shadow_max_distance=28
@@ -66,7 +66,7 @@ func setup_scene():
 	add_child(warp_label)
 	if OS.has_feature("web"): get_viewport().scaling_3d_scale=.78
 	cam.fov=52
-	cam.far=120
+	cam.far=390
 	preview=Actor.new()
 	add_child(preview)
 	preview.position=Vector3(1.52,0,0)
@@ -154,6 +154,10 @@ func render_field(dt):
 		cam.look_at(Vector3(0,1.34,0))
 		return
 	preview.hide()
+	if active_map!=p.map:
+		if p.map==4:yaw=-1.36
+		elif p.map==5:yaw=-.46
+		elif active_map in [4,5]:yaw=0.0
 	if active_map!=p.map or focus.distance_to(p.pos)>13:
 		active_map=p.map
 		focus=p.pos
@@ -212,11 +216,10 @@ func render_field(dt):
 	var center=terrain.point(focus)+Vector3.UP*1.04
 	var back=Vector3(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))
 	var camera_distance=zoom
-	if p.map not in [4,5]:
-		for step in range(3,ceili(zoom*2)+1):
-			if not g.land.open(p.map,focus+Vector2(back.x,back.z)*step*.5,.2):
-				camera_distance=maxf(1.4,step*.5-.65)
-				break
+	for step in range(3,ceili(zoom*2)+1):
+		if not g.land.open(p.map,focus+Vector2(back.x,back.z)*step*.5,.2):
+			camera_distance=maxf(1.4,step*.5-.65)
+			break
 	cam.position=center+back*camera_distance
 	cam.look_at(center)
 	for ev in g.events:

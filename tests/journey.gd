@@ -46,6 +46,7 @@ func equip_shop():
 
 func prep():
 	if p.level==last_level:return true
+	if p.level in [15,30,60]:print("ARRIVAL ",p.level," ",roundi(elapsed),"s kills ",kills)
 	last_level=p.level
 	if p.map!=0:
 		visit(10)
@@ -58,10 +59,25 @@ func prep():
 		g.command(p,"quest","qm00_0")
 	for k in p.quests.keys():g.command(p,"quest",k)
 	if p.level==15 or p.level==60:
-		visit(0)
-		g.command(p,"job","",primary if p.level==15 else advanced)
-		if p.level==15:
-			visit(1);g.command(p,"side","",1)
+		while g.required_trial(p):
+			var trial=g.required_trial(p)
+			var q=d.quests[trial]
+			visit(11)
+			g.command(p,"quest",trial)
+			if trial not in p.quests:return stop("accept "+trial)
+			var field=d.spawn_points[q.target].map
+			if field!=0:
+				visit(10)
+				if g.command(p,"warp","",field)!=g.OK:return stop("trial field")
+			for i in q.count:
+				if not hunt(g.mobs[q.target+"_0"]):return false
+			if field!=0:
+				visit(10)
+				if g.command(p,"warp","",0)!=g.OK:return stop("trial return")
+			visit(1 if trial=="side" else 0)
+			if trial=="side":g.command(p,"side","",1)
+			else:g.command(p,"job","",primary if trial=="class" else advanced)
+			if trial not in p.done:return stop("complete "+trial)
 		if p.job!=(primary if p.level==15 else advanced) or p.side!=1:return stop("job")
 	var to=0 if p.level<45 else 1 if p.level<60 else 2 if p.level<80 else 3
 	if to!=p.map:
@@ -149,7 +165,7 @@ func _init():
 	g.populate()
 	p=g.chars[g.create("road","ผู้ฝึกหัด",[0,0,0,0,1])]
 	g.active[p.id]=true
-	while p.level<100 and kills<15000:
+	while p.level<100 and kills<35000:
 		if not prep():return
 		var choice={}
 		for t in d.monsters.values():
@@ -157,7 +173,7 @@ func _init():
 			if not choice or t.level>=choice.level:choice=t
 		if not choice or not hunt(g.mobs[choice.id+"_0"]):return
 	if not prep():return
-	if p.level!=100 or p.xp!=0 or g.age(p)!=2 or not upgrades or not rare:stop("progression");return
+	if not p.done.has_all(["class","side","advance"]) or p.level!=100 or p.xp!=0 or g.age(p)!=2 or not upgrades or not rare:stop("progression");return
 	var copy=preload("res://scripts/core/game.gd").new()
 	copy.restore(bytes_to_var(var_to_bytes(g.snapshot())))
 	if copy.chars[p.id].gold!=p.gold or copy.chars[p.id].level!=100:stop("save");return

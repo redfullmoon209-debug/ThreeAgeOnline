@@ -410,7 +410,8 @@ func hud_refresh():
 		var cap=v[k] if i!=3 else d.exp_curve[p.level]
 		meter[i][0].max_value=max(1,cap)
 		meter[i][0].value=p[k] if cap else 1
-		meter[i][1].text=str(p[k]) if i!=3 else ("%d%%"%round(100*p.xp/float(cap)) if cap else "เต็ม")
+		meter[i][1].text=str(p[k]) if i!=3 else ("%d%%"%floor(100*p.xp/float(cap)) if cap else "เต็ม")
+		if i==3 and g.required_trial(p):meter[i][1].text="รอเควสต์"
 	hud_map.text=d.maps[p.map].name+"\n"+("เขตปลอดภัย" if g.safe(p) else "เขตปะทะ" if p.pos.x<-28 or p.map==7 else "เขตเมือง" if g.in_town(p) else "เขตล่าอสูร")
 	var t=g.entity(p.target)
 	target.visible=t and t.map==p.map
@@ -419,7 +420,11 @@ func hud_refresh():
 	if p.quests:
 		var k=p.quests.keys()[0]
 		text=d.quests[k].name+"  %d/%d"%[p.quests[k],d.quests[k].count]
-	if p.invites: text="คำเชิญใหม่ • ดูที่เมนูสังคม"
+	var trial=g.required_trial(p)
+	if trial:
+		var stage="รับเควสต์" if not trial in p.quests else "ส่งเควสต์" if g.trial_ready(p,trial) else "%d/%d"%[p.quests[trial],d.quests[trial].count]
+		text="Q • "+stage+"  "+["อาชีพ","เลือกฝ่าย","อาชีพขั้นสูง"][g.TRIALS.find(trial)]
+	elif p.invites: text="คำเชิญใหม่ • ดูที่เมนูสังคม"
 	track.text="%s\n%s"%[d.growth.names[g.age(p)],text]
 	aim_label.text="กำลังเดินทาง…" if goal else "ค่าฝึก %d   •   %d เหรียญ   •   สกิล %d"%[p.xp,p.gold,p.sp]
 	for i in 5:

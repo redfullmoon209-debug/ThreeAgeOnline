@@ -55,9 +55,10 @@ func draw_smith():
 			if it.plus<10:
 				info("โอกาสสำเร็จ %d%%  •  %d เหรียญ  •  %s"%[d.enhancement.chance[it.plus],d.balance.fee*a.level*(it.plus+1),"หินจันทรา" if a.slot>=6 else "หินสุริยัน"],TEAL)
 				cmd(h,"ตีบวก","enhance",it.uid,int(protect),"",1)
-				cmd(h,"คราฟต์ระดับถัดไป","craft",it.uid,0,"",1)
 				button(h,("ใช้" if protect else "ไม่ใช้")+"ใบกันแตก",func():protect=not protect;refresh_panel(),140)
 				if it.plus>=3 and not protect: info("ระวัง! พลาดแล้วอุปกรณ์จะแตก","ff967e")
+				h=row(list)
+			cmd(h,"คราฟต์ระดับถัดไป","craft",it.uid,0,"",1)
 			cmd(h,"ออฟล่าอสูร","mode",it.uid,1)
 			cmd(h,"ออฟประลอง","mode",it.uid,2)
 			if a.slot in [0,1,3]:
@@ -122,15 +123,35 @@ func draw_stats():
 		info("เฉลี่ย %d • สูงสุด %d • คริติคอล %d • ต่อวินาที %d • เวลาสังหาร %.2f วิ"%[p.log.total/p.log.hits,p.log.peak,p.log.crits,p.log.dps,p.log.get("ttk",0)],TEAL)
 		info("ดาเมจครั้งล่าสุด %d • ธาตุ ×%.2f • ป้องกัน %d"%[p.log.info.amount,p.log.info.element,p.log.info.def])
 
+func trial_panel():
+	var key=g.required_trial(p)
+	if not key:return
+	var q=d.quests[key]
+	var role=1 if key=="side" else 0
+	var destination=d.spawn_points[q.target].map
+	info("เควสต์หลัก Lv.%d • %s   %d/%d"%[q.level,q.name,p.quests.get(key,0),q.count],GOLD)
+	info(q.story+" • "+d.maps[destination].name,TEAL)
+	if not key in p.quests:
+		if p.map!=0:button(list,"กลับเมืองหลักเพื่อรับเควสต์",visit.bind(10))
+		elif not g.nearby(p,11):button(list,"ไปหาผู้เฒ่าเพื่อรับเควสต์",visit.bind(11))
+		else:cmd(list,"รับเควสต์หลัก","quest",key,0,"",1)
+	elif not g.trial_ready(p,key):
+		if p.map!=destination:button(list,"ไปประตูวาร์ป • "+d.maps[destination].name,visit.bind(10))
+		else:button(list,"นำทางไปล่า • "+d.monsters[q.target].name,guide.bind("@"+q.target),0,1)
+	elif p.map!=0:button(list,"กลับเมืองหลักเพื่อส่งเควสต์",visit.bind(10))
+	elif not g.nearby(p,role) or panel_kind=="เควสต์":
+		button(list,"ส่งเควสต์กับผู้พิทักษ์" if role else "ส่งเควสต์กับอาจารย์",visit.bind(role),0,1)
+	info("รางวัล %d เหรียญ • ค่าฝึก %d   |   ผ่านเควสต์หลักก่อนเลื่อนระดับ"%[q.gold,q.exp])
+
 func draw_quests():
+	trial_panel()
 	for k in d.quests:
 		var q=d.quests[k]
-		if k in p.done or q.level>p.level: continue
+		if k in g.TRIALS or k in p.done or q.level>p.level: continue
 		var h=row(list)
 		var b=button(h,q.name+" • "+str(q.level),choose.bind(k),334)
 		if k in p.quests: b.text+="  %d/%d"%[p.quests[k],q.count]
 		if p.map!=0 and not g.local_quest(q,p.map):button(h,"กลับเมืองหลัก",visit.bind(10))
-		elif q.kind in ["side","class","advance"]:button(h,"พบอาจารย์" if q.kind!="side" else "พบผู้พิทักษ์",visit.bind(int(q.kind=="side")))
 		elif not g.nearby(p,11):button(h,"พบผู้เฒ่า",visit.bind(11))
 		else:cmd(h,"ส่งภารกิจ" if k in p.quests else "รับภารกิจ","quest",k)
 		if q.kind in ["kill","boss"] and d.spawn_points[q.target].map==p.map:button(h,"ไปล่า",guide.bind("@"+q.target))
@@ -161,6 +182,10 @@ func draw_page(key):
 				var chart=preload("res://scripts/ui/town_chart.gd").new()
 				list.add_child(chart)
 				chart.setup(self,jump)
+				if p.map==0 and not jump:
+					info("เหนือ • ตีบวกและคราฟต์   ใต้ • ยาและของเริ่มต้น   ออก • คลังและตลาด   ตก • สัตว์และวาร์ป",GOLD)
+					if g.nearby(p,9):button(list,"เปิดตลาดผู้เล่น",open_panel.bind("ร้านส่วนตัว"))
+					else:button(list,"ไปตลาดผู้เล่นข้างคลัง",visit.bind(9))
 				if jump and p.map<4:
 					var gates=row(list)
 					for index in 4:button(gates,["ประตูใต้","ประตูตะวันออก","ประตูตะวันตก","ประตูเหนือ"][index],use_gate.bind(index),175,1)
@@ -199,10 +224,14 @@ func draw_page(key):
 				button(list,"กลับลานวาร์ปในเมือง",travel.bind(14),0,2)
 		"เปลี่ยนอาชีพ":
 			info("เวล 15 เลือกสายหลัก • เวล 60 เลือกขั้นสูง")
+			trial_panel()
+			if not (g.trial_ready(p,"class") or g.trial_ready(p,"advance")):return
 			for j in d.classes:
 				if j.id and j.parent==p.job:cmd(list,j.name+"  •  "+"/".join(j.weapons),"job","",j.id,"",2)
 		"เลือกฝ่าย":
 			info("เลือกได้ครั้งเดียวหลังเปลี่ยนอาชีพ")
+			trial_panel()
+			if not g.trial_ready(p,"side"):return
 			cmd(list,"ฝ่ายเทพ","side","",1,"",2)
 			cmd(list,"ฝ่ายมาร","side","",2,"",3)
 		"คืนชีพ":
@@ -304,6 +333,10 @@ func draw_social(key):
 func draw_gm():
 	if not p.id in g.gm:return
 	button(list,"GM • เปิดตารางไอเทม",open_panel.bind("GM"),0,1)
+	var trial=g.required_trial(p)
+	if trial:
+		cmd(list,"ข้ามเควสต์หลัก • "+d.quests[trial].name,"gm","skip_trial",0,"",1)
+		if g.trial_ready(p,trial):button(list,"เลือกฝ่าย" if trial=="side" else "เลือกอาชีพ",visit.bind(1 if trial=="side" else 0))
 	info("กำหนดจำนวนหรือระดับ แล้วเลือกคำสั่งด้านล่าง",GOLD)
 	var h=row(list)
 	var n=entry(h,"จำนวน",str(gm_n))

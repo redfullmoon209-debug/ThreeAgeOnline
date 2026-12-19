@@ -257,6 +257,7 @@ func quest(p,key):
 	if q.level>p.level or key in p.done or not nearby(p,11): return BAD
 	var day=int((now+25200)/86400)
 	if q.kind=="daily" and day==p.daily: return BAD
+	if key in TRIALS and (required_trial(p)!=key or key in p.quests):return BAD
 	if not key in p.quests:
 		p.quests[key]=0
 		return "รับภารกิจแล้ว"

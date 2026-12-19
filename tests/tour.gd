@@ -65,6 +65,11 @@ func inspect():
 		await process_frame
 		if actor.model.mesh!=equipped: printerr("FAILED restore ",slot);quit(1);return
 	p.pos=scene.npc_pos(0)
+	g.command(p,"job","",1)
+	if p.job!=0:printerr("FAILED trial bypass");quit(1);return
+	g.gm[p.id]=true
+	g.command(p,"gm","skip_trial")
+	g.gm.erase(p.id)
 	var result=g.command(p,"job","",1)
 	if p.job!=1: printerr("FAILED job ",result);quit(1);return
 	await process_frame
