@@ -268,8 +268,50 @@ func persist():
 	if folder.file_exists("sandbox_v1.dat"): folder.rename("sandbox_v1.dat","sandbox_v1.dat.old")
 	folder.rename("sandbox_v1.dat.tmp","sandbox_v1.dat")
 
+var login_draft=""
+var display_refresh=0.
+
+func login_settings():
+	login_draft=form_login.text
+	show_page("graphics")
+
+func leave_settings():
+	show_page("login")
+	form_login.text=login_draft
+	login_draft=""
+
+func graphics_status():
+	var px=Vector2(get_window().size)*graphics.scale_3d
+	return "%d FPS    •    %d × %d    •    %d%%"%[Engine.get_frames_per_second(),roundi(px.x),roundi(px.y),roundi(graphics.scale_3d*100)]
+
+func choose_graphics(mode,cap):
+	var saved=graphics.choose(mode,cap)
+	graphics.apply(get_viewport(),terrain)
+	if page=="graphics":show_page(page)
+	else:call("refresh_panel")
+	if not saved:toast("ปรับภาพแล้ว แต่บันทึกการตั้งค่าในเครื่องไม่ได้")
+
+func display_options(box):
+	fps_label=label_ui(box,graphics_status(),19,TEAL)
+	fps_label.add_theme_stylebox_override("normal",skin("081f2e","214355",9,9))
+	fps_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	label_ui(box,"ความละเอียดภาพ 3 มิติ",19,GOLD)
+	var quality=row(box,6)
+	for i in [3,2,1,0]:
+		var option=button(quality,graphics.LABELS[i],choose_graphics.bind(i,graphics.cap),95,1 if graphics.mode==i else 0)
+		option.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		option.tooltip_text="ปรับตาม FPS" if not i else str(roundi(graphics.SCALES[i-1]*100))+"%"
+	var hint=["ปรับความละเอียดตาม FPS ที่วัดได้","62%  •  ลดภาระการวาดฉาก","80%  •  สมดุลระหว่างภาพและความลื่น","100%  •  ใช้ความละเอียดเต็มหน้าต่าง"][graphics.mode]
+	label_ui(box,hint,16,"bdd6db",true)
+	label_ui(box,"จำกัด FPS",19,GOLD)
+	var rate=row(box,6)
+	for cap in graphics.CAPS:
+		var option=button(rate,str(cap)+" FPS" if cap else "ตามหน้าจอ",choose_graphics.bind(graphics.mode,cap),114,1 if graphics.cap==cap else 0)
+		option.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	label_ui(box,"มีผลทันทีและจำค่าในเครื่องนี้  •  ตัวหนังสือคมชัดเท่าเดิม",16,"bdd6db",true)
+
 func show_page(key):
-	if key!=page:
+	if key!=page and not (key in ["login","graphics"] and page in ["login","graphics"]):
 		preview_age=0
 		preview_base=false
 	page=key
@@ -282,7 +324,7 @@ func show_page(key):
 	var card=panel(50,40,474,568,"0c2335f7")
 	var v=column(card,10)
 	label_ui(v,"C R O S S   S T U D I O    /    01",16,TEAL)
-	label_ui(v,"สามวัยพิชิตอสูร",42,GOLD)
+	label_ui(v,"ตั้งค่าการแสดงผล" if key=="graphics" else "สามวัยพิชิตอสูร",38 if key=="graphics" else 42,GOLD)
 	var box=scroller(v)
 	match key:
 		"login":
@@ -290,7 +332,11 @@ func show_page(key):
 			form_login=entry(box,"ชื่อโปรไฟล์",account if account else "นักเดินทาง")
 			button(box,"เริ่มผจญภัย",local_login,0,1)
 			button(box,"เข้าสู่ระบบออนไลน์",show_page.bind("auth"),0,2)
+			button(box,"ตั้งค่า",login_settings)
 			label_ui(box,"เล่นแนวนอน  •  เดินทางด้วยจอยหรือ WASD\nใช้ชื่อโปรไฟล์เดิมเพื่อกลับมาเล่นต่อ",17,"b5cece",true)
+		"graphics":
+			display_options(box)
+			button(box,"กลับหน้าเข้าเกม",leave_settings,0,2)
 		"auth":
 			label_ui(box,"เชื่อมต่อเซิร์ฟเวอร์ส่วนตัว",21)
 			server_url=entry(box,"ที่อยู่เซิร์ฟเวอร์ wss://")
@@ -344,7 +390,7 @@ func show_page(key):
 			var h=row(box)
 			button(h,"ยืนยันสร้าง",create_hero.bind(txt),220,1)
 			button(h,"ย้อนกลับ",show_page.bind("select"),135)
-	if key in ["login","create"]: model_controls()
+	if key in ["login","graphics","create"]: model_controls()
 	else:
 		var hint=label_ui(null,"ลากเพื่อหมุน  •  เลื่อนเพื่อซูม",18)
 		hint.add_theme_stylebox_override("normal",skin("122c3acc"))

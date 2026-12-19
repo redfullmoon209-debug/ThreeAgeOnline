@@ -24,7 +24,12 @@ func _notification(what):
 func _process(dt):
 	if online: net_poll()
 	if not page:return
-	if p and graphics.sample(dt):graphics.apply(get_viewport(),terrain)
+	if (p or page=="graphics") and graphics.sample(dt):graphics.apply(get_viewport(),terrain)
+	if (page=="graphics" or panel_kind=="ตั้งค่า") and is_instance_valid(fps_label):
+		display_refresh-=dt
+		if display_refresh<=0.:
+			fps_label.text=graphics_status()
+			display_refresh=.33
 	if is_instance_valid(notice) and toast_until<Time.get_ticks_msec(): notice.hide()
 	if next_tip and Time.get_ticks_msec()-press_time>420: show_tip(next_tip)
 	if p:
@@ -60,7 +65,6 @@ func _process(dt):
 		refresh_time-=dt
 		if refresh_time<=0:
 			hud_refresh()
-			if panel_kind=="ตั้งค่า" and is_instance_valid(fps_label):fps_label.text=graphics_status()
 			refresh_time=.13
 		knob.position=Vector2.ONE*49+axis*48
 	render_field(dt)
@@ -131,6 +135,9 @@ func motion(id,at):
 
 func _input(event):
 	if not page:return
+	if page=="graphics" and event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE:
+		leave_settings()
+		return
 	if event is InputEventScreenTouch and not event.pressed and event.index in touch_pos: pointer(event.index,event.position,false)
 	if event is InputEventScreenDrag:motion(event.index,event.position)
 	if event is InputEventMouseMotion and -1 in touch_pos: motion(-1,event.position)
@@ -188,10 +195,10 @@ func observe(dt):
 	if p:
 		v.merge({"gm_copy":local_source!=null,"trial_coat":p.gear.get("3",{}).get("trial",false),"trial_weapon":p.gear.get("0",{}).get("trial",false)})
 	if p and panel_kind=="สกิล":v.merge({"ninth":p.hot[8],"fifth":p.combo[4]})
-	if page in ["create","login"]:
+	if page in ["create","graphics","login"]:
 		v.merge({"look":look,"bones":preview.rig.get_bone_count(),"model":preview.source_model,"vertices":preview.model.mesh.surface_get_array_len(0),"sculpt":preview_base})
-	if p:
-		v.model=actors[p.id].source_model
+	if p:v.model=actors[p.id].source_model
+	if p or page=="graphics":
 		v.quality=graphics.tier
 		v.adaptive=graphics.mode==0
 		v.cap=Engine.max_fps

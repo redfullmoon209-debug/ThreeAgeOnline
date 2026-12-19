@@ -2,7 +2,7 @@ extends RefCounted
 # Quality affects rendering only. Keep text/UI at native resolution and leave
 # the server tick, input, collision, attack timings and save data untouched.
 const FILE="user://graphics.cfg"
-const LABELS=["อัตโนมัติ","เน้นลื่น","สมดุล","ภาพสวย"]
+const LABELS=["อัตโนมัติ","ต่ำ","กลาง","สูง"]
 const CAPS=[30,60,0]
 const SCALES=[.62,.80,1.0]
 const RADIUS=[32.,48.,72.]

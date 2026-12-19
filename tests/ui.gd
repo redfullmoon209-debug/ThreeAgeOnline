@@ -12,6 +12,20 @@ func go():
 	if scene.form_login.text!=profile or scene.preview.source_model!="Adult_M":
 		printerr("FAILED login preview")
 		quit(1);return
+	scene.login_settings()
+	var default_mode=scene.graphics.mode
+	var default_cap=scene.graphics.cap
+	for i in [3,2,1]:
+		scene.choose_graphics(i,60)
+		if scene.graphics.tier!=i-1 or not is_equal_approx(root.scaling_3d_scale,scene.graphics.SCALES[i-1]):
+			printerr("FAILED resolution ",i)
+			quit(1);return
+	scene.choose_graphics(default_mode,default_cap)
+	scene.leave_settings()
+	if scene.form_login.text!=profile or scene.preview_age!=2 or not scene.preview_base:
+		printerr("FAILED restoring login draft")
+		quit(1);return
+	print("PASS high, medium, low, login profile and age preview")
 	scene.local_login()
 	scene.show_page("select")
 	scene.show_page("create")

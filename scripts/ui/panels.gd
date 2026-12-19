@@ -239,16 +239,7 @@ func draw_page(key):
 			cmd(list,"กลับเมือง","revive","","0","",1)
 		"ตั้งค่า":
 			if notice.text.begins_with("แตะแผนที่แล้ว"):notice.hide()
-			fps_label=info(graphics_status(),TEAL)
-			var quality=row(list)
-			label_ui(quality,"ภาพ 3 มิติ",18).custom_minimum_size.x=126
-			for i in graphics.LABELS.size():
-				button(quality,graphics.LABELS[i],choose_graphics.bind(i,graphics.cap),125,1 if graphics.mode==i else 0)
-			var rate=row(list)
-			label_ui(rate,"จำกัด FPS",18).custom_minimum_size.x=126
-			for cap in graphics.CAPS:
-				button(rate,str(cap)+" FPS" if cap else "ตามหน้าจอ",choose_graphics.bind(graphics.mode,cap),125,1 if graphics.cap==cap else 0)
-			info("โหมดอัตโนมัติปรับความละเอียดฉากและระยะรายละเอียดตามความเร็วเครื่อง ตัวหนังสือคงความคมชัด")
+			display_options(list)
 			info("เลือกปุ่มที่ต้องการเปลี่ยน จากนั้นกดปุ่มใหม่",GOLD)
 			for name in controls:button(list,name+"   "+OS.get_keycode_string(controls[name]),func():rebind=name;toast("กดปุ่มใหม่"))
 		"ผู้ดูแล":draw_gm()
@@ -364,12 +355,3 @@ func draw_gm():
 			action("gm",ops[i],gm_n,gm_arg),176)
 	if p.log:info(str(p.log))
 	info("รายรับสุทธิต่อชั่วโมง %d • ค่าฝึกต่อชั่วโมง %d"%[(p.gold-start_gold)*3600/max(1,g.now-started),(p.xp-start_xp)*3600/max(1,g.now-started)])
-
-func graphics_status():
-	return "ปัจจุบัน %d FPS   •   ภาพ 3 มิติ %d%%   •   %s"%[Engine.get_frames_per_second(),roundi(graphics.scale_3d*100),graphics.LABELS[graphics.tier+1]]
-
-func choose_graphics(mode,cap):
-	var saved=graphics.choose(mode,cap)
-	graphics.apply(get_viewport(),terrain)
-	refresh_panel()
-	if not saved:toast("ปรับภาพแล้ว แต่บันทึกการตั้งค่าในเครื่องไม่ได้")

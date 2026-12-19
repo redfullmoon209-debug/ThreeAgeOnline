@@ -31,6 +31,16 @@ def test(browser,mobile):
         page.wait_for_timeout(500)
     def enter(new=True):
         wait("v.page=='login'")
+        if new and not os.getenv("SITE"):
+            hit('ตั้งค่า')
+            wait("v.page=='graphics'")
+            hit('สูง')
+            wait("!v.adaptive && v.quality==2 && v.scale_3d==1")
+            hit('กลาง')
+            wait("!v.adaptive && v.quality==1 && v.scale_3d==.8")
+            page.screenshot(path=out/(tag+'-resolution.png'))
+            hit('กลับหน้าเข้าเกม')
+            wait("v.page=='login'")
         hit('เริ่มผจญภัย')
         hit('ป่าศักดิ์สิทธิ์')
         if new:
@@ -68,7 +78,7 @@ def test(browser,mobile):
         if not os.getenv('SITE'):
             hit('เมนู')
             hit('ตั้งค่า')
-            hit('เน้นลื่น')
+            hit('ต่ำ')
             wait("v.quality==0 && v.scale_3d<.7 && v.chunks>0 && v.chunks<=49")
             hit('30 FPS')
             wait("v.cap==30")
