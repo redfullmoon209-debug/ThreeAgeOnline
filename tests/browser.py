@@ -10,7 +10,9 @@ srv=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directo
 threading.Thread(target=srv.serve_forever,daemon=True).start()
 url=os.getenv('SITE',f'http://127.0.0.1:{srv.server_port}/')+'?qa=1'
 def test(browser,mobile):
-    size=(960,540) if mobile else (1280,720)
+    # Keep full-size release QA. Use a compact viewport on the extra live shop tour
+    # so software WebGL can complete it on the hosted runner.
+    size=(960,540) if mobile or os.getenv('SITE') else (1280,720)
     ctx=browser.new_context(viewport=dict(zip(['width','height'],size)),has_touch=mobile,is_mobile=mobile)
     page=ctx.new_page()
     page.set_default_timeout(135000)
@@ -33,16 +35,28 @@ def test(browser,mobile):
         hit('ป่าศักดิ์สิทธิ์')
         if new:
             hit('+  สร้าง')
-            wait("v.page=='create' && v.bones>=16")
+            wait("v.page=='create' && v.bones>=16 && v.model=='Child_M' && v.vertices>9000")
             if mobile:hit('หญิง')
             hit('look_5_3')
             wait("v.look[5]==3")
             page.screenshot(path=out/(tag+'-avatar.png'))
+            suffix='F' if mobile else 'M'
+            wait(f"v.model=='Child_{suffix}'")
+            if not os.getenv('SITE'):
+                hit('age_1')
+                wait(f"v.model=='Preteen_{suffix}'")
+                hit('age_2')
+                wait(f"v.model=='Adult_{suffix}'")
+                hit('base_model')
+                wait("v.sculpt && v.vertices>9000 && v.vertices<9300")
+                page.screenshot(path=out/(tag+'-source.png'))
+                print('PASS age previews',tag,state()['model'],state()['vertices'],flush=True)
             hit('input')
             page.keyboard.type('Nara')
             hit('ยืนยันสร้าง')
         else: hit('Nara')
         wait("v.page=='play' && v.bones>=16")
+        assert state()['model']==('Child_F' if mobile else 'Child_M')
         assert state()['look'][0]==int(mobile) and state()['look'][5]==3
     try:
         t=time.monotonic()

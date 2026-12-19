@@ -186,6 +186,8 @@ func observe(dt):
 	if p:
 		v.merge({"gm_copy":local_source!=null,"trial_coat":p.gear.get("3",{}).get("trial",false),"trial_weapon":p.gear.get("0",{}).get("trial",false)})
 	if p and panel_kind=="สกิล":v.merge({"ninth":p.hot[8],"fifth":p.combo[4]})
-	if page=="create": v.merge({"look":look,"bones":preview.rig.get_bone_count()})
+	if page in ["create","login"]:
+		v.merge({"look":look,"bones":preview.rig.get_bone_count(),"model":preview.source_model,"vertices":preview.model.mesh.surface_get_array_len(0),"sculpt":preview_base})
+	if p: v.model=actors[p.id].source_model
 	if p: v.merge({"look":p.look,"bones":actors[p.id].rig.get_bone_count(),"x":p.pos.x,"z":p.pos.y,"xp":p.xp,"gold":p.gold,"hp":p.hp,"kills":p.kills,"skill":p.master.size(),"bag":p.bag.size(),"attack":p.attack,"target":p.target,"has_drop":not g.loot.is_empty(),"save_error":save_error})
 	JavaScriptBridge.eval("window.threeAgeQA="+JSON.stringify(v),true)

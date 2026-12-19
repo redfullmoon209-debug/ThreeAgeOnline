@@ -16,6 +16,8 @@ var preview_angle=0.0
 var preview_zoom=4.2
 var look=[0,0,1,0,0,0]
 var preview_user={}
+var preview_age=0
+var preview_base=false
 var preview
 var font
 var effects=[]
@@ -79,8 +81,10 @@ func equipment(u):
 	# Only visible slots contribute to the skin. Fashion takes priority.
 	var parts=[]
 	for i in 4:
-		var item=u.gear.get(str(i+10),u.gear.get(str(i+2),{}))
-		parts.append(2 if u.gear.has(str(i+10)) else int(not item.is_empty()))
+		var item=u.gear.get(str(i+2),{})
+		# The starter set is the fabric on the imported mesh, even on existing saves.
+		var starter=item.get("id","")=="a0_1_n"+str(i) and not item.get("trial",false)
+		parts.append(2 if u.gear.has(str(i+10)) else int(not item.is_empty() and not starter))
 	return parts
 
 func dress_hero(a,u,h,distant):
@@ -145,13 +149,17 @@ func render_field(dt):
 		terrain.district.hide()
 		warp_label.hide()
 		preview.show()
-		if preview_user: dress_hero(preview,preview_user,[1.61,1.39,1.23][g.age(preview_user)],false)
-		else: preview.dress("preview","hero",look,palettes[0],"ไม้",1.61,font,0,0,[1,1,1,1])
-		preview.position.x=preview_zoom*.376
-		preview.rotation.y=preview_angle-.36
+		if preview_user:
+			dress_hero(preview,preview_user,1.36,false)
+		else:
+			preview.dress("preview","sculpt" if preview_base else "hero",look,palettes[0],"",1.36,font,preview_age)
+		preview.rotation.y=preview_angle-.18
 		preview.animate(dt,false,{},false)
-		cam.position=Vector3(0,1.68,preview_zoom)
-		cam.look_at(Vector3(0,1.34,0))
+		cam.position=Vector3(0,1.49,preview_zoom)
+		cam.look_at(Vector3(0,1.38,0))
+		# Keep the model centred in the available area, including square browser windows.
+		var viewport_size=get_viewport().get_visible_rect().size
+		preview.position.x=cam.project_position(Vector2((524+viewport_size.x)*.5,viewport_size.y*.5),preview_zoom).x
 		return
 	preview.hide()
 	if active_map!=p.map:

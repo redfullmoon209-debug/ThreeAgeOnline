@@ -5,14 +5,42 @@ func go():
 	root.add_child(scene)
 	for i in 4:await process_frame
 	scene.form_login.text="ทดสอบ"+str(randi())
+	var profile=scene.form_login.text
+	scene.show_age(2)
+	scene.switch_base()
+	scene.render_field(.02)
+	if scene.form_login.text!=profile or scene.preview.source_model!="Adult_M":
+		printerr("FAILED login preview")
+		quit(1);return
 	scene.local_login()
 	scene.show_page("select")
 	scene.show_page("create")
+	if scene.preview_age!=0 or scene.preview_base:
+		printerr("FAILED reset preview")
+		quit(1);return
+	for sex in [1,0]:
+		scene.choose_look(0,sex)
+		for age in 3:
+			scene.show_age(age)
+			scene.render_field(.02)
+			var model=["Child","Preteen","Adult"][age]+["_M","_F"][sex]
+			var before=scene.preview.model.mesh.surface_get_array_len(0)
+			scene.switch_base()
+			scene.render_field(.02)
+			var count=scene.preview.model.mesh.surface_get_array_len(0)
+			if scene.preview.source_model!=model or count<=9000 or count>=before:
+				printerr("FAILED source preview ",model)
+				quit(1);return
+			scene.switch_base()
+	scene.switch_base()
 	var txt=scene.current_scroll.get_child(0).get_child(0)
 	txt.text="ศิษย์"+str(randi())
 	scene.create_hero(txt)
 	for i in 3: await process_frame
-	print("play ",scene.p.name)
+	if scene.g.age(scene.p)!=0 or scene.actors[scene.p.id].source_model!="Child_M" or scene.preview_base or scene.p.gear.size()!=5 or scene.equipment(scene.p)!=[0,0,0,0]:
+		printerr("FAILED preview isolation or starter visuals")
+		quit(1);return
+	print("PASS six source meshes, login, new character and starter gear")
 	for key in ["เมนู","กระเป๋า","สกิล","ค่าพลัง","แผนที่","บริการ","เควสต์","กิล","ปาร์ตี้","แชท","ตั้งค่า","ร้านส่วนตัว"]:
 		scene.open_panel(key)
 		await process_frame

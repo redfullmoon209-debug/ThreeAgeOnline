@@ -269,6 +269,9 @@ func persist():
 	folder.rename("sandbox_v1.dat.tmp","sandbox_v1.dat")
 
 func show_page(key):
+	if key!=page:
+		preview_age=0
+		preview_base=false
 	page=key
 	preview_user={}
 	clear_ui()
@@ -324,21 +327,68 @@ func show_page(key):
 				label_ui(h,["เพศ","ทรงผม","สีผม","สีผิว","ใบหน้า","สีตา"][i],19).custom_minimum_size.x=95
 				for j in [2,4,5,4,3,5][i]:
 					var swatches={2:Actor.People.HAIR,3:Actor.People.SKIN,5:Actor.People.IRIS}
-					var b=button(h,["ชาย","หญิง"][j] if i==0 else "●" if i in swatches else str(j+1),choose_look.bind(i,j),52,2 if look[i]==j else 0)
+					var b=button(h,["ชาย","หญิง"][j] if i==0 else "" if i in swatches else str(j+1),choose_look.bind(i,j),52,2 if look[i]==j else 0)
 					if i in swatches:
 						b.set_meta("qa_key","look_%d_%d"%[i,j])
-						b.add_theme_color_override("font_color",Color(swatches[i][j]))
-						b.add_theme_font_size_override("font_size",22)
+						var chip=Panel.new()
+						chip.mouse_filter=Control.MOUSE_FILTER_IGNORE
+						b.add_child(chip)
+						chip.set_anchors_preset(Control.PRESET_CENTER)
+						chip.offset_left=-12
+						chip.offset_right=12
+						chip.offset_top=-12
+						chip.offset_bottom=12
+						var rim=skin(swatches[i][j],"ffdb86" if look[i]==j else "90a7b9",12,0)
+						rim.set_border_width_all(3 if look[i]==j else 1)
+						chip.add_theme_stylebox_override("panel",rim)
 			var h=row(box)
 			button(h,"ยืนยันสร้าง",create_hero.bind(txt),220,1)
 			button(h,"ย้อนกลับ",show_page.bind("select"),135)
-	var hint=label_ui(null,"ลากเพื่อหมุน  •  เลื่อนเพื่อซูม",18)
-	hint.add_theme_stylebox_override("normal",skin("122c3acc"))
-	place(hint,-349,-68,278,43)
+	if key in ["login","create"]: model_controls()
+	else:
+		var hint=label_ui(null,"ลากเพื่อหมุน  •  เลื่อนเพื่อซูม",18)
+		hint.add_theme_stylebox_override("normal",skin("122c3acc"))
+		place(hint,-349,-68,278,43)
 	notify_area()
 	notice.position=Vector2(530,32)
 
+# Preview choices are never written to the character or to a save.
+var controls_box
+func model_controls():
+	controls_box=HBoxContainer.new()
+	place(controls_box,537,14,0,46)
+	controls_box.anchor_right=1
+	controls_box.offset_right=-13
+	controls_box.alignment=BoxContainer.ALIGNMENT_CENTER
+	controls_box.add_theme_constant_override("separation",6)
+	preview_buttons()
+	var hint=label_ui(null,"ดูตัวอย่างเท่านั้น  •  ตัวละครใหม่เริ่มที่วัยเด็ก",17)
+	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_stylebox_override("normal",skin("122c3ada"))
+	place(hint,547,-56,0,40)
+	hint.anchor_right=1
+	hint.offset_right=-23
+
+func preview_buttons():
+	for b in controls_box.get_children():
+		controls_box.remove_child(b)
+		b.queue_free()
+	for i in 3:
+		var choice=button(controls_box,["เด็ก","เด็กโต","ผู้ใหญ่"][i],show_age.bind(i),83,1 if i==preview_age else 0)
+		choice.set_meta("qa_key","age_"+str(i))
+	var toggle=button(controls_box,"แต่งตัว" if preview_base else "ดูร่างพื้นฐาน",switch_base,130,2)
+	toggle.set_meta("qa_key","base_model")
+
+func show_age(value):
+	preview_age=value
+	preview_buttons()
+
+func switch_base():
+	preview_base=not preview_base
+	preview_buttons()
+
 func choose_look(i,j):
+	if i in [1,2,4,5]:preview_base=false
 	look[i]=j
 	show_page("create")
 

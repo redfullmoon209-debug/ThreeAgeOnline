@@ -15,7 +15,8 @@ func inspect(label):
 	var tris=data[Mesh.ARRAY_INDEX].size()/3
 	if actor.lod: far_max=maxi(far_max,tris)
 	else: maximum=maxi(maximum,tris)
-	check.call(mesh.get_surface_count()==1 and mesh.surface_get_material(0)==Actor.People.paint,label+" shares material")
+	var material=mesh.surface_get_material(0)
+	check.call(mesh.get_surface_count()==1 and (material==Actor.People.paint if actor.source_model.is_empty() else material.shader==Actor.Hero.MATERIAL),label+" material")
 	check.call(actor.model.skin.get_bind_count()==rig.get_bone_count(),label+" binds")
 	var ok=true
 	var v=data[Mesh.ARRAY_BONES]

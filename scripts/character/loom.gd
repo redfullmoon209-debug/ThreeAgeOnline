@@ -98,7 +98,7 @@ func jewel(o,w,h,c):
 	for i in 4:
 		panel([p[i],p[(i+1)%4],o+Vector3.BACK*w*.6],c.lightened(.28) if i<2 else c.darkened(.22))
 
-func bake():
+func bake(pattern=null):
 	if not paint:
 		paint=ShaderMaterial.new()
 		paint.shader=preload("res://scripts/character/cel.gdshader")
@@ -108,6 +108,12 @@ func bake():
 	arr[Mesh.ARRAY_NORMAL]=norms
 	arr[Mesh.ARRAY_COLOR]=colors
 	arr[Mesh.ARRAY_INDEX]=indices
+	if pattern:
+		# Only the supplied body receives the cut of the clothes. Leave added geometry unmarked.
+		for slot in [Mesh.ARRAY_TEX_UV,Mesh.ARRAY_TEX_UV2]:
+			var coords=pattern[0 if slot==Mesh.ARRAY_TEX_UV else 1].duplicate()
+			coords.resize(verts.size())
+			arr[slot]=coords
 	arr[Mesh.ARRAY_BONES]=bones
 	arr[Mesh.ARRAY_WEIGHTS]=weights
 	var mesh=ArrayMesh.new()

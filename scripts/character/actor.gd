@@ -13,6 +13,7 @@ var ring
 var marker
 var size_factor=1.0
 var weapon=""
+var source_model=""
 var beast=false
 var last_signature=""
 var elapsed=0.0
@@ -82,9 +83,10 @@ func dress(id,kind,look,dye,wp,factor,font,age=0,job=0,gear=[0,0,0,0],off="",plu
 	if not cache.has(sig):
 		if cache.size()>=96: cache.erase(cache.keys()[0])
 		if beast: cache[sig]=Fauna.new().model(look[0],look[1],lod)
-		elif kind=="hero": cache[sig]=Hero.new().outfit(look,age,job,dye,gear,wp,off,plus,lod)
+		elif kind in ["hero","sculpt"]: cache[sig]=Hero.new().outfit(look,age,job,dye,gear,wp,off,plus,lod,kind=="sculpt")
 		else: cache[sig]=People.new().model(look,age,job,dye,gear,wp,off,plus,npc,lod)
 	var built=cache[sig]
+	source_model=built.get("source_model","")
 	model.skin=null
 	model.mesh=null
 	rig.clear_bones()
