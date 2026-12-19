@@ -7,12 +7,21 @@ var ride=0.0
 var fall=0.0
 var stride=0.0
 var entering=0.0
+var phase=0.0
+var sprint=0.0
+var breath=0.0
+var recoil=0.0
 
 func bind(skeleton,spawn):
 	rig=skeleton
 	index.clear()
 	for i in rig.get_bone_count(): index[rig.get_bone_name(i)]=i
 	if spawn:
+		phase=0
+		breath=clock
+		stride=0
+		sprint=0
+		recoil=0
 		entering=1.0
 		fall=0.0
 		ride=0.0
@@ -46,6 +55,72 @@ static func beat(fx):
 	var follow=1.0-smoothstep(.0,.21,maxf(0,gap-(fx.hits-1)*.1))
 	return [smoothstep(.0,.37,wind)*follow,1.0-smoothstep(.0,.094 if fx.hits>1 else .16,distance),strike]
 
+# One cycle, starting at heel strike. X=thigh, Y=knee, Z=foot pitch in world space.
+const WALK=[
+	Vector3(-.42,.14,-.22),Vector3(-.30,.24,0),Vector3(-.07,.12,0),Vector3(.16,.09,.03),
+	Vector3(.32,.22,.43),Vector3(.13,.73,.79),Vector3(-.34,.84,.34),Vector3(-.51,.46,-.07)]
+const RUN=[
+	Vector3(-.75,.38,-.14),Vector3(-.40,.63,.06),Vector3(.11,.38,.26),Vector3(.48,.26,.70),
+	Vector3(.53,.85,1.12),Vector3(.07,1.56,1.18),Vector3(-.81,1.49,.66),Vector3(-1.01,.78,.08)]
+
+func sample_cycle(track,phase):
+	var i=int(phase)
+	return track[i].cubic_interpolate(track[(i+1)%8],track[(i+7)%8],track[(i+2)%8],phase-i)
+
+func locomotion(dt,hit,dead,stun,walk,turn,wp):
+	var height=rig.get_bone_rest(0).origin.y
+	var speed=clampf(1.02/height,.9,1.19)
+	var weight=stride*(1-ride)
+	sprint=move_toward(sprint,float(not walk),dt*5)
+	phase=fposmod(phase+dt*speed*lerpf(.99,1.59,sprint)*maxf(.4,stride),1.0)
+	breath+=dt*(2.3+weight*1.14)
+	recoil=1.0 if hit else maxf(0,recoil-dt*6.1)
+	var wind=sin(breath)
+	var swing=cos(TAU*phase)
+	var down=smoothstep(0,1,fall)
+	var recovering=sin(PI*down) if not dead else 0.0
+	var dizzy=sin(breath*4)*.17 if stun else 0.0
+	var lean=weight*lerpf(.052,.235,sprint)
+	var twist=swing*weight*(.08+.09*sprint)
+	var swivel=turn*.21
+	var idle=(1-weight)*(1-ride)
+	var guard=.22 if wp else 0.0
+	var side=sin(phase*TAU)*.035*weight+idle*.013*sin(breath*.55)
+	var origin=Vector3(side,lerpf(height,.17,down),0)
+	rig.set_bone_pose_position(0,origin)
+	pose("hips",down*1.56,twist*.56,dizzy-weight*.052*turn)
+	pose("spine",lean-.26*recoil+.24*float(stun)+.21*entering+.036*wind*idle+.51*recovering,swivel-twist*1.52+.052*idle*sin(breath*.56),-dizzy-.074*turn+side*.73)
+	pose("head",.042*wind*idle-lean*.69+.38*float(stun)-recoil*.18+.25*down,turn*.38+twist+.125*sin(breath*.48)*idle,dizzy-side)
+	pose("mantle",.06+weight*(.21+.26*sprint)+.066*sin(breath*2.8)+.11*ride,twist*.24,.09*turn)
+	var ground=INF
+	for k in [-1,1]:
+		var e="R" if k<0 else "L"
+		var frame=fposmod(phase*8+(4 if k>0 else 0),8)
+		var gait=sample_cycle(WALK,frame).lerp(sample_cycle(RUN,frame),sprint)
+		var flex=.052+.055*(1+wind)*idle+.3*recoil+recovering*.65
+		var thigh=lerpf(-flex*.48,gait.x,weight)-.58*ride-.19*down
+		var knee=lerpf(flex,gait.y,weight)+.87*ride+.31*down
+		var toe=gait.z*weight-thigh-knee+.14*ride+.46*down
+		pose("leg"+e,thigh,0,k*(.035+.94*ride+.084*down))
+		pose("knee"+e,knee)
+		pose("foot"+e,toe)
+		var swing_arm=-k*swing*weight*(.37+.38*sprint)
+		var elbow=-.28-.66*weight*sprint-.27*ride-(guard if k<0 else 0.0)
+		pose("arm"+e,.13+swing_arm-.46*ride+idle*.09*wind-.53*recoil,0,k*(.22+.048*wind*idle+.29*down))
+		pose("elbow"+e,elbow+.12*swing_arm-.11*idle*wind-.4*recoil)
+		pose("hand"+e,-.06*wind*idle,.08*k)
+		pose("grip"+e,-.55+.27*weight-.42*swing_arm,.18*k)
+		# Use this age's ankle transform, including shoe length and heel roll.
+		var foot=index["foot"+e]
+		var at=rig.get_bone_global_pose(foot)
+		var sole=rig.get_bone_global_rest(foot).origin.y
+		var heel=at*Vector3(0,-sole,-.072)
+		var tip=at*Vector3(0,-sole,.187 if height<1 else .227)
+		ground=minf(ground,minf(heel.y,tip.y))
+	var lift=weight*sprint*.058*pow(maxf(0,-cos((phase-.16)*TAU*2)),2)
+	origin.y+=(lift-ground)*(1-ride)*(1-down)
+	rig.set_bone_pose_position(0,origin)
+
 func step(dt,move,fx,hit,dead,stun,walk,turn,mounted,beast,wp):
 	ride=move_toward(ride,float(mounted),dt*4.3)
 	fall=move_toward(fall,float(dead),dt*2.9)
@@ -65,19 +140,22 @@ func step(dt,move,fx,hit,dead,stun,walk,turn,mounted,beast,wp):
 	if beast:
 		critter(cycle,wave,fx,flinch,down)
 		return
-	cycle*=1-ride
-	pose("spine",.116*stride-flinch+.21*float(stun),cycle*.14+turn*.21,-dizzy)
-	pose("head",.023*wave-.085*stride+.34*float(stun),turn*.44+.054*sin(clock*.6),dizzy)
-	for k in [-1,1]:
-		var e="R" if k<0 else "L"
-		var bend=maxf(0,-cos(clock)*stride*k)
-		pose("leg"+e,k*cycle-.25*stride-.38*ride-.32*down,0,k*(.05+.95*ride))
-		pose("knee"+e,.045+bend*.82+ride*.8+down*.46)
-		pose("foot"+e,-bend*.45-.25*ride)
-		pose("arm"+e,-k*cycle*.77+.12-.51*ride,0,k*(.17+.038*wave+.25*down))
-		pose("elbow"+e,-.29-.35*stride-.42*ride)
-		pose("hand"+e,0,0)
-		pose("grip"+e,-.53,-.16 if k<0 else .16)
+	if index.has("mantle"):
+		locomotion(dt,hit,dead,stun,walk,turn,wp)
+	else:
+		cycle*=1-ride
+		pose("spine",.116*stride-flinch+.21*float(stun),cycle*.14+turn*.21,-dizzy)
+		pose("head",.023*wave-.085*stride+.34*float(stun),turn*.44+.054*sin(clock*.6),dizzy)
+		for k in [-1,1]:
+			var e="R" if k<0 else "L"
+			var bend=maxf(0,-cos(clock)*stride*k)
+			pose("leg"+e,k*cycle-.25*stride-.38*ride-.32*down,0,k*(.05+.95*ride))
+			pose("knee"+e,.045+bend*.82+ride*.8+down*.46)
+			pose("foot"+e,-bend*.45-.25*ride)
+			pose("arm"+e,-k*cycle*.77+.12-.51*ride,0,k*(.17+.038*wave+.25*down))
+			pose("elbow"+e,-.29-.35*stride-.42*ride)
+			pose("hand"+e,0,0)
+			pose("grip"+e,-.53,-.16 if k<0 else .16)
 	if not fx or dead or stun: return
 	var b=beat(fx)
 	var a=b[0]
@@ -152,14 +230,23 @@ func step(dt,move,fx,hit,dead,stun,walk,turn,mounted,beast,wp):
 		spread=.018
 		reach-=.39
 		wrist+=.39
-	pose("spine",lean*a,twist*a)
-	pose("head",-lean*.47*a,-twist*.77*a)
-	pose("armR",lift*a,angle*a,-spread*a)
-	pose("elbowR",reach*a)
-	pose("gripR",wrist*a)
-	pose("armL",other*a,-angle*a,spread*a)
-	pose("elbowL",(-1.31+t*1.18 if mode=="shot" else -.33)*a)
-	pose("gripL",wrist*a)
+	if mode=="swing":
+		var slash=smoothstep(.44,1.11,fx.time/maxf(.05,fx.impact))
+		angle=lerpf(-1.34,.84,slash)
+		twist=lerpf(-.71,.72,slash)
+		lift=-1.15-.34*t
+		other=.76-.98*slash
+		reach=-.84+.74*t
+		wrist=1.29+.38*t
+	blend_pose("spine",a,lean,twist)
+	blend_pose("head",a,-lean*.47,-twist*.77)
+	blend_pose("armR",a,lift,angle,-spread)
+	blend_pose("elbowR",a,reach)
+	blend_pose("gripR",a,wrist)
+	blend_pose("armL",a,other,-angle,spread)
+	blend_pose("elbowL",a,-1.31+t*1.18 if mode=="shot" else -.33)
+	blend_pose("gripL",a,wrist)
+	blend_pose("mantle",a,.28+.39*t,-twist*.42)
 	if mode=="shield":
 		pose("gripL",1.3*a,-1.11*a)
 		pose("elbowL",(-1.24+t*1.12)*a)
@@ -168,6 +255,11 @@ func step(dt,move,fx,hit,dead,stun,walk,turn,mounted,beast,wp):
 		var offset=-.239 if wp=="ธนู" else -.109
 		var anchor=rig.get_bone_global_pose(index.gripR)*Vector3(0,0,offset*scale_body)
 		support_hand(anchor,a)
+
+func blend_pose(key,amount,x,y=0.0,z=0.0):
+	if not index.has(key):return
+	var i=index[key]
+	rig.set_bone_pose_rotation(i,rig.get_bone_pose_rotation(i).slerp(Quaternion.from_euler(Vector3(x,y,z)),amount))
 
 # Two-link solution in skeleton space keeps the second hand on a moving grip.
 func support_hand(anchor,blend):

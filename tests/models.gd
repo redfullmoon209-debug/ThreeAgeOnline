@@ -21,12 +21,44 @@ func inspect(label):
 	var v=data[Mesh.ARRAY_BONES]
 	var weights=data[Mesh.ARRAY_WEIGHTS]
 	for i in range(0,v.size(),4):
-		if v[i]>=rig.get_bone_count() or v[i+1]>=rig.get_bone_count() or absf(weights[i]+weights[i+1]-1)>.001:
+		if v[i]>=rig.get_bone_count() or v[i+1]>=rig.get_bone_count() or v[i+2]>=rig.get_bone_count() or v[i+3]>=rig.get_bone_count() or absf(weights[i]+weights[i+1]+weights[i+2]+weights[i+3]-1)>.001:
 			ok=false
 			break
 	check.call(ok and tris>4 and mesh.get_aabb().size.is_finite(),label+" weights")
+	if rig.find_bone("mantle")>=0:
+		check.call(tris<(6500 if actor.lod else 24500),label+" geometry budget")
 	actor.animate(.44,false,{},false)
 	return tris
+
+func check_motion(sex,age):
+	var rig=actor.rig
+	var label="hero %d/%d "%[sex,age]
+	var palm=rig.find_bone("handR")
+	var knee=rig.find_bone("kneeR")
+	var coat=rig.find_bone("mantle")
+	var before=rig.get_bone_global_pose(palm)
+	check.call(coat>=0 and actor.model.mesh.surface_get_array_len(0)>9000,label+"Blender body")
+	for frame in 15:actor.animate(.03,false,{},false)
+	check.call(before.origin.distance_to(rig.get_bone_global_pose(palm).origin)>.001,label+"breathing")
+	for walk in [true,false]:
+		var bend=0.0
+		var low=INF
+		var high=-INF
+		for frame in 74:
+			actor.animate(.02,true,{},false,false,false,walk)
+			bend=maxf(bend,rig.get_bone_pose_rotation(knee).get_angle())
+			var foot=rig.get_bone_global_pose(rig.find_bone("footL")).origin
+			low=minf(low,foot.y)
+			high=maxf(high,foot.y)
+		check.call(high-low>.055 and (bend>.68 and bend<1.1 if walk else bend>1.37),label+("walk" if walk else "run"))
+	actor.animate(.17,false,{},false)
+	check.call(actor.motion.stride==0,label+"stop")
+	actor.animate(.04,false,{},true)
+	check.call(actor.motion.recoil>0,label+"impact")
+	actor.animate(.44,false,{},false,true)
+	check.call(rig.get_bone_pose_position(0).y<.25,label+"down")
+	actor.animate(.44,false,{},false)
+	check.call(rig.get_bone_pose_position(0).y>.6,label+"recover")
 
 func exercise(g,callback):
 	check=callback
@@ -40,6 +72,7 @@ func exercise(g,callback):
 				actor.dress("h","hero",look,"288275",wp,1,font,age,j,[1,1,1,1])
 				var n=inspect("player")
 				if j==0:
+					check_motion(sex,age)
 					var h=actor.rig.get_bone_global_pose(2).origin.y
 					check.call(h>last,"growth")
 					last=h

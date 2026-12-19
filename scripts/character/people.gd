@@ -19,21 +19,7 @@ var gear
 var leather=Color("713e36")
 
 func model(look,age,school,dye,equipment,wp,left,plus,npc,lod):
-	far=lod
-	role=npc
-	job=school if school<5 else int((school-3)/2)
-	if role>=0: job={0:1,1:3,5:4,7:0,8:1,9:2,10:4,11:3,12:2,13:1,14:4}[role]
-	gear=equipment
-	female=look[0]==1
-	cut=look[1]
-	hair=Color(HAIR[look[2]])
-	skin=Color(SKIN[look[3]])
-	iris=Color(IRIS[look[5] if look.size()>5 else 0])
-	style=look[4]
-	cloth=Color(dye)
-	shade=cloth.darkened(.43).lerp(dark,.34)
-	sash=Color(["e95a37","fbac4b","64d9bf","d25b69","e5ba56"][job])
-	if role==11: hair=Color("f1eee4")
+	palette(look,school,dye,equipment,npc,lod)
 	var hip=[.705,.915,1.065][age]
 	var shoulder=[1.13,1.472,1.72][age]
 	var head_y=shoulder+.259
@@ -67,6 +53,23 @@ func model(look,age,school,dye,equipment,wp,left,plus,npc,lod):
 			joint("grip"+end,"hand"+end,hand)
 			tool(hand,held,side,plus)
 	return bake()
+
+func palette(look,school,dye,equipment,npc,lod):
+	far=lod
+	role=npc
+	job=school if school<5 else int((school-3)/2)
+	if role>=0: job={0:1,1:3,5:4,7:0,8:1,9:2,10:4,11:3,12:2,13:1,14:4}[role]
+	gear=equipment
+	female=look[0]==1
+	cut=look[1]
+	hair=Color(HAIR[look[2]])
+	skin=Color(SKIN[look[3]])
+	iris=Color(IRIS[look[5] if look.size()>5 else 0])
+	style=look[4]
+	cloth=Color(dye)
+	shade=cloth.darkened(.43).lerp(dark,.34)
+	sash=Color(["e95a37","fbac4b","64d9bf","d25b69","e5ba56"][job])
+	if role==11: hair=Color("f1eee4")
 
 func face(o,age):
 	var w=.18+(.008 if age==0 else 0.0)

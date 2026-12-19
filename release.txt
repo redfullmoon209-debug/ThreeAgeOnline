@@ -4,3 +4,4 @@ patch1-world-six-zones-10
 2026-12-18 capital hunting groups and inventory and skill panels
 2026-12-18 streamed capital groves and isolated GM item catalog
 2026-12-19 sanctuary rings, forest coast, winter outpost and mandatory progression trials
+2026-12-19 six modular heroes, weighted rig, walking, running and combat

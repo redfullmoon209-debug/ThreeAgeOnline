@@ -1,5 +1,6 @@
 extends Node3D
 const People=preload("res://scripts/character/people.gd")
+const Hero=preload("res://scripts/character/hero.gd")
 const Fauna=preload("res://scripts/character/fauna.gd")
 const Motion=preload("res://scripts/character/motion.gd")
 static var resources={}
@@ -15,6 +16,7 @@ var weapon=""
 var beast=false
 var last_signature=""
 var elapsed=0.0
+var step_hold=0.0
 var owner_id=""
 var lod=false
 var projectile
@@ -71,6 +73,7 @@ func dress(id,kind,look,dye,wp,factor,font,age=0,job=0,gear=[0,0,0,0],off="",plu
 	lod=distant
 	size_factor=factor
 	if spawn:
+		step_hold=0.0
 		last_cast=-1.0
 		if is_instance_valid(projectile): projectile.queue_free()
 		motion.clock=float(abs(hash(id))%211)/36
@@ -78,7 +81,9 @@ func dress(id,kind,look,dye,wp,factor,font,age=0,job=0,gear=[0,0,0,0],off="",plu
 	beast=kind=="beast"
 	if not cache.has(sig):
 		if cache.size()>=96: cache.erase(cache.keys()[0])
-		cache[sig]=Fauna.new().model(look[0],look[1],lod) if beast else People.new().model(look,age,job,dye,gear,wp,off,plus,npc,lod)
+		if beast: cache[sig]=Fauna.new().model(look[0],look[1],lod)
+		elif kind=="hero": cache[sig]=Hero.new().outfit(look,age,job,dye,gear,wp,off,plus,lod)
+		else: cache[sig]=People.new().model(look,age,job,dye,gear,wp,off,plus,npc,lod)
 	var built=cache[sig]
 	model.skin=null
 	model.mesh=null
@@ -98,7 +103,9 @@ func dress(id,kind,look,dye,wp,factor,font,age=0,job=0,gear=[0,0,0,0],off="",plu
 	motion.bind(rig,spawn)
 
 func animate(dt,moving,fx,hit,dead=false,stun=false,walk=false,turn=0.0,mounted=false):
+	# Bridge the gaps between the 20 Hz world ticks and network position updates.
+	step_hold=.105 if moving and not dead and not stun else maxf(0,step_hold-dt)
 	elapsed+=dt
 	if lod and elapsed<.08 and not fx: return
-	motion.step(elapsed,moving,fx,hit,dead,stun,walk,turn,mounted,beast,weapon)
+	motion.step(elapsed,moving or step_hold>0,fx,hit,dead,stun,walk,turn,mounted,beast,weapon)
 	elapsed=0.0
