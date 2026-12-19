@@ -59,9 +59,15 @@ func test():
 		send(1,{"op":"accept","a":kind})
 		await pump(.25)
 	if not me(1).party or not seen[1].trades:return fail("invite")
-	send(0,{"op":"money","b":50})
+	send(0,{"op":"money","b":50,"c":seen[0].trades[seen[0].id].revision})
+	await pump(.35)
+	var rev=seen[0].trades[seen[0].id].revision
 	for stage in [1,2]:
-		for i in 2:send(i,{"op":"confirm","b":stage})
+		if stage==2:
+			for i in 2:send(i,{"op":"review","c":rev})
+			await pump(.35)
+			if me(0).gold!=2200:return fail("premature transfer")
+		for i in 2:send(i,{"op":"confirm","b":stage,"c":rev})
 		await pump(.35)
 	if me(0).gold!=2150 or me(1).gold!=2250:return fail("transaction")
 	send(1,{"op":"chat","a":"สวัสดี","b":2})

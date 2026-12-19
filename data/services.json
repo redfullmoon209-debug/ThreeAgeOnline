@@ -1,0 +1,15 @@
+{
+  "hunt": {
+    "uses":30, "price":1500, "level_gap":8, "base_count":7, "per_level":1.45,
+    "max_seconds":25, "min_survival":4, "max_reward_fraction":0.18,
+    "colors":["ffffff","5aef8a","bc82ff","ff9636","ff3148"],
+    "labels":["ขาว","เขียว","ม่วง","ส้ม","แดง"],
+    "weights":[50,28,15,6,1], "xp":[2,3,4,6,9],
+    "size":[1.45,1.65,1.85,2.1,2.4], "health":[2,3,4,5,7],
+    "armor":[1.1,1.25,1.45,1.7,2], "damage":[1,1.04,1.08,1.12,1.18]
+  },
+  "age_price":50000, "bag_limit":120, "bag_step":8, "bag_price":2500,
+  "attack_price":900, "loot_price":450, "pass_seconds":3600,
+  "wis_mp":6, "wis_cast":0.001, "luck_points":5, "option_roll":[80,90,100,110,120],
+  "fragment_percent":[1,2,6,23,42,30], "luck_percent":[0.2,0.35,1,4,8,6]
+}

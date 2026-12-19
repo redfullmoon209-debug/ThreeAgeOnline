@@ -12,7 +12,11 @@ func _ready():
 		JavaScriptBridge.eval("document.title='สามวัยพิชิตอสูร • Cross Studio'")
 
 func resize():
-	if page=="play":clear_ui();build_hud()
+	if page=="play":
+		var was=panel_kind
+		clear_ui()
+		build_hud()
+		if was and was!="ยืนยันทิ้ง":open_panel(was)
 
 func _notification(what):
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_CLOSE_REQUEST]:
@@ -25,6 +29,7 @@ func _process(dt):
 	if online: net_poll()
 	if not page:return
 	if (p or page=="graphics") and graphics.sample(dt):graphics.apply(get_viewport(),terrain)
+	if sunlight:sunlight.shadow_enabled=graphics.tier>0 and not OS.has_feature("web")
 	if (page=="graphics" or panel_kind=="ตั้งค่า") and is_instance_valid(fps_label):
 		display_refresh-=dt
 		if display_refresh<=0.:
@@ -34,15 +39,16 @@ func _process(dt):
 	if next_tip and Time.get_ticks_msec()-press_time>420: show_tip(next_tip)
 	if p:
 		var move=Vector2.ZERO
-		if not panel_kind and p.hp>0:
+		if p.hp>0 and not p.id in g.trades:
 			move=Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
-			if axis:move=axis
+			if panel_kind:move=Vector2.ZERO
+			elif axis:move=axis
 			if move:
 				goal=""
 				route.clear()
 				move=move.limit_length().rotated(-yaw)
 			elif goal: move=navigate(maxf(.2,dt+.1) if online else minf(dt,.25)+step_timer)
-			if lock_target and p.target in actors:
+			if lock_target and p.target in actors and drag==-2:
 				var dir=actors[p.target].position-actors[p.id].position
 				yaw=lerp_angle(yaw,atan2(-dir.x,-dir.z),minf(dt*7,1))
 		if online:
@@ -148,10 +154,15 @@ func _input(event):
 		if rebind:
 			controls[rebind]=code
 			p.keys=controls.duplicate()
+			graphics.bindings=p.keys.duplicate()
+			graphics.save_choices()
 			rebind=""
 			refresh_panel()
 			return
-		if code==KEY_ESCAPE:close_panel();return
+		if code==KEY_ESCAPE:
+			if p.id in g.trades:action("cancel")
+			close_panel()
+			return
 		for k in controls:
 			if code==controls[k]:
 				if k=="คอมโบ":action("combo")

@@ -79,6 +79,7 @@ func input_command(acc,x,is_gm):
 		return
 	var p=g.chars[uid]
 	if op=="move":
+		if uid in g.trades:return
 		p.move=Vector2(x.x,x.z).limit_length()
 		last_move[uid]=g.now
 		return
@@ -86,6 +87,7 @@ func input_command(acc,x,is_gm):
 	if msg!=g.OK:messages[acc]=msg
 	acks[acc]=true
 	if op not in ["target","walk","attack","skill","combo","dash"]:
+		if msg=="แลกเปลี่ยนแล้ว":audit.append([acc,"trade",JSON.stringify(p.history[0])])
 		audit.append([acc,op,msg])
 		dirty=true
 
@@ -108,6 +110,11 @@ func view(p):
 		var public_data={}
 		for k in ["name","id","look","job","side","level","growth","hp","pos","map","party","guild","buff","walk","anim","anim_end","anim_start","anim_target","anim_hit","anim_hits","hit_at","mount","pet","target","gear"]:
 			if k in u: public_data[k]=u[k]
+		var stats=g.stats(u)
+		public_data.maxhp=stats.hp
+		public_data.maxmp=stats.mp
+		public_data.mp=u.mp
+		public_data.form=g.age(u)
 		public_data.bag=[]
 		if id in g.stalls:
 			stalls[id]=g.stalls[id]

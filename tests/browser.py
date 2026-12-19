@@ -176,7 +176,7 @@ def test(browser,mobile):
                 page.wait_for_timeout(600)
             print('two-finger zoom',before,state()['zoom'],flush=True)
             assert abs(before-state()['zoom'])>.1
-        if os.getenv('SITE') and not mobile:
+        if (os.getenv('SITE') or os.getenv('SHOP_QA')) and not mobile:
             def visit(label,expected):
                 hit('แผนที่')
                 wait("v.panel=='แผนที่'")
@@ -205,23 +205,25 @@ def test(browser,mobile):
                 wait('v.gold=='+str(coins-cost))
                 hit('ปิด')
                 wait("v.panel==''")
-            shop('ของทั่วไป','หินสุริยัน',380)
             shop('ชุดเกราะ','เสื้อไผ่อ่อน',78)
             coins=state()['gold']
             visit('ตีบวก','ตีบวก')
-            wait("Object.keys(v.buttons).includes('')")
-            hit('')
-            wait("Object.keys(v.buttons).includes('ไม่ใช้ใบกันแตก')")
-            hit('ตีบวก')
-            wait('v.gold=='+str(coins-2))
-            wait("Object.keys(v.buttons).includes('+1')")
+            hit('bag_a0_1_n1_')
+            wait("Object.keys(v.buttons).includes('mat_stone1_0')")
+            assert state()['gold']==coins
             page.screenshot(path=out/'smith.png')
             hit('ปิด')
-            hit('กระเป๋า')
-            hit('+1')
-            hit('ขาย 1')
-            wait('v.gold=='+str(coins-2+19))
-            print('PASS live shop, enhancement and sell',flush=True)
+            wait("v.panel==''")
+            visit('พ่อค้า','ร้านค้า')
+            hit('ของทั่วไป')
+            assert not any(x.startswith(('หินสุริยัน','หินจันทรา','เศษหิน','หินสมบูรณ์')) for x in state()['buttons'])
+            hit('bag_a0_1_n1_')
+            hit('ขาย 1 ชิ้น')
+            assert state()['gold']==coins
+            hit('ยืนยันขาย')
+            wait('v.gold=='+str(coins+19))
+            assert not any('SCRIPT ERROR' in e for e in errors),errors
+            print('PASS live shop, missing stone, sell confirmation',flush=True)
     finally:
         page.screenshot(path=out/(tag+'-last.png'))
         print(tag,'errors',errors[:5],'last state',{k:v for k,v in (state() or {}).items() if k!='buttons'},flush=True)

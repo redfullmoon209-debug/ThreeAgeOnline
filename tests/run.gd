@@ -160,13 +160,15 @@ func run():
 	check(g.command(u,"accept","party")==g.OK and p.party==u.party,"party")
 	g.command(p,"invite",u.id,0,"trade")
 	g.command(u,"accept","trade")
-	g.command(u,"money","",100)
-	g.command(u,"confirm","",1)
-	g.command(p,"offer",uid)
+	g.command(u,"money","",100,g.trades[p.id].revision)
+	g.command(u,"confirm","",1,g.trades[p.id].revision)
+	g.command(p,"offer",uid,0,g.trades[p.id].revision)
 	check(g.trades[p.id].ready.size()==0,"offer change clears ready")
 	var prev=p.gold
 	for stage in [1,2]:
-		for user in [p,u]:check(g.command(user,"confirm","",stage) in [g.OK,"ตรวจสอบอีกครั้ง","แลกเปลี่ยนแล้ว"],"confirm")
+		if stage==2:
+			for user in [p,u]:check(g.command(user,"review","",0,g.trades[p.id].revision)==g.OK,"review")
+		for user in [p,u]:check(g.command(user,"confirm","",stage,g.trades[p.id].revision) in [g.OK,"ตรวจสอบอีกครั้ง","แลกเปลี่ยนแล้ว"],"confirm")
 	check(p.gold==prev+100 and g.by_uid(u.bag,uid) and not g.by_uid(p.bag,uid),"exchange")
 	at(p,13)
 	u.pos=p.pos

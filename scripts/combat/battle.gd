@@ -1,4 +1,4 @@
-extends "res://scripts/equipment/inventory.gd"
+extends "res://scripts/combat/hunts.gd"
 
 func entity(id):
 	return chars.get(id,mobs.get(id,{}))
@@ -7,7 +7,7 @@ func allies(p,t):
 	return p.id==t.id or (p.party!="" and p.party==t.party) or (p.guild!="" and p.guild==t.guild)
 
 func legal(p,t):
-	if not t or t.map!=p.map or t.hp<=0 or t.id==p.id: return false
+	if not t or not owner_can_hit(p,t) or t.map!=p.map or t.hp<=0 or t.id==p.id: return false
 	if p.map==7 and not land.clear(p.map,p.pos,t.pos):return false
 	if "rank" in t: return t.rank<0 or (not safe(p) and not safe(t))
 	if safe(t) or safe(p) or not t.id in active or not p.side or t.side==p.side or not t.side: return false
@@ -135,6 +135,7 @@ func support(p,t,s):
 		_: t.buff[fx]=now+s.duration*boost
 
 func strike(p,t,s):
+	if not owner_can_hit(p,t) or t.hp<=0:return
 	var info=calculate(p,t,s)
 	var amount=info.amount
 	if not p.log or now-p.log.last>10 or p.log.target!=t.id:
@@ -209,7 +210,19 @@ func party_near(p,t):
 			if id!=p.id and id in active and chars[id].map==t.map and chars[id].hp>0 and chars[id].pos.distance_to(t.pos)<=d.balance.party_radius: arr.append(chars[id])
 	return arr
 
+# Only realm-awarded timed effects can activate these. Never multiply a
+# quest reward, restored death loss, or one timed multiplier by another.
+const EXP_BOOSTS={"exp2":2,"exp3":3,"event_exp2":2}
+func training_boost(p):
+	var scale=1
+	for k in EXP_BOOSTS:
+		if buff(p,k):scale=maxi(scale,EXP_BOOSTS[k])
+	return scale
+
 func defeated(p,t):
+	if t.has("owner"):
+		finish_giant(p,t)
+		return
 	var a=d.monsters.get(t.base,d.bosses.get(t.base))
 	t.ready=now+a.respawn
 	t.warn=0
@@ -231,10 +244,13 @@ func defeated(p,t):
 			base=mini(base,roundi(reference*[.65,1,2,10,15,12][t.rank]*1.2/(4+.32*u.level)))
 		# Equalise early solo training across the four starting kits (see tests/journey.gd).
 		var training=d.balance.training_xp[u.job] if members.size()==1 and 15<=u.level and u.level<30 and u.job<=4 else 1.0
-		var xp=roundi(base*d.maps[t.map].exp*training*share*clampf(1-(u.level-t.level-4)*.13,.05,1))
+		var xp=roundi(base*d.maps[t.map].exp*training*training_boost(u)*share*clampf(1-(u.level-t.level-4)*.13,.05,1))
 		var before=u.level
 		if u.level>=d.balance.ActivePatchCap:xp=0
-		elif required_trial(u):xp=mini(xp,maxi(0,d.exp_curve[u.level]-u.xp))
+		elif required_trial(u):xp=0
+		if before>=100 and t.base in d.bosses and not required_trial(u):
+			if not "conquests" in u:u.conquests={}
+			u.conquests[t.base]=true
 		var gold=roundi(randi_range(a.gold[0],a.gold[1])*share)
 		earn(u,xp)
 		u.gold+=gold
@@ -244,6 +260,7 @@ func defeated(p,t):
 		for k in u.quests:
 			var q=d.quests[k]
 			if q.target==t.base or q.kind=="daily": u.quests[k]=mini(q.count,u.quests[k]+1)
+	hunt_progress(p,t)
 	for drop in roll_drop(t.base,t.map):
 		var owners=[p.id]
 		if t.rank==4:

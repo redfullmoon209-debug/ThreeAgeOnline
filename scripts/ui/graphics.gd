@@ -3,11 +3,13 @@ extends RefCounted
 # the server tick, input, collision, attack timings and save data untouched.
 const FILE="user://graphics.cfg"
 const LABELS=["อัตโนมัติ","ต่ำ","กลาง","สูง"]
-const CAPS=[30,60,0]
+const CAPS=[30,60,120,0]
 const SCALES=[.62,.80,1.0]
 const RADIUS=[32.,48.,72.]
 var mode=0
 var cap=60
+var compact_tracker=false
+var bindings={}
 var tier=1
 var elapsed=0.
 var frames=0
@@ -19,6 +21,8 @@ var scale_3d=1.
 func load_choices():
 	var cfg=ConfigFile.new()
 	if cfg.load(FILE)!=OK:return
+	compact_tracker=cfg.get_value("ui","tracker",false)
+	bindings=cfg.get_value("ui","keys",{})
 	var m=cfg.get_value("display","quality",0)
 	var fps=cfg.get_value("display","cap",60)
 	if m in [0,1,2,3]:mode=int(m)
@@ -31,7 +35,12 @@ func choose(value,limit):
 	mode=value
 	cap=limit
 	reset()
+	return save_choices()
+
+func save_choices():
 	var cfg=ConfigFile.new()
+	cfg.set_value("ui","tracker",compact_tracker)
+	cfg.set_value("ui","keys",bindings)
 	cfg.set_value("display","quality",mode)
 	cfg.set_value("display","cap",cap)
 	return cfg.save(FILE)==OK

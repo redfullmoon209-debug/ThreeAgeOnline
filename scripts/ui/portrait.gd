@@ -38,8 +38,8 @@ func setup(host,small):
 	output.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	refresh()
 
-func refresh():
-	var p=scene.p
+func refresh(override={}):
+	var p=scene.p if not override else override
 	scene.dress_hero(model,p,1.0,false)
 	height=[1.66,2.01,2.28][scene.g.age(p)]
 	camera.size=height*(1.29 if compact else 1.23)
@@ -79,10 +79,10 @@ func _draw():
 	var c=size*Vector2(.5,.48)
 	var radius=minf(size.x*.49,size.y*.44)
 	for i in range(24,0,-1):
-		draw_circle(c,radius*1.42*i/24.0,Color("3e9c98",.037))
+		draw_circle(c,radius*1.42*i/24.0,Color("c92d38",.037))
 	var gold=Color("d8bd7b",.58)
-	draw_arc(c,radius*.93,0,TAU,100,Color("67e3d4",.27),1.4,true)
-	draw_arc(c,radius*.84,0,TAU,100,Color("82cbc1",.21),1,true)
+	draw_arc(c,radius*.93,0,TAU,100,Color("c92d38",.27),1.4,true)
+	draw_arc(c,radius*.84,0,TAU,100,Color("c92d38",.21),1,true)
 	for i in 24:
 		var dir=Vector2.from_angle(i*TAU/24)
 		draw_line(c+dir*radius*.89,c+dir*radius*(.99 if i%3==0 else .94),gold,1.4,true)
@@ -93,4 +93,4 @@ func _draw():
 	draw_set_transform(Vector2(size.x*.5,size.y*.91),0,Vector2(1,.18))
 	draw_circle(Vector2.ZERO,radius*.78,Color("071921a0"))
 	for f in [.52,.72,.78]:
-		draw_arc(Vector2.ZERO,radius*f,0,TAU,96,Color("91d9cc",.66),2.4,true)
+		draw_arc(Vector2.ZERO,radius*f,0,TAU,96,Color("c92d38",.66),2.4,true)

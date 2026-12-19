@@ -33,7 +33,7 @@ func _init():
 	for i in range(2,6):verify(p.gear[str(i)].id=="a12_100_n%d_q5"%(i-2),"matched suit")
 	p.assign(clone.duplicate(true))
 	var initial=p.gear["3"].uid
-	g.give(p,"w0_0_1_n",64-p.bag.size())
+	g.give(p,"w0_0_1_n",g.capacity(p)-p.bag.size())
 	verify(g.command(p,"gm","try_set",1,"a12_100_n1_q5")==g.OK and g.by_uid(p.bank,initial).uid==initial,"protect originals")
 	p.assign(clone.duplicate(true))
 	cmd("god")

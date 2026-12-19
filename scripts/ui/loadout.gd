@@ -5,11 +5,11 @@ const Portrait=preload("res://scripts/ui/portrait.gd")
 const Sparks=preload("res://scripts/character/sparks.gd")
 const SIZE=Vector2(1104,612)
 const GOLD="f3d599"
-const TEXT="eef7f3"
+const TEXT="ffffff"
 const MINT="82e8cb"
 const SUB="a6bfc6"
-const RARITY=["547080","dbe4e6","55d98d","c78aff","ff9942","ff5356"]
-const SLOT_ICONS=["sword","shield","helm","shirt","glove","boot","neck","ring","ring","ear","helm","shirt","glove","boot"]
+const RARITY=["484848","dbe4e6","55d98d","c78aff","ff9942","ff5356"]
+const SLOT_ICONS=["sword","shield","helm","shirt","glove","boot","neck","ring","ring","ear","helm","shirt","glove","boot","ear"]
 const TINT={"hp":"f44262","mp":"4396ff","fp":"60df86","sun":"f6a43b","moon":"99cdff","safe":"ffe59b"}
 const PAGE_SIZE=40
 var host
@@ -41,22 +41,22 @@ func setup(owner_ui,key):
 	bank=key=="คลัง"
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var shade=ColorRect.new()
-	shade.color=Color("04131d9e")
+	shade.color=Color("1c1c1c9e")
 	add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	surface=Control.new()
 	at(self,surface,(size.x-SIZE.x)/2,(size.y-SIZE.y)/2,SIZE.x,SIZE.y)
 	body=surface
-	var outer=block(0,0,SIZE.x,SIZE.y,"0a1a27","a68755",18)
+	var outer=block(0,0,SIZE.x,SIZE.y,"101010","484848",18)
 	var box=outer.get_theme_stylebox("panel")
 	box.shadow_size=15
 	box.shadow_color=Color("020d19a8")
-	block(5,5,SIZE.x-10,SIZE.y-10,"102634","355562",14)
-	block(16,65,403,530,"10212f","3c5c69",12)
-	block(429,65,659,530,"112634","3c5c69",12)
+	block(5,5,SIZE.x-10,SIZE.y-10,"1c1c1c","484848",14)
+	block(16,65,403,530,"1c1c1c","484848",12)
+	block(429,65,659,530,"1c1c1c","484848",12)
 	stage=Portrait.new()
 	if skills:at(surface,stage,28,77,379,204)
-	else:at(surface,stage,105,157,226,325)
+	else:at(surface,stage,105,160,226,260)
 	stage.setup(host,skills)
 	rebuild()
 
@@ -89,9 +89,9 @@ func control(text,x,y,w,h,fn,mode=0,sz=17):
 	b.clip_text=true
 	b.mouse_default_cursor_shape=CURSOR_POINTING_HAND
 	b.add_theme_font_size_override("font_size",sz)
-	var bg=["1b3949","eac27a","12594f","502e39","0c1e2c"][mode]
-	var border=["426576","ffe1a8","53b9a5","a15d60","2c4856"][mode]
-	var fg=[TEXT,"132431","a2f9df","ffc0b6",SUB][mode]
+	var bg=[host.SLOT,host.RED,"962632","57212a",host.SURFACE][mode]
+	var border=[host.LINE,host.RED,"ed3949","a15d60",host.LINE][mode]
+	var fg=SUB if mode==4 else TEXT
 	for state in ["normal","hover","pressed","disabled","focus"]:
 		var active=state in ["hover","pressed","focus"]
 		var fill=Color(bg).lightened(.12) if active else Color(bg)
@@ -111,7 +111,7 @@ func tile(x,y,w,edge,chosen,fn,qa=""):
 	if qa:b.set_meta("qa_key",qa)
 	for state in ["normal","hover","pressed","focus"]:
 		var lit=chosen or state!="normal"
-		var box=host.skin("294657" if lit else "0c1b29",GOLD if lit else edge,8,0)
+		var box=host.skin("65242a" if lit else host.SLOT,GOLD if lit else edge,8,0)
 		box.set_border_width_all(2 if lit else 1)
 		if lit or edge in RARITY.slice(2):
 			box.shadow_color=Color(GOLD if lit else edge,.33)
@@ -129,7 +129,7 @@ func badge(b,value,x,y,w,col=TEXT):
 	var l=host.label_ui(null,value,14,col)
 	l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	l.add_theme_stylebox_override("normal",host.skin("041420e6","",4,0))
+	l.add_theme_stylebox_override("normal",host.skin("1c1c1ce6","",4,0))
 	return at(b,l,x,y,w,20)
 
 func rebuild():
@@ -149,6 +149,33 @@ func rebuild():
 	control("ปิด",971,13,106,40,host.close_panel,3)
 	if skills:draw_skills()
 	else:draw_inventory()
+	if size.y>size.x and not skills:portrait_inventory()
+
+func portrait_inventory():
+	# Re-flow the two panes without changing their independent hit targets.
+	var span=684.0
+	var ratio=minf(size.x/span,size.y/1150.0)*.97
+	surface.size=Vector2(span,1150)
+	surface.scale=Vector2.ONE*ratio
+	surface.position=(size-surface.size*ratio)*.5
+	for frame in surface.get_children():
+		if frame is Panel:
+			surface.remove_child(frame)
+			frame.queue_free()
+	stage.position=Vector2(230,160)
+	body.size=surface.size
+	for node in body.get_children():
+		if node.position.y<65:
+			if node.position.x>=970:node.position.x=564
+			elif node.position.x>=865:node.position.x=460
+			elif node.position.x>=668:node.position.x=275
+			elif node.position.x>=264:node.hide()
+		elif node.position.x>427:node.position+=Vector2(-419,538)
+		else:node.position.x+=125
+	for rect in [Rect2(0,0,684,1150),Rect2(10,65,664,530),Rect2(10,603,664,530)]:
+		var frame=block(rect.position.x,rect.position.y,rect.size.x,rect.size.y,host.SURFACE,host.LINE)
+		frame.reparent(surface,false)
+		surface.move_child(frame,0)
 
 func icon_texture(path):
 	if not path in host.icon_cache:host.icon_cache[path]=load(path)
@@ -170,9 +197,26 @@ func item_tile(it,x,y,w,slot=""):
 		if not slot and it.plus:b.set_meta("qa_key",value)
 	if not slot and not b.has_meta("qa_key"):b.set_meta("qa_key","item_"+it.id+"_"+it.uid)
 	b.tooltip_text=g.tooltip(it)
+	if not slot and not bank:
+		b.set_drag_forwarding(start_drag.bind(it),can_drop,drop_item.bind(it.uid))
 	b.button_down.connect(func():host.next_tip=it;host.press_time=Time.get_ticks_msec())
 	b.button_up.connect(host.hide_tip)
 	return b
+
+func start_drag(_pos,it):
+	if it.lock:return null
+	var ghost=TextureRect.new()
+	ghost.texture=icon_texture(d.items[it.id].icon_path)
+	ghost.custom_minimum_size=Vector2(46,46)
+	set_drag_preview(ghost)
+	return it.uid
+
+func can_drop(_pos,uid):
+	return uid is String and not g.by_uid(host.p.bag,uid).is_empty()
+
+func drop_item(_pos,uid,dest):
+	var target=g.by_uid(host.p.bag,dest)
+	if target and uid!=dest:host.action("bag_move",uid,host.p.bag.find(target))
 
 func choose_item(uid,slot):
 	if swapping and not slot and uid!=selected:
@@ -204,21 +248,31 @@ func gear_slot(index,x,y):
 	centre(title,x-12,y,84,23,15,GOLD if p.gear.has(key) else SUB)
 	if key in p.gear:item_tile(p.gear[key],x,y+24,59,key)
 	else:
-		var holder=block(x,y+24,59,59,"0d1e2a","355363")
+		var holder=block(x,y+24,59,59,"1c1c1c","484848")
 		var art=artwork(holder,"empty",SUB,icon_texture("res://assets/icons/"+SLOT_ICONS[index]+".svg"))
 		art.modulate=Color("aec4c9",.33)
 
 func draw_gear():
 	control("อุปกรณ์",30,78,183,39,equipment_tab.bind(false),2 if not fashion else 4)
 	control("แฟชั่น",221,78,184,39,equipment_tab.bind(true),2 if fashion else 4)
-	var slots=[10,11,12,13] if fashion else [0,1,6,7,8,2,3,4,5,9]
+	var slots=[10,11,12,13] if fashion else [0,1,4,2,3,5]
 	var rows=slots.size()/2
 	for i in slots.size():
 		gear_slot(slots[i],41 if i<rows else 335,124+(i%rows)*84)
-	centre(d.growth.names[g.age(p)],109,125,217,32,18,MINT)
-	centre("ลากเพื่อหมุน",116,483,202,32,15,SUB)
+	control(d.growth.names[g.age(p)]+"  ›",116,124,202,35,host.open_panel.bind("เปลี่ยนวัย"),2)
+	centre("ลากเพื่อหมุน",116,416,202,26,15,SUB)
+	if not fashion:
+		var extras=[7,9,6,14,8]
+		for j in 5:
+			var key=str(extras[j])
+			var x=48+73*j
+			centre(["แหวน","ต่างหู","สร้อย","ต่างหู","แหวน"][j],x-6,444,62,27,14,SUB)
+			if key in p.gear:item_tile(p.gear[key],x,473,49,key)
+			else:
+				var holder=block(x,473,49,49,host.SLOT,host.LINE)
+				artwork(holder,"empty",SUB,icon_texture("res://assets/icons/"+SLOT_ICONS[extras[j]]+".svg")).modulate.a=.35
 	var stats=g.stats(p)
-	block(29,550,377,34,"0b1a28")
+	block(29,550,377,34,"1c1c1c")
 	centre("โจมตี %d    ·    ป้องกัน %d    ·    HP %d"%[stats.hi,stats.dhi,stats.hp],30,551,375,32,15,TEXT)
 
 func page_to(index):
@@ -235,7 +289,7 @@ func switch_bank():
 func draw_inventory():
 	draw_gear()
 	var arr=p.bank if bank else p.bag
-	var cap=d.balance.bank if bank else d.balance.bag
+	var cap=d.balance.bank if bank else g.capacity(p)
 	var pages=ceili(float(cap)/PAGE_SIZE)
 	page=clampi(page,0,pages-1)
 	caption(("คลัง" if bank else "สัมภาระ")+"   %d / %d"%[arr.size(),cap],447,77,206,40,19,MINT)
@@ -250,8 +304,12 @@ func draw_inventory():
 		var y=129+floori(i/10.0)*63
 		if index>=cap:continue
 		if index<arr.size():item_tile(arr[index],x,y,57)
-		else:block(x,y,57,57,"0b1c2a","2d4857",7)
-	block(444,388,629,193,"0c1d2a","304e5e",10)
+		else:
+			var empty=block(x,y,57,57,host.SLOT,host.LINE,7)
+			if not bank:
+				empty.mouse_filter=MOUSE_FILTER_STOP
+				empty.set_drag_forwarding(Callable(),can_drop,func(_pos,uid):host.action("bag_move",uid,p.bag.size()-1))
+	block(444,388,629,193,"1c1c1c","484848",10)
 	var it=g.by_uid(arr,selected) if not selected_slot else p.gear.get(selected_slot,{})
 	if not it or it.uid!=selected:
 		reset_item()
@@ -283,7 +341,7 @@ func draw_inventory():
 	quantity=clampi(quantity,1,it.n)
 	var blocked=it.lock or it.id in [p.mount,p.pet]
 	var verb="สวมใส่" if "slot" in a else "ใช้ไอเทม"
-	disable(control(verb,459,482,138,42,host.action.bind("use",it.uid),1),it.lock and not "slot" in a)
+	disable(control(verb,459,482,138,42,use_selected.bind(it),1),it.lock and not "slot" in a)
 	control("ปลดล็อก" if it.lock else "ล็อก",605,482,107,42,host.action.bind("lock",it.uid))
 	disable(control("ย้าย / รวม",720,482,117,42,toggle_move),blocked)
 	disable(control("ขาย %d"%quantity,845,482,109,42,host.action.bind("sell",it.uid,quantity)),blocked)
@@ -295,6 +353,12 @@ func draw_inventory():
 	disable(control("แบ่งกอง",744,531,108,39,host.action.bind("split",it.uid,quantity)),blocked or quantity>=it.n)
 	if kind=="คลัง":disable(control("ฝากเข้าคลัง",861,531,197,39,host.action.bind("deposit",it.uid),2),blocked)
 	else:control("ร้านค้า",861,531,197,39,host.visit.bind(7),2)
+
+func use_selected(it):
+	host.action("use",it.uid)
+	if it.id=="hunt":
+		host.quest_tab=2
+		host.open_panel("เควสต์")
 
 func set_quantity(n):
 	quantity=n
@@ -314,15 +378,18 @@ func discard(it):
 
 func show_details(it):
 	var overlay=ColorRect.new()
-	overlay.color=Color("03131dde")
-	at(body,overlay,0,0,SIZE.x,SIZE.y)
-	block(265,26,574,560,"112735","b39a6b",14)
+	overlay.color=Color("1c1c1cde")
+	at(body,overlay,0,0,body.size.x,body.size.y)
+	var original=body
+	body=at(overlay,Control.new(),(body.size.x-SIZE.x)/2,(body.size.y-SIZE.y)/2,SIZE.x,SIZE.y)
+	block(265,26,574,560,"1c1c1c","b39a6b",14)
 	var scroll=ScrollContainer.new()
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	at(body,scroll,285,46,534,458)
 	var detail=host.label_ui(scroll,g.tooltip(it),19,TEXT,true)
 	detail.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	control("กลับ",362,519,380,48,rebuild,2)
+	body=original
 
 func skill_group(s):
 	return 3 if s.utility else 2 if s.targets>1 else 1

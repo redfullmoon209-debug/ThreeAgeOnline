@@ -114,3 +114,45 @@ func animate(dt,moving,fx,hit,dead=false,stun=false,walk=false,turn=0.0,mounted=
 	if lod and elapsed<idle_interval and not (fx or hit or stun or dead):return
 	motion.step(elapsed,moving or step_hold>0,fx,hit,dead,stun,walk,turn,mounted,beast,weapon)
 	elapsed=0.0
+
+var aura
+var aura_grade=-1
+func set_aura(grade,palette):
+	if grade==aura_grade:return
+	aura_grade=grade
+	if grade<0:
+		if aura:aura.hide()
+		return
+	if not aura:
+		aura=MeshInstance3D.new()
+		aura.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mesh_aura=CylinderMesh.new()
+		mesh_aura.radial_segments=32
+		mesh_aura.height=1.1
+		mesh_aura.top_radius=1.02
+		mesh_aura.bottom_radius=.86
+		aura.mesh=mesh_aura
+		var shader=Shader.new()
+		shader.code="""
+shader_type spatial;
+render_mode blend_add,unshaded,cull_disabled,depth_draw_never;
+uniform vec4 shade: source_color;
+uniform float strength;
+void fragment() {
+	float y = UV.y;
+	float beam = pow(max(0.,cos(UV.x*75.398 + TIME*1.7 + y*2.)), 6.);
+	float flow = 0.65 + 0.35*sin(TIME*3. + y*8.);
+	float foot = smoothstep(0.9,0.99,y);
+	ALBEDO = shade.rgb;
+	ALPHA = strength*pow(y,2.)*(0.13 + 0.28*beam*flow + foot*0.8);
+}
+"""
+		var mat=ShaderMaterial.new()
+		mat.shader=shader
+		aura.material_override=mat
+		add_child(aura)
+	aura.scale=Vector3.ONE*size_factor
+	aura.position.y=.55*size_factor
+	aura.material_override.set_shader_parameter("shade",Color(palette[grade]))
+	aura.material_override.set_shader_parameter("strength",.75+grade*.18)
+	aura.show()

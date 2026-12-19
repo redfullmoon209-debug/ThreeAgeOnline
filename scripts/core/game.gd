@@ -2,7 +2,7 @@ extends "res://scripts/gm/console.gd"
 
 func command(p,op,a="",b=0,c=""):
 	if not p.id in active: return BAD
-	if p.id in trades: return exchange(p,op,a,b)
+	if p.id in trades: return exchange(p,op,a,b,c)
 	if p.id in stalls and op not in ["close","chat"]: return "ปิดร้านก่อน"
 	if op=="gm": return admin(p,a,b,c)
 	if p.hp<=0:
@@ -16,7 +16,17 @@ func command(p,op,a="",b=0,c=""):
 			if not t or p.map!=t.map or t.pos.distance_to(p.pos)>40: return BAD
 			p.target=a
 			p.attack=false
+		"auto_hit":
+			if p.ticket.get("auto_atk",0)<=now:return "ต้องใช้ใบโจมตีออโต้"
+			var mob=mobs.get(p.target,{})
+			if not mob or mob.rank<0 or p.map==7 or safe(p):return BAD
+			var result=cast(p,a)
+			if result==OK and not a:
+				p.auto_attacking=true
+				p.attack=true
+			return result
 		"attack":
+			p.auto_attacking=false
 			if p.attack: p.attack=false;return OK
 			var result=cast(p,"")
 			p.attack=result==OK
@@ -36,8 +46,23 @@ func command(p,op,a="",b=0,c=""):
 			p.learn[a]=p.learn.get(a,0)+b
 			p.sp-=b
 			if not a in p.hot and "" in p.hot: p.hot[p.hot.find("")]=a
+		"form":return change_form(p,b,a)
+		"hunt_accept","hunt_cancel":return hunt_choice(p,op,a)
+		"clear_target":p.target="";p.attack=false
+		"auto":
+			if not a in ["hp","mp","loot"] or b<0 or b>100:return BAD
+			if not "auto" in p:p.auto={}
+			p.auto[a]=b
+		"allocate":
+			var values=a.split(",")
+			if values.size()!=5:return BAD
+			var remain=points(p)
+			for v in values:
+				if not v.is_valid_int() or v.length()>7 or int(v)<0 or int(v)>remain:return BAD
+				remain-=int(v)
+			for i in 5:p.stats[i]+=int(values[i])
 		"stat":
-			if not a in ["0","1","2","3"] or b<1 or b>points(p): return BAD
+			if not a in ["0","1","2","3","4"] or b<1 or b>points(p): return BAD
 			p.stats[int(a)]+=b
 		"dash":
 			if p.cd.get("dash",0)>now or buff(p,"root") or buff(p,"stun") or p.mount: return BAD
@@ -67,7 +92,7 @@ func command(p,op,a="",b=0,c=""):
 			warp(p,b)
 		"quest": return quest(p,a)
 		"pickup": return pickup(p)
-		"buy","off","sell","discard","use","lock","split","move","bag_move","sort_bag","deposit","withdraw","craft","enhance","element","mode","hole","card","extract":
+		"combine","buy","off","sell","discard","use","lock","split","move","bag_move","sort_bag","deposit","withdraw","craft","enhance","element","mode","hole","card","extract":
 			return inventory(p,op,a,b,c)
 		_: return social(p,op,a,b,c)
 	return OK

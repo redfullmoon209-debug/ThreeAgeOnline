@@ -13,115 +13,10 @@ func choose(uid):
 	page_scroll=0
 	draw_panel(panel_kind)
 
-func count_input(h):
-	label_ui(h,"จำนวน",17)
-	for i in [1,5,10,50]:
-		button(h,str(i),func():quantity=i;refresh_panel(),45,2 if quantity==i else 0)
-
-func bag_grid(arr,capacity):
-	var grid=GridContainer.new()
-	grid.columns=8
-	grid.add_theme_constant_override("h_separation",8)
-	grid.add_theme_constant_override("v_separation",8)
-	list.add_child(grid)
-	for i in range(maxi(arr.size(),int(capacity))):
-		if i<arr.size():
-			var it=arr[i]
-			var b=item_button(grid,it,choose.bind(it.uid))
-			b.custom_minimum_size=Vector2(82,82)
-			b.expand_icon=true
-			b.add_theme_constant_override("icon_max_width",56)
-			var edge=["657b88","657b88","22c55e","a855f7","f97316","ef4444"][int(d.items[it.id].get("rarity",1))]
-			if it.lock: edge="e9c16e"
-			for state in ["normal","hover","pressed"]:
-				var frame=skin("253544" if state!="normal" or selected==it.uid else "121c29",edge,7,4)
-				frame.set_border_width_all(2 if selected==it.uid else 1)
-				b.add_theme_stylebox_override(state,frame)
-			b.tooltip_text=g.label(it)
-		else:
-			var empty=PanelContainer.new()
-			empty.custom_minimum_size=Vector2(82,82)
-			empty.add_theme_stylebox_override("panel",skin("101a26","344655",7,4))
-			empty.mouse_filter=Control.MOUSE_FILTER_IGNORE
-			grid.add_child(empty)
-
-func draw_smith():
-	var it=g.by_uid(p.bag,selected)
-	if it:
-		info(g.tooltip(it),GOLD)
-		var h=row(list)
-		var a=d.items[it.id]
-		if "slot" in a and a.slot<10:
-			if it.plus<10:
-				info("โอกาสสำเร็จ %d%%  •  %d เหรียญ  •  %s"%[d.enhancement.chance[it.plus],d.balance.fee*a.level*(it.plus+1),"หินจันทรา" if a.slot>=6 else "หินสุริยัน"],TEAL)
-				cmd(h,"ตีบวก","enhance",it.uid,int(protect),"",1)
-				button(h,("ใช้" if protect else "ไม่ใช้")+"ใบกันแตก",func():protect=not protect;refresh_panel(),140)
-				if it.plus>=3 and not protect: info("ระวัง! พลาดแล้วอุปกรณ์จะแตก","ff967e")
-				h=row(list)
-			cmd(h,"คราฟต์ระดับถัดไป","craft",it.uid,0,"",1)
-			cmd(h,"ออฟล่าอสูร","mode",it.uid,1)
-			cmd(h,"ออฟประลอง","mode",it.uid,2)
-			if a.slot in [0,1,3]:
-				h=row(list)
-				for i in 6: cmd(h,d.elements.names[i],"element",it.uid,i)
-			if a.slot==3:
-				h=row(list)
-				cmd(h,"เจาะรู","hole",it.uid)
-				cmd(h,"ถอดการ์ด","extract",it.uid)
-				for i in 4:cmd(h,g.STATS[i],"card",it.uid,i)
-	else:info("เลือกอุปกรณ์ในกระเป๋า • ถอดชิ้นที่สวมก่อนเสริมพลัง",GOLD)
-	info("กระเป๋า %d / %d"%[p.bag.size(),d.balance.bag],TEAL)
-	bag_grid(p.bag,d.balance.bag)
-
 func open_discard(it,amount):
 	open_panel("ยืนยันทิ้ง")
 	info("ทิ้ง "+g.label(it)+" จำนวน "+str(amount)+" ชิ้นหรือไม่")
 	button(list,"ยืนยัน",func():action("discard",it.uid,amount);open_panel("กระเป๋า"),0,3)
-
-func draw_shop():
-	var shop=d.shops.get(g.npc_key(p.map,npc),{})
-	if not shop: return
-	info(shop.name+" • "+shop.service,GOLD)
-	if npc in [5,7]:
-		var tabs=GridContainer.new()
-		tabs.columns=3
-		list.add_child(tabs)
-		for i in ([5,6] if npc==5 else [2,3,4,7]):
-			var title=["อาวุธ","ชุดเกราะ","เครื่องประดับ","ยา","อาหาร","ของทั่วไป"][i-2]
-			button(tabs,title,func():shop_category=i;selected="";page_scroll=0;draw_panel("ร้านค้า"),245,2 if shop_category==i else 0)
-	var h=row(list)
-	count_input(h)
-	button(h,"ขายของ",open_panel.bind("กระเป๋า"))
-	if selected in shop.stock:
-		var item=g.stack(selected)
-		info(g.tooltip(item))
-		cmd(list,"ซื้อ %d ชิ้น • %d เหรียญ"%[quantity,d.items[selected].price*quantity],"buy",selected,quantity,"",1)
-	for k in shop.stock:
-		var a=d.items[k]
-		if npc in [5,7] and a.shop!=shop_category:continue
-		if "job" in a and not g.has_job(p,a.job):continue
-		var r=row(list)
-		item_button(r,g.stack(k),choose.bind(k))
-		button(r,"%s   ·   เวล %d   ·   %d เหรียญ"%[a.name,a.level,a.price],choose.bind(k),580)
-
-func draw_stats():
-	var v=g.stats(p)
-	info("เวล %d  •  %s  •  %s  •  %s  •  เติบโต %d"%[p.level,d.classes[p.job].name,["อิสระ","เทพ","มาร"][p.side],d.growth.names[g.age(p)],p.growth],GOLD)
-	info("โจมตี %d–%d   ป้องกัน %d–%d   ชีวิต %d\nคริติคอล %.1f%%   ความเร็วโจมตี %.2f   ความเร็วร่าย %.2f"%[v.lo,v.hi,v.dlo,v.dhi,v.hp,v.crit*100,v.speed,v.cast])
-	info("แต้มคงเหลือ %d"%g.points(p),TEAL)
-	for i in 4:
-		var h=row(list)
-		label_ui(h,"%s  %d"%[g.STATS[i],p.stats[i]]).custom_minimum_size.x=205
-		for n in [1,5,10,g.points(p)]:
-			if n>0 and n<=g.points(p): button(h,"+%d"%n,func():pending_stat=[i,n];refresh_panel(),68)
-	if pending_stat[1]:
-		button(list,"ยืนยันเพิ่ม %s +%d"%[g.STATS[pending_stat[0]],pending_stat[1]],func():
-			var pair=pending_stat
-			pending_stat=[0,0]
-			action("stat",str(pair[0]),pair[1]),0,1)
-	if p.log:
-		info("เฉลี่ย %d • สูงสุด %d • คริติคอล %d • ต่อวินาที %d • เวลาสังหาร %.2f วิ"%[p.log.total/p.log.hits,p.log.peak,p.log.crits,p.log.dps,p.log.get("ttk",0)],TEAL)
-		info("ดาเมจครั้งล่าสุด %d • ธาตุ ×%.2f • ป้องกัน %d"%[p.log.info.amount,p.log.info.element,p.log.info.def])
 
 func trial_panel():
 	var key=g.required_trial(p)
@@ -143,24 +38,10 @@ func trial_panel():
 		button(list,"ส่งเควสต์กับผู้พิทักษ์" if role else "ส่งเควสต์กับอาจารย์",visit.bind(role),0,1)
 	info("รางวัล %d เหรียญ • ค่าฝึก %d   |   ผ่านเควสต์หลักก่อนเลื่อนระดับ"%[q.gold,q.exp])
 
-func draw_quests():
-	trial_panel()
-	for k in d.quests:
-		var q=d.quests[k]
-		if k in g.TRIALS or k in p.done or q.level>p.level: continue
-		var h=row(list)
-		var b=button(h,q.name+" • "+str(q.level),choose.bind(k),334)
-		if k in p.quests: b.text+="  %d/%d"%[p.quests[k],q.count]
-		if p.map!=0 and not g.local_quest(q,p.map):button(h,"กลับเมืองหลัก",visit.bind(10))
-		elif not g.nearby(p,11):button(h,"พบผู้เฒ่า",visit.bind(11))
-		else:cmd(h,"ส่งภารกิจ" if k in p.quests else "รับภารกิจ","quest",k)
-		if q.kind in ["kill","boss"] and d.spawn_points[q.target].map==p.map:button(h,"ไปล่า",guide.bind("@"+q.target))
-		if selected==k: info(q.story+" • รางวัล %d เหรียญ ค่าฝึก %d"%[q.gold,q.exp],TEAL)
-
 func draw_page(key):
 	match key:
 		"เมนู":
-			links(commands+["บริการ","คอมโบ","สังคม","ร้านส่วนตัว","บันทึก"])
+			links(commands+["บริการ","คอมโบ","สังคม","ร้านส่วนตัว","ประวัติเทรด","บันทึก"])
 			if g.gm.get(p.id,false):
 				button(list,"GM • ตารางไอเทม",open_panel.bind("GM"),0,1)
 				button(list,"GM • คำสั่งผู้ดูแล",open_panel.bind("ผู้ดูแล"))
@@ -170,9 +51,6 @@ func draw_page(key):
 		"บันทึก":
 			persist()
 			info("ข้อมูลออนไลน์จะถูกบันทึกที่เซิร์ฟเวอร์" if online else "บันทึกโปรไฟล์ในเครื่องแล้ว")
-		"ตีบวก":draw_smith()
-		"ค่าพลัง":draw_stats()
-		"ร้านค้า":draw_shop()
 		"เควสต์":draw_quests()
 		"แผนที่","บริการ","วาร์ปในเมือง":
 			info("%s   •   พิกัด %.0f, %.0f"%[d.maps[p.map].name,p.pos.x,p.pos.y],GOLD)
@@ -237,11 +115,14 @@ func draw_page(key):
 		"คืนชีพ":
 			info("เสียค่าฝึก %d • รอเพื่อนชุบชีวิตหรือกลับเมือง"%p.loss)
 			cmd(list,"กลับเมือง","revive","","0","",1)
-		"ตั้งค่า":
-			if notice.text.begins_with("แตะแผนที่แล้ว"):notice.hide()
-			display_options(list)
-			info("เลือกปุ่มที่ต้องการเปลี่ยน จากนั้นกดปุ่มใหม่",GOLD)
-			for name in controls:button(list,name+"   "+OS.get_keycode_string(controls[name]),func():rebind=name;toast("กดปุ่มใหม่"))
+		"ตั้งค่า":draw_settings()
+		"คำสั่งผู้เล่น":player_commands()
+		"ประวัติเทรด":
+			for e in p.get("history",[]):
+				info("%s   •   ส่ง %d G   รับ %d G   •   #%s"%[e.partner,e.sent,e.received,e.ref],GOLD)
+				for it in e.out:info("− "+g.label(it)+" ×"+str(it.n))
+				for it in e["in"]:info("+ "+g.label(it)+" ×"+str(it.n))
+			if not p.get("history",[]):info("ยังไม่มีประวัติเทรด")
 		"ผู้ดูแล":draw_gm()
 		"ยืนยันทิ้ง":pass
 		_:draw_social(key)
@@ -253,7 +134,7 @@ func draw_social(key):
 	var u=g.chars.get(selected_user,{})
 	for kind in p.invites:
 		var h=row(list)
-		label_ui(h,"คำเชิญ "+{"party":"ปาร์ตี้","guild":"กิล","trade":"การค้า","duel":"ประลอง"}[kind])
+		label_ui(h,"คำเชิญ "+{"friend":"เพิ่มเพื่อน","party":"ปาร์ตี้","guild":"กิล","trade":"การค้า","duel":"ประลอง"}[kind])
 		cmd(h,"รับ","accept",kind)
 		cmd(h,"ปฏิเสธ","decline",kind)
 	if key=="แชท":
@@ -267,20 +148,6 @@ func draw_social(key):
 		messages.reverse()
 		for note in messages:
 			if note[0]=="system" or p.id in note[3]:info(note[1]+"  "+note[2])
-	elif key=="แลกเปลี่ยน":
-		var deal=g.trades.get(p.id,{})
-		if not deal: return
-		for id in deal.users:
-			info(g.chars[id].name+" • %d เหรียญ"%deal.offers[id].gold,TEAL)
-			for uid in deal.offers[id].items:
-				var it=g.by_uid(g.chars[id].bag,uid)
-				if it:info(g.tooltip(it)+" ×"+str(it.n))
-		var r=row(list)
-		var e=entry(r,"เหรียญ")
-		button(r,"ใส่เงิน",func():action("money","",e.text.to_int()))
-		cmd(r,"ยืนยัน %d/2"%deal.stage,"confirm","",deal.stage,"",1)
-		cmd(r,"ยกเลิก","cancel")
-		for it in p.bag: cmd(list,g.label(it),"offer",it.uid)
 	elif key=="ร้านส่วนตัว":
 		if p.id in g.stalls:cmd(list,"ปิดร้าน","close")
 		else:
@@ -355,3 +222,118 @@ func draw_gm():
 			action("gm",ops[i],gm_n,gm_arg),176)
 	if p.log:info(str(p.log))
 	info("รายรับสุทธิต่อชั่วโมง %d • ค่าฝึกต่อชั่วโมง %d"%[(p.gold-start_gold)*3600/max(1,g.now-started),(p.xp-start_xp)*3600/max(1,g.now-started)])
+
+func player_commands():
+	var u=g.chars.get(selected_user,{})
+	if not u:return
+	info(u.name+"  •  Lv."+str(u.level)+"  "+d.classes[u.job].name,GOLD)
+	var r=row(list)
+	cmd(r,"ลบเพื่อน" if u.id in p.friends else "เพิ่มเพื่อน","friend",u.id)
+	for k in ["party","guild","trade","duel"]:cmd(r,{"party":"ชวนปาร์ตี้","guild":"ชวนกิลด์","trade":"ขอเทรด","duel":"ท้าประลอง"}[k],"invite",u.id,0,k)
+	r=row(list)
+	button(r,"กระซิบ",func():msg_channel=1;open_panel("แชท"))
+	cmd(r,"เลิกบล็อก" if u.id in p.get("blocked",[]) else "บล็อก","block",u.id)
+	cmd(r,"รายงานผู้เล่น","report",u.id)
+	button(r,"เลิกล็อกเป้า",func():lock_target=false;action("clear_target");close_panel())
+	info("ข้อมูลอุปกรณ์ • "+u.guild,TEAL)
+	for key in u.gear:info(g.SLOTS[int(key)]+"    "+g.label(u.gear[key]))
+
+func tab_bar(names,quest):
+	var h=row(list,4)
+	for i in names.size():
+		var tab=button(h,names[i],change_section.bind(quest,i),0,1 if i==(quest_tab if quest else setting_tab) else 0)
+		tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+
+func change_section(quest,i):
+	if quest:quest_tab=i
+	else:setting_tab=i
+	selected=""
+	page_scroll=0
+	draw_panel(panel_kind)
+
+func draw_quests():
+	tab_bar(["หลัก","รายวัน / เสริม","ล่าพิเศษ","สำเร็จ"],true)
+	match quest_tab:
+		0:
+			if g.required_trial(p):
+				info("ล็อก EXP • ยังฟาร์มของและซื้อขายได้",GOLD)
+				trial_panel()
+			elif p.level>=100:
+				var left=g.bosses_left(p)
+				info(quest_name("age")+"  •  สะสมตั้งแต่ Lv.100",GOLD)
+				if not left:button(list,"เปลี่ยนช่วงวัย",open_panel.bind("เปลี่ยนวัย"),0,1)
+				for id in left:
+					var unit=d.bosses[id]
+					button(list,unit.name+"   •   "+d.maps[unit.map].name,guide.bind("@"+id) if unit.map==p.map else visit.bind(10))
+			else:info("ขณะนี้ไม่มีภารกิจหลักที่ต้องทำ")
+		1:
+			for k in d.quests:
+				var q=d.quests[k]
+				if k in g.TRIALS or k in p.done or p.level<q.level:continue
+				if q.kind=="daily" and p.daily==int((g.now+25200)/86400):continue
+				if not k in p.quests and q.kind!="daily" and (p.level-q.level>8 or (p.map!=0 and not g.local_quest(q,p.map))):continue
+				var h=row(list)
+				button(h,quest_name(k),choose.bind(k),333)
+				if not g.nearby(p,11):button(h,"พบผู้เฒ่า",visit.bind(11))
+				else:cmd(h,"ส่งภารกิจ" if k in p.quests else "รับภารกิจ","quest",k)
+				if q.kind in ["kill","boss"] and d.spawn_points[q.target].map==p.map:button(h,"ไปล่า",guide.bind("@"+q.target))
+				if selected==k:info(q.story+" • %d G  /  %d EXP"%[q.gold,0 if g.required_trial(p) else q.exp],TEAL)
+		2:
+			var hunt=p.get("hunt",{})
+			var ticket=g.find_item(p.bag,"hunt")
+			if not hunt:
+				info("สุ่มชนิดเป้าหมายตามพลังและระดับ • ใช้ 1 สิทธิ์ต่อครั้ง ยกเลิกไม่คืนสิทธิ์")
+				if ticket:cmd(list,"ใช้ใบล่า • เหลือ %d / 30"%ticket.get("uses",30),"use",ticket.uid,0,"",1)
+				else:button(list,"ไปที่ร้านยา • ของใช้อื่นๆ",visit.bind(5))
+			else:
+				var unit=d.monsters[hunt.base]
+				info("%s • Lv.%d   %d/%d"%[unit.name,unit.level,hunt.kills,hunt.need],GOLD)
+				info(d.maps[unit.map].name+" • "+quest_name("hunt"))
+				if hunt.phase=="offer":cmd(list,"รับภารกิจ","hunt_accept",hunt.instance,0,"",1)
+				else:button(list,"นำทางไปล่า",follow_hunt,0,1)
+				cmd(list,"ยกเลิก • ไม่คืนสิทธิ์","hunt_cancel",hunt.instance,0,"",3)
+		3:
+			info("ภารกิจล่าพิเศษสำเร็จ %d ครั้ง"%p.get("hunts_won",0),GOLD)
+			if p.daily>=0:info(d.quests.daily.name+" • สำเร็จแล้ว")
+			for k in p.done:
+				if k in d.quests:info("✓  "+d.quests[k].name,TEAL)
+
+func follow_hunt():
+	var h=p.get("hunt",{})
+	if not h:return
+	if d.monsters[h.base].map!=p.map:visit(10)
+	else:guide("!"+h.giant if h.phase=="giant" else "@"+h.base)
+
+func draw_settings():
+	tab_bar(["กราฟิก","เสียง","ควบคุม","ออโต้","ทั่วไป"],false)
+	match setting_tab:
+		0:display_options(list)
+		1:
+			for i in 3:
+				var r=row(list)
+				label_ui(r,["เสียงหลัก","เพลง","เอฟเฟกต์"][i],17).custom_minimum_size.x=130
+				var slider=HSlider.new()
+				slider.custom_minimum_size=Vector2(440,40)
+				slider.value=sound.levels[i]
+				r.add_child(slider)
+				var l=label_ui(r,"%d%%"%slider.value,17)
+				slider.value_changed.connect(func(v):sound.change(i,v);l.text="%d%%"%v)
+		2:
+			info("เลือกคำสั่งแล้วกดปุ่มใหม่ • เดิน WASD / วิ่ง R",GOLD)
+			for name in controls:button(list,name+"   "+OS.get_keycode_string(controls[name]),func():rebind=name;toast("กดปุ่มใหม่"))
+		3:
+			info("ใช้ยาจากกระเป๋าเมื่อพลังเหลือตามเกณฑ์ • คูลดาวน์ยาร่วม 2 วินาที")
+			var cfg=p.get("auto",{})
+			for k in ["hp","mp"]:
+				var r=row(list)
+				label_ui(r,k.to_upper(),18).custom_minimum_size.x=66
+				for n in [0,20,30,40,50,60,70,80,90]:
+					cmd(r,"ปิด" if not n else "%d%%"%n,"auto",k,n,"",1 if cfg.get(k,0)==n else 0)
+			cmd(list,"เก็บของด้วยใบ • "+("เปิด" if cfg.get("loot",1) else "ปิด"),"auto","loot",1-int(bool(cfg.get("loot",1))))
+			info("ใบโจมตีและใบเก็บของแยกกัน • สัตว์เก็บของทำงานได้โดยไม่ต้องใช้ใบ")
+			for id in ["auto_atk","auto_loot"]:
+				info(d.items[id].name+" • เหลือ %d นาที"%ceili(maxf(0,p.ticket.get(id,0)-g.now)/60.))
+		4:
+			button(list,"ติดตามภารกิจ • "+("ซ่อน" if tracker_closed else "แสดง"),func():fold_tracker();refresh_panel())
+			button(list,"บันทึกข้อมูล",open_panel.bind("บันทึก"))
+			button(list,"ประวัติเทรด",open_panel.bind("ประวัติเทรด"))

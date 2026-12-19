@@ -41,7 +41,7 @@ func admin(p,op,n,arg):
 		"reskill": reset_skills(p)
 		"side": p.side=clampi(n,0,2)
 		"sex": p.look[0]=n%2
-		"age": p.growth=d.growth.threshold[clampi(n,0,2)]
+		"age": p.erase("form");p.growth=d.growth.threshold[clampi(n,0,2)]
 		"food": p.growth+=max(n,0)
 		"god": p.god=not p.god
 		"heal": pass
@@ -61,7 +61,7 @@ func admin(p,op,n,arg):
 			if not d.items.has(arg) or n<1 or n>999:return BAD
 			return OK if give(p,arg,n) else "ช่องกระเป๋าไม่พอ"
 		"materials":
-			for key in "sun moon safe hole e1 e2 e3 e4 e5 card0 card1 card2 card3".split(" "): give(p,key,clampi(n,1,999))
+			for key in "sun moon safe luck stone1_0 stone2_0 stone3_0 stone4_0 stone5_0 hole e1 e2 e3 e4 e5 card0 card1 card2 card3".split(" "): give(p,key,clampi(n,1,999))
 		"clear": p.bag.clear();p.pet="";p.mount=""
 		"gear": outfit(p,arg!="shop",n,1 if arg=="pve" else 2 if arg=="pvp" else 0)
 		"element","plus","holes","card":
@@ -126,9 +126,9 @@ func test_equipment(p,record,whole):
 	var keep=[]
 	for slot in remove:
 		if slot in p.gear and not p.gear[slot].get("trial",false):keep.append(p.gear[slot])
-	if keep.size()>d.balance.bag-p.bag.size()+d.balance.bank-p.bank.size():return "กระเป๋าและคลังเต็ม กรุณาเว้นช่องเก็บของเดิม"
+	if keep.size()>capacity(p)-p.bag.size()+d.balance.bank-p.bank.size():return "กระเป๋าและคลังเต็ม กรุณาเว้นช่องเก็บของเดิม"
 	for it in keep:
-		if p.bag.size()<d.balance.bag:p.bag.append(it)
+		if p.bag.size()<capacity(p):p.bag.append(it)
 		else:p.bank.append(it)
 	for slot in remove:p.gear.erase(slot)
 	for slot in pieces:
@@ -155,7 +155,7 @@ func test_use(p,key,whole):
 		var t=d.tickets[key]
 		p.ticket[str(t.map)]=max(now,p.ticket.get(str(t.map),0))+t.days*86400
 	elif key=="return":warp(p,min(p.map,3))
-	elif key=="reset":p.stats=[0,0,0,0]
+	elif key=="reset":p.stats=[0,0,0,0,0]
 	elif key=="reskill":reset_skills(p)
 	else:return BAD
 	return OK

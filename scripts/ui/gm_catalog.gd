@@ -25,7 +25,7 @@ func setup(owner_ui,key):
 	filters.merge({"kind":0,"job":0,"lv":0,"rank":0,"part":0,"search":"","page":0,"key":"","qty":1})
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var shade=ColorRect.new()
-	shade.color=Color("04131dbf")
+	shade.color=Color("1c1c1cbf")
 	add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	surface=at(self,Control.new(),(size.x-SIZE.x)/2,(size.y-SIZE.y)/2,SIZE.x,SIZE.y)

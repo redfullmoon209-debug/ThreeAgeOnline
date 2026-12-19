@@ -1,4 +1,15 @@
 extends "res://scripts/ui/shell.gd"
+var quest_tab=0
+var setting_tab=0
+var target_bar
+var target_mp
+var player_btn
+var tracker_buttons=[]
+var tracker_closed=false
+var track_index=0
+var buff_icons=[]
+var buff_time=-1
+var quest_stamp=""
 var hunt_enabled=false
 var hunt_origin=Vector2.ZERO
 var hunt_map=-1
@@ -20,16 +31,26 @@ var commands=["กระเป๋า","ค่าพลัง","สกิล","�
 
 func hud_button(text,x,y,w,h,fn,accent=0):
 	var b=button(null,text,fn,w,accent)
+	if h<44:
+		b.custom_minimum_size.y=0
+		b.add_theme_font_size_override("font_size",14)
+		for state in ["normal","hover","pressed"]:
+			b.get_theme_stylebox(state).set_content_margin_all(1)
 	place(b,x,y,w,h)
 	return b
 
 func build_hud():
 	var width=get_viewport().get_visible_rect().size.x
-	if p.keys: controls=p.keys.duplicate()
+	tracker_closed=graphics.compact_tracker
+	if graphics.bindings:controls=graphics.bindings.duplicate()
+	elif p.keys: controls=p.keys.duplicate()
+	if controls.get("ค่าพลัง")==KEY_H and controls.get("คอมโบ")==KEY_C:
+		controls["ค่าพลัง"]=KEY_C
+		controls["คอมโบ"]=KEY_H
 	started=g.now
 	start_xp=p.xp
 	start_gold=p.gold
-	var col=column(panel(14,12,316,150,"0a2339e5"),2)
+	var col=column(panel(14,12,316,150,"1c1c1ce5"),2)
 	profile=label_ui(col,"",18,GOLD)
 	meter.clear()
 	for i in 4:
@@ -38,8 +59,8 @@ func build_hud():
 		bar.custom_minimum_size=Vector2(148,13)
 		bar.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		bar.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-		bar.add_theme_stylebox_override("background",skin("162839","",6,0))
-		bar.add_theme_stylebox_override("fill",skin(["d96266","609cd9","56c09f","e4b75f"][i],"",6,0))
+		bar.add_theme_stylebox_override("background",skin("1c1c1c","",6,0))
+		bar.add_theme_stylebox_override("fill",skin(["c92d38","609cd9","56c09f","e4b75f"][i],"",6,0))
 		var lane=row(col)
 		label_ui(lane,["ชีวิต","เวท","แรง","ค่าฝึก"][i],14,"c2ddea").custom_minimum_size.x=37
 		lane.add_child(bar)
@@ -48,7 +69,7 @@ func build_hud():
 		cap.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 		meter.append([bar,cap])
 	hud_map=label_ui(null,"",17,WHITE)
-	hud_map.add_theme_stylebox_override("normal",skin("132838dd"))
+	hud_map.add_theme_stylebox_override("normal",skin("1c1c1cdd"))
 	place(hud_map,-360,16,190,44)
 	radar=place(preload("res://scripts/ui/radar.gd").new(),-148,12,132,132)
 	radar.game=self
@@ -57,11 +78,35 @@ func build_hud():
 	hunt_button=hud_button("AUTO: OFF",-139,200,115,45,toggle_hunt,2)
 	target=label_ui(null,"",18,GOLD)
 	target.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	target.add_theme_stylebox_override("normal",skin("102335dc","567d7c"))
-	place(target,(width-380)/2,15,380,62)
-	track=label_ui(null,"",16,WHITE,true)
-	track.add_theme_stylebox_override("normal",skin("0a2339d2"))
-	place(track,15,175,254,70)
+	target.add_theme_stylebox_override("normal",skin("1c1c1cdc","484848"))
+	place(target,(width-380)/2,12,380,40)
+	target.mouse_filter=Control.MOUSE_FILTER_STOP
+	target.gui_input.connect(target_input)
+	target_bar=health_bar(width,52,RED)
+	target_mp=health_bar(width,75,"285ea8")
+	player_btn=hud_button("คำสั่งผู้เล่น  ›",(width-180)/2,99,180,36,open_user,2)
+	player_btn.hide()
+	track=hud_button("ภารกิจ  −",14,165,190,30,fold_tracker,2)
+	hud_button("›",208,165,54,30,cycle_tracker)
+	tracker_buttons=[]
+	for j in 2:
+		var button=hud_button("",14,197+30*j,248,29,follow.bind(j))
+		button.clip_text=true
+		button.add_theme_font_size_override("font_size",14)
+		tracker_buttons.append(button)
+	buff_icons=[]
+	buff_time=-1
+	for i in 18:
+		var b=hud_button("",-200-floori(i/5.)*52,72+(i%5)*50,48,47,show_buff.bind(i))
+		b.add_theme_font_size_override("font_size",12)
+		b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
+		b.expand_icon=true
+		b.add_theme_constant_override("icon_max_width",21)
+		for state in ["normal","hover","pressed"]:
+			b.get_theme_stylebox(state).set_content_margin_all(1)
+		b.hide()
+		buff_icons.append(b)
 	var h=row(ui)
 	ui.remove_child(h)
 	place(h,14,260,258,44)
@@ -75,7 +120,7 @@ func build_hud():
 		hud_button("GM ทดลอง",270,312,116,44,test_gm,1)
 	joy=place(Panel.new(),40,-196,160,160)
 	joy.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	joy.add_theme_stylebox_override("panel",skin("102b3e76","dcf6dca3",80))
+	joy.add_theme_stylebox_override("panel",skin("1c1c1c76","dcf6dca3",80))
 	knob=Panel.new()
 	joy.add_child(knob)
 	knob.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -93,7 +138,7 @@ func build_hud():
 	for i in 5:
 		var b=hud_button("",-633+i*75,-104,70,73,quick.bind(i))
 		b.set_meta("qa_key","quick_"+str(i+1))
-		b.add_theme_stylebox_override("normal",skin("0c2130f5","71928e",9,0))
+		b.add_theme_stylebox_override("normal",skin("1c1c1cf5","484848",9,0))
 		var art=preload("res://scripts/ui/slot_art.gd").new()
 		b.add_child(art)
 		art.position=Vector2(10,1)
@@ -108,7 +153,7 @@ func build_hud():
 		nameplate.size=Vector2(68,22)
 		hotkeys.append([b,art,nameplate])
 	aim_label=label_ui(null,"",17,TEAL)
-	aim_label.add_theme_stylebox_override("normal",skin("102335dc"))
+	aim_label.add_theme_stylebox_override("normal",skin("1c1c1cdc"))
 	place(aim_label,-627,-161,358,44)
 	notify_area()
 	if not online: persist()
@@ -117,6 +162,9 @@ func build_hud():
 func toggle_hunt():
 	if hunt_enabled:
 		stop_hunt()
+		return
+	if p.ticket.get("auto_atk",0)<=g.now:
+		toast("ใช้ใบโจมตีออโต้จากร้านยา • ของใช้อื่นๆ")
 		return
 	if p.hp<=0 or g.safe(p) or p.map==7 or p.mount:
 		toast("ออกไปเขตล่าอสูรก่อน")
@@ -143,7 +191,7 @@ func stop_hunt():
 
 func hunt_tick():
 	if not hunt_enabled: return
-	if p.id!=hunt_player or p.hp<=0 or p.map!=hunt_map or g.safe(p) or p.mount or panel_kind or p.pos.distance_to(hunt_origin)>40 or axis or Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_D):
+	if p.id!=hunt_player or p.hp<=0 or p.map!=hunt_map or g.safe(p) or p.mount or p.ticket.get("auto_atk",0)<=g.now or p.pos.distance_to(hunt_origin)>40 or axis or (not panel_kind and (Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_D))):
 		stop_hunt()
 		return
 	var t=g.mobs.get(hunt_target,{})
@@ -164,11 +212,11 @@ func hunt_tick():
 		return
 	if p.target!=t.id:
 		if p.pos.distance_to(t.pos)<=40: action("target",t.id)
-		else: guide(t.id,true)
+		else: pursue(t.id)
 		return
 	var v=g.stats(p)
 	if p.pos.distance_to(t.pos)>maxf(1.0,v.reach-.2):
-		if goal!=t.id: guide(t.id,true)
+		if goal!=t.id: pursue(t.id)
 		return
 	goal=""
 	route.clear()
@@ -178,9 +226,14 @@ func hunt_tick():
 		var skill=d.skills[key]
 		if skill.utility or skill.effect in ["blink","thrust","ambush","stun"] or p.cd.get(key,0)>g.now or p.mp<skill.mp or p.fp<skill.fp or p.pos.distance_to(t.pos)>skill.reach: continue
 		if not g.learnable(p,skill) or not v.types.any(func(kind):return kind in skill.weapons): continue
-		action("skill",key)
+		action("auto_hit",key)
 		return
-	if not p.attack: action("attack")
+	if not p.attack: action("auto_hit")
+
+func pursue(id):
+	goal=id
+	auto_fight=true
+	route.clear()
 
 func hunt_valid(t):
 	return not t.is_empty() and t.map==p.map and t.hp>0 and t.rank>=0 and t.pos.distance_to(hunt_origin)<=35 and not g.safe(t) and g.legal(p,t)
@@ -230,7 +283,7 @@ func select_near():
 	var best=1000000
 	var best_id=""
 	for t in g.mobs.values():
-		if t.map!=p.map or t.hp<=0 or t.rank<0: continue
+		if t.map!=p.map or t.hp<=0 or t.rank<0 or not g.owner_can_hit(p,t): continue
 		var dist=p.pos.distance_to(t.pos)+max(0,t.level-p.level)*5
 		if dist<best: best=dist;best_id=t.id
 	if best_id and g.mobs[best_id].pos.distance_to(p.pos)<=40: action("target",best_id)
@@ -349,6 +402,13 @@ func draw_panel(key):
 	hide_tip()
 	axis=Vector2.ZERO
 	panel_kind=key
+	if key in ["ร้านค้า","ตีบวก","แลกเปลี่ยน","ค่าพลัง","เปลี่ยนวัย"]:
+		current_scroll=null
+		holder=preload("res://scripts/ui/services.gd").new()
+		ui.add_child(holder)
+		holder.setup(self,key)
+		if is_instance_valid(notice):ui.move_child(notice,-1)
+		return
 	if key in ["กระเป๋า","คลัง","สกิล","คอมโบ","GM"]:
 		current_scroll=null
 		holder=preload("res://scripts/ui/gm_catalog.gd").new() if key=="GM" else preload("res://scripts/ui/loadout.gd").new()
@@ -357,7 +417,11 @@ func draw_panel(key):
 		if is_instance_valid(notice):ui.move_child(notice,-1)
 		return
 	var size_view=get_viewport().get_visible_rect().size
-	holder=panel((size_view.x-814)/2,28,814,size_view.y-56,"0d2436fc")
+	var scale_factor=minf(1.55,(size_view.x-32)/814.0) if size_view.y>size_view.x else 1.0
+	var max_height=680 if key in ["เควสต์","ตั้งค่า","คำสั่งผู้เล่น","เมนู"] else 1024
+	var height=minf(max_height,(size_view.y-56)/scale_factor)
+	holder=panel((size_view.x-814*scale_factor)/2,(size_view.y-height*scale_factor)/2,814,height,"101010fc")
+	holder.scale=Vector2.ONE*scale_factor
 	var v=column(holder)
 	var h=row(v)
 	var title=label_ui(h,key,26,GOLD)
@@ -415,17 +479,16 @@ func hud_refresh():
 	hud_map.text=d.maps[p.map].name+"\n"+("เขตปลอดภัย" if g.safe(p) else "เขตปะทะ" if p.pos.x<-28 or p.map==7 else "เขตเมือง" if g.in_town(p) else "เขตล่าอสูร")
 	var t=g.entity(p.target)
 	target.visible=t and t.map==p.map
-	if target.visible: target.text="%s   •   %.1f ม.\nเลือด %d"%[t.name,p.pos.distance_to(t.pos),t.hp]
-	var text="เปิดแผนที่เพื่อเลือกจุดบริการ" if g.in_town(p) else "แตะเลือกอสูร • กดโจมตี"
-	if p.quests:
-		var k=p.quests.keys()[0]
-		text=d.quests[k].name+"  %d/%d"%[p.quests[k],d.quests[k].count]
-	var trial=g.required_trial(p)
-	if trial:
-		var stage="รับเควสต์" if not trial in p.quests else "ส่งเควสต์" if g.trial_ready(p,trial) else "%d/%d"%[p.quests[trial],d.quests[trial].count]
-		text="Q • "+stage+"  "+["อาชีพ","เลือกฝ่าย","อาชีพขั้นสูง"][g.TRIALS.find(trial)]
-	elif p.invites: text="คำเชิญใหม่ • ดูที่เมนูสังคม"
-	track.text="%s\n%s"%[d.growth.names[g.age(p)],text]
+	update_target(t)
+	update_tracker()
+	if int(g.now)!=buff_time:
+		buff_time=int(g.now)
+		update_buffs()
+	if panel_kind=="เควสต์":
+		var mark=str([p.quests,p.get("hunt",{}),p.get("conquests",{}),p.done,p.level])
+		if mark!=quest_stamp:
+			quest_stamp=mark
+			refresh_panel()
 	aim_label.text="กำลังเดินทาง…" if goal else "ค่าฝึก %d   •   %d เหรียญ   •   สกิล %d"%[p.xp,p.gold,p.sp]
 	for i in 5:
 		var key=p.hot[i]
@@ -443,6 +506,7 @@ func hud_refresh():
 
 func navigate(interval=.25):
 	if not goal: return Vector2.ZERO
+	if goal.begins_with("!") and p.get("hunt",{}).get("giant","")!=goal.substr(1):goal="";return Vector2.ZERO
 	if goal.begins_with("@") and auto_fight:
 		var found=select_near()
 		if found:
@@ -459,6 +523,9 @@ func navigate(interval=.25):
 		var portal=g.land.areas[0].portals[int(goal.trim_prefix("portal"))]
 		dest=Vector2(portal[0],portal[1])
 	elif t and t.hp>0 and p.map==t.map: dest=t.pos
+	elif goal.begins_with("!"):
+		var giant=g.mobs.get(goal.substr(1),{})
+		dest=giant.pos if giant else p.hunt.home
 	elif goal.begins_with("@"):
 		var loc=d.spawn_points[goal.substr(1)]
 		dest=Vector2(loc.x,loc.z)
@@ -475,7 +542,7 @@ func navigate(interval=.25):
 			if planned_skill:
 				action("skill",planned_skill)
 				planned_skill=""
-			else: action("attack")
+			else: action("auto_hit" if hunt_enabled else "attack")
 		return Vector2.ZERO
 	if not route or route.back().distance_to(dest)>2.5:
 		route=Array(terrain.route(p.pos,dest))
@@ -484,3 +551,160 @@ func navigate(interval=.25):
 	while route and route[0].distance_to(p.pos)<.12:route.pop_front()
 	var offset=(route[0] if route else dest)-p.pos
 	return (offset/(maxf(.05,interval)*g.movement_speed(p))).limit_length()
+
+func health_bar(width,y,col):
+	var bar=ProgressBar.new()
+	bar.show_percentage=false
+	bar.add_theme_stylebox_override("background",skin(SLOT,"",3,0))
+	bar.add_theme_stylebox_override("fill",skin(col,"",3,0))
+	place(bar,(width-380)/2,y,380,21)
+	var count=label_ui(bar,"",14)
+	count.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	bar.gui_input.connect(target_input)
+	bar.hide()
+	return bar
+
+func update_target(t):
+	target_bar.visible=target.visible
+	var user=target.visible and t.id in g.chars and t.id!=p.id
+	player_btn.visible=user
+	target_mp.visible=user
+	if not target.visible:return
+	var nameplate="Lv.%d  %s"%[t.level,t.name]
+	if user:
+		nameplate+="  •  "+d.classes[t.job].name+"  "+["อิสระ","เทพ","มาร"][t.side]+"  "+t.guild
+		target.tooltip_text=nameplate
+	target.clip_text=true
+	target.text=nameplate
+	var caps=g.stats(t) if user and "stats" in t else {}
+	for bar in [target_bar,target_mp]:
+		if not bar.visible:continue
+		var k="hp" if bar==target_bar else "mp"
+		bar.max_value=t.get("max"+k,caps.get(k,1))
+		bar.value=t[k]
+		bar.get_child(0).text="%s  %d / %d"%[k.to_upper(),t[k],bar.max_value]
+
+func target_input(event):
+	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT:open_user()
+
+func open_user():
+	if p.target in g.chars and p.target!=p.id:
+		selected_user=p.target
+		open_panel("คำสั่งผู้เล่น")
+
+func fold_tracker():
+	tracker_closed=not tracker_closed
+	graphics.compact_tracker=tracker_closed
+	graphics.save_choices()
+	update_tracker()
+
+func cycle_tracker():
+	track_index+=1
+	tracker_closed=false
+	update_tracker()
+
+func tracked():
+	var keys=[]
+	var trial=g.required_trial(p)
+	if p.invites:keys.append("invite")
+	if trial:keys.append(trial)
+	elif p.level>=100 and not g.can_change(p):keys.append("age")
+	if p.get("hunt",{}):keys.append("hunt")
+	for k in p.quests:
+		if k not in keys:keys.append(k)
+	return keys
+
+func quest_count(k):
+	var q=d.quests[k]
+	if q.kind=="collect":return mini(q.count,g.available(p,q.target))
+	if q.kind=="visit":return int(q.target in p.visited)
+	if q.kind=="talk":return q.count
+	return p.quests.get(k,0)
+
+func quest_name(k):
+	if k=="invite":return "คำเชิญใหม่ • ดูคำเชิญ"
+	if k=="age":return "พิชิตบอส  %d/%d"%[d.bosses.size()-g.bosses_left(p).size(),d.bosses.size()]
+	if k=="hunt":
+		var h=p.hunt
+		if h.phase=="offer":return "ล่าพิเศษ • รอรับภารกิจ"
+		if h.phase=="giant":return "ราชัน • "+d.services.hunt.labels[h.grade]+"  0/1"
+		return "%s %d/%d"%[d.monsters[h.base].name,h.kills,h.need]
+	var q=d.quests[k]
+	var status="รับเควสต์" if not k in p.quests else "ส่งเควสต์" if quest_count(k)>=q.count else "%d/%d"%[quest_count(k),q.count]
+	return status+"  "+q.name
+
+func update_tracker():
+	var keys=tracked()
+	track_index=track_index%maxi(1,keys.size())
+	track.text="ภารกิจ  %d  %s"%[keys.size(),"+" if tracker_closed else "−"]
+	for i in tracker_buttons.size():
+		var b=tracker_buttons[i]
+		b.visible=not tracker_closed and i<keys.size()
+		if b.visible:
+			var k=keys[(track_index+i)%keys.size()]
+			b.text=quest_name(k)
+			b.tooltip_text=b.text
+			b.add_theme_color_override("font_color",Color("71ce91" if b.text.begins_with("ส่ง") else GOLD if k in g.TRIALS else WHITE))
+
+func follow(i):
+	var keys=tracked()
+	if i>=keys.size():return
+	var k=keys[(track_index+i)%keys.size()]
+	if k=="invite":open_panel("สังคม");return
+	if k=="age":quest_tab=0;open_panel("เควสต์");return
+	if k=="hunt":
+		var h=p.hunt
+		if h.phase=="offer":quest_tab=2;open_panel("เควสต์")
+		elif d.monsters[h.base].map!=p.map:visit(10)
+		else:guide("!"+h.giant if h.phase=="giant" else "@"+h.base)
+		return
+	var q=d.quests[k]
+	if k not in p.quests:visit(11)
+	elif quest_count(k)>=q.count:visit(0 if k in ["class","advance"] else 1 if k=="side" else 11)
+	elif q.target in d.spawn_points and d.spawn_points[q.target].map==p.map:guide("@"+q.target)
+	elif q.kind in ["boss","visit","kill","advance","class","side"]:visit(10)
+	else:seek_spawn()
+
+func show_buff(i):
+	toast(buff_icons[i].tooltip_text)
+
+func update_buffs():
+	var effects=[]
+	for k in p.buff:
+		if not g.buff(p,k):continue
+		var title=str(k)
+		var note=""
+		var icon="orb"
+		for skill in d.skills.values():
+			if skill.effect==k:
+				title=skill.name
+				note=skill.description
+				icon=skill.get("icon_path","orb").get_file().get_basename()
+				break
+		if k in ["poison","stun","root","weaken","mark","ice","frost"]:icon="axe"
+		if k=="immunity":title="ภูมิคุ้มกัน";note="ป้องกันการควบคุมซ้ำ";icon="shield"
+		if k in ["str","sta","dex","int"]:title="ยา "+k.to_upper();note="เพิ่ม %d แต้ม"%ceili(p.level*.2);icon="potion"
+		if k in g.EXP_BOOSTS:
+			title="กิจกรรม" if k.begins_with("event") else "ค่าฝึก"
+			note="EXP ×%s • ใช้เฉพาะตัวคูณสูงสุด"%g.EXP_BOOSTS[k]
+			icon="star"
+		effects.append([title,p.buff[k],note,icon])
+	for k in ["auto_atk","auto_loot"]:
+		if p.ticket.get(k,0)>g.now:effects.append([d.items[k].name,p.ticket[k],"อนุญาตให้เปิดใช้งาน","ticket"])
+	if p.party in g.groups:
+		effects.append(["ปาร์ตี้",0,"โบนัสกลุ่ม EXP +%d%% ก่อนแบ่ง"%mini(10,g.groups[p.party].level),"shield"])
+	var bonus=d.growth.bonus[g.natural_age(p)]
+	if bonus:effects.append(["อาหารเติบโต",0,"พลังโจมตีอสูร +%.1f%%"%(bonus*100),"food"])
+	for i in buff_icons.size():
+		var b=buff_icons[i]
+		b.visible=i<effects.size()
+		if not b.visible:continue
+		var data=effects[i]
+		var sec=ceili(data[1]-g.now)
+		var remaining="%d:%02d"%[floori(sec/60.),sec%60] if data[1] else "คงที่"
+		var path="res://assets/icons/"+data[3]+".svg"
+		if not path in icon_cache:icon_cache[path]=load(path) if ResourceLoader.exists(path) else preload("res://assets/icons/star.svg")
+		b.icon=icon_cache[path]
+		b.text=remaining
+		b.tooltip_text=data[0]+" • "+data[2]+" • "+remaining

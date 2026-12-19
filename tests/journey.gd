@@ -92,7 +92,14 @@ func prep():
 		if "slot" in d.items[it.id] or it.id in ["silk","guild"]:g.command(p,"sell",it.uid,it.n)
 	equip_shop()
 	if p.level>=7 and not upgrades and p.gold>=5000 and "3" in p.gear:
-		for k in ["sun","hole","card0","e1"]:
+		# Fixture for the rare ingredient only. Conversion and upgrade use real commands.
+		visit(8)
+		var level=d.items[p.gear["3"].id].level
+		g.give(p,g.stone_id(level,3),125)
+		for step in [3,2,1]:
+			var src=g.find_item(p.bag,g.stone_id(level,step))
+			if not src or g.command(p,"combine",src.uid,int(pow(5,step-1)))!=g.OK:return stop("combine")
+		for k in ["hole","card0","e1"]:
 			if not g.available(p,k) and not buy(k):return stop("materials")
 		visit(8)
 		var it=p.gear["3"]

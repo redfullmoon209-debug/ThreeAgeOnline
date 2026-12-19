@@ -1,13 +1,18 @@
 extends "res://scripts/ui/field.gd"
+var sound=preload("res://scripts/ui/sound.gd").new()
 # One atomic origin-local write for Web. IndexedDB sync may lag behind a page reload.
 const BrowserSave=preload("res://scripts/core/browser_save.gd")
 var last_kills=-1
 var save_error=false
 const SAVE="user://sandbox_v1.dat"
-const INK="102637f5"
+const INK="101010f5"
+const RED="c92d38"
+const LINE="484848"
+const SURFACE="1c1c1c"
+const SLOT="292929"
 const GOLD="f3d599"
-const WHITE="f0f6f5"
-const TEAL="79e3c0"
+const WHITE="ffffff"
+const TEAL="dddddd"
 var layer=CanvasLayer.new()
 var ui=Control.new()
 var account=""
@@ -72,7 +77,7 @@ var secret
 var server_url
 var saved_profiles=[]
 var muted=false
-var controls={"กระเป๋า":KEY_I,"ค่าพลัง":KEY_H,"สกิล":KEY_K,"เควสต์":KEY_Q,"แผนที่":KEY_M,"คอมโบ":KEY_C,"ปาร์ตี้":KEY_P,"กิล":KEY_G}
+var controls={"กระเป๋า":KEY_I,"ค่าพลัง":KEY_C,"สกิล":KEY_K,"เควสต์":KEY_Q,"แผนที่":KEY_M,"คอมโบ":KEY_H,"ปาร์ตี้":KEY_P,"กิล":KEY_G}
 
 func skin(bg,edge="",r=12,pad=8):
 	var box=StyleBoxFlat.new()
@@ -94,7 +99,7 @@ func place(obj,x,y,w,h):
 
 func panel(x,y,w,h,bg=INK):
 	var a=place(PanelContainer.new(),x,y,w,h)
-	a.add_theme_stylebox_override("panel",skin(bg,"486374",16,14))
+	a.add_theme_stylebox_override("panel",skin(bg,"484848",16,14))
 	return a
 
 func column(root,gap=7):
@@ -126,12 +131,13 @@ func button(root,caption,fn,w=0,accent=0):
 	b.custom_minimum_size=Vector2(w,44)
 	b.focus_mode=Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size",18)
-	var bg=["1e4051","dca858","19796f","793a42"][accent]
-	var fg="132835" if accent==1 else WHITE
+	var bg=[SLOT,RED,"72232d","56212a"][accent]
+	var fg=WHITE
 	b.add_theme_color_override("font_color",Color(fg))
-	b.add_theme_stylebox_override("normal",skin(bg,"f6d78b" if accent==1 else "53808b",10,7))
-	b.add_theme_stylebox_override("hover",skin("387283","c2dddc",10,7))
-	b.add_theme_stylebox_override("pressed",skin("348f84","d8ffdf",10,7))
+	b.add_theme_stylebox_override("normal",skin(bg,RED if accent==1 else LINE,6,5))
+	b.add_theme_stylebox_override("hover",skin("70232d","ed3949",6,5))
+	b.add_theme_stylebox_override("pressed",skin(RED,"ff8690",6,5))
+	b.pressed.connect(sound.cue)
 	b.pressed.connect(fn,CONNECT_DEFERRED)
 	return b
 
@@ -143,7 +149,7 @@ func entry(root,hint="",init=""):
 	e.custom_minimum_size=Vector2(115,46)
 	e.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	e.add_theme_font_size_override("font_size",19)
-	e.add_theme_stylebox_override("normal",skin("0a1d2c","507987"))
+	e.add_theme_stylebox_override("normal",skin(SLOT,LINE))
 	return e
 
 func scroller(root):
@@ -180,16 +186,22 @@ func toast(s):
 func notify_area():
 	notice=label_ui(null,"",18,GOLD)
 	notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	notice.add_theme_stylebox_override("normal",skin("112436e6","466577",10,5))
+	notice.add_theme_stylebox_override("normal",skin("1c1c1ce6","484848",10,5))
 	place(notice,(get_viewport().get_visible_rect().size.x-540)/2,95,540,38)
 	notice.hide()
 
 func init_shell():
+	add_child(sound)
 	add_child(layer)
 	layer.add_child(ui)
 	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ui.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var theme=Theme.new()
+	for type in ["LineEdit","TextEdit","OptionButton"]:
+		theme.set_stylebox("normal",type,skin(SLOT,LINE,5,5))
+		theme.set_stylebox("focus",type,skin(SURFACE,RED,5,5))
+	theme.set_stylebox("panel","TooltipPanel",skin(INK,RED,6,8))
+	theme.set_font_size("font_size","TooltipLabel",16)
 	theme.default_font=font
 	theme.default_font_size=18
 	ui.theme=theme
@@ -293,7 +305,7 @@ func choose_graphics(mode,cap):
 
 func display_options(box):
 	fps_label=label_ui(box,graphics_status(),19,TEAL)
-	fps_label.add_theme_stylebox_override("normal",skin("081f2e","214355",9,9))
+	fps_label.add_theme_stylebox_override("normal",skin("1c1c1c","484848",9,9))
 	fps_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	label_ui(box,"ความละเอียดภาพ 3 มิติ",19,GOLD)
 	var quality=row(box,6)
@@ -306,7 +318,7 @@ func display_options(box):
 	label_ui(box,"จำกัด FPS",19,GOLD)
 	var rate=row(box,6)
 	for cap in graphics.CAPS:
-		var option=button(rate,str(cap)+" FPS" if cap else "ตามหน้าจอ",choose_graphics.bind(graphics.mode,cap),114,1 if graphics.cap==cap else 0)
+		var option=button(rate,str(cap)+" FPS" if cap else "ตามหน้าจอ",choose_graphics.bind(graphics.mode,cap),95,1 if graphics.cap==cap else 0)
 		option.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	label_ui(box,"มีผลทันทีและจำค่าในเครื่องนี้  •  ตัวหนังสือคมชัดเท่าเดิม",16,"bdd6db",true)
 
@@ -321,7 +333,7 @@ func show_page(key):
 	for actor in actors.values(): actor.hide()
 	pool.append_array(actors.values())
 	actors.clear()
-	var card=panel(50,40,474,568,"0c2335f7")
+	var card=panel(50,40,474,568,"101010f7")
 	var v=column(card,10)
 	label_ui(v,"C R O S S   S T U D I O    /    01",16,TEAL)
 	label_ui(v,"ตั้งค่าการแสดงผล" if key=="graphics" else "สามวัยพิชิตอสูร",38 if key=="graphics" else 42,GOLD)
@@ -333,7 +345,7 @@ func show_page(key):
 			button(box,"เริ่มผจญภัย",local_login,0,1)
 			button(box,"เข้าสู่ระบบออนไลน์",show_page.bind("auth"),0,2)
 			button(box,"ตั้งค่า",login_settings)
-			label_ui(box,"เล่นแนวนอน  •  เดินทางด้วยจอยหรือ WASD\nใช้ชื่อโปรไฟล์เดิมเพื่อกลับมาเล่นต่อ",17,"b5cece",true)
+			label_ui(box,"หมุนหน้าจอได้  •  เดินทางด้วยจอยหรือ WASD\nใช้ชื่อโปรไฟล์เดิมเพื่อกลับมาเล่นต่อ",17,"b5cece",true)
 		"graphics":
 			display_options(box)
 			button(box,"กลับหน้าเข้าเกม",leave_settings,0,2)
@@ -393,7 +405,7 @@ func show_page(key):
 	if key in ["login","graphics","create"]: model_controls()
 	else:
 		var hint=label_ui(null,"ลากเพื่อหมุน  •  เลื่อนเพื่อซูม",18)
-		hint.add_theme_stylebox_override("normal",skin("122c3acc"))
+		hint.add_theme_stylebox_override("normal",skin("1c1c1ccc"))
 		place(hint,-349,-68,278,43)
 	notify_area()
 	notice.position=Vector2(530,32)
@@ -410,7 +422,7 @@ func model_controls():
 	preview_buttons()
 	var hint=label_ui(null,"ดูตัวอย่างเท่านั้น  •  ตัวละครใหม่เริ่มที่วัยเด็ก",17)
 	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_stylebox_override("normal",skin("122c3ada"))
+	hint.add_theme_stylebox_override("normal",skin("1c1c1cda"))
 	place(hint,547,-56,0,40)
 	hint.anchor_right=1
 	hint.offset_right=-23
@@ -531,7 +543,7 @@ func net_poll():
 func action(op,a="",b=0,c=""):
 	if online:
 		send({"op":op,"a":str(a),"b":int(b),"c":str(c)})
-		if panel_kind: pending_ui=true
+		if panel_kind and op not in ["target","auto_hit","skill","attack"]: pending_ui=true
 		return
 	var result=g.command(p,op,str(a),int(b),str(c))
 	if result!=g.OK: toast(result)
@@ -539,7 +551,7 @@ func action(op,a="",b=0,c=""):
 		if a=="reset":p=g.chars[p.id]
 		if a=="item":toast("รับ "+d.items[c].name+" ×"+str(b))
 		elif a in ["try","try_set"]:toast("ทดลอง "+d.items[c].name+" แล้ว")
-	if op not in ["target","attack","skill","combo","walk","dash"]:
+	if op not in ["target","attack","skill","combo","walk","dash","auto_hit"]:
 		persist()
 		refresh_panel()
 

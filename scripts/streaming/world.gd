@@ -104,6 +104,9 @@ func spawn(id,a,m,spot):
 	mobs[id]={"id":id,"base":a.id,"name":a.name,"map":m,"rank":a.rank,"level":a.level,"pos":spot,"home":spot,"hp":0 if wait else a.hp,"maxhp":a.hp,"defense":a.defense,"element":a.element,"buff":{},"threat":{},"warn":0,"ready":today if wait else 0,"next":0,"aim":spot,"patrol":spot}
 
 func brain(t,dt,players):
+	if t.has("owner"):
+		players=players.filter(func(u):return owner_can_hit(u,t))
+		if not players:return
 	var a=d.monsters.get(t.base,d.bosses.get(t.base))
 	if t.hp<=0:
 		if t.ready<=now:
@@ -168,7 +171,7 @@ func hit_player(t,p,f):
 	t.anim_start=now-.12
 	t.anim_end=now+.28
 	if buff(p,"evade") or randf()<v.evade: p.buff.erase("evade");return
-	var raw=a.atk*f*randf_range(.93,1.07)*(.72 if buff(t,"weaken") else 1.0)
+	var raw=a.atk*f*(d.services.hunt.damage[t.grade] if "grade" in t else 1.0)*randf_range(.93,1.07)*(.72 if buff(t,"weaken") else 1.0)
 	var armor=randi_range(v.dlo,v.dhi)
 	var dmg=roundi(raw*v.reduce*factor(t.element,v.resist)/(1+armor/(140.0*t.level*t.level))*(.65 if buff(p,"guard") else 1))
 	danger(p,dmg)
@@ -204,6 +207,9 @@ func tick(dt):
 		if not p.map in per_map: per_map[p.map]=[]
 		per_map[p.map].append(p)
 		if p.hp<=0: continue
+		if p.get("auto_attacking",false) and p.ticket.get("auto_atk",0)<=now:
+			p.auto_attacking=false
+			p.attack=false
 		if p.move and not buff(p,"root") and not buff(p,"stun") and not id in stalls:
 			var speed=movement_speed(p)
 			p.pos=land.move(p.map,p.pos,p.pos+p.move.limit_length()*speed*dt)
@@ -221,7 +227,17 @@ func tick(dt):
 			elif p.attack and cast(p,"")!=OK: p.attack=false
 		if slow>=1:
 			poison(p)
-			if p.pet and p.hp>0: pickup(p)
+			if p.hp>0 and not id in trades and not id in stalls:
+				var opts=p.get("auto",{})
+				if p.pet or (opts.get("loot",1) and p.ticket.get("auto_loot",0)>now):pickup(p)
+				if p.cd.get("potion",0)<=now:
+					var caps=stats(p)
+					for k in ["hp","mp"]:
+						if opts.get(k,0)>0 and p[k]*100<=caps[k]*opts[k]:
+							var potion=find_item(p.bag,k)
+							if potion:
+								use(p,potion,-1)
+								break
 			var v=stats(p)
 			if p.hp>0:
 				for k in ["hp","mp","fp"]:
@@ -234,8 +250,10 @@ func tick(dt):
 	for t in nearby_tick(per_map):
 		if t.rank<0:continue
 		if slow>=1: poison(t)
+		if not mobs.has(t.id):continue
 		var users=per_map[t.map]
 		brain(t,dt,users)
+		if not mobs.has(t.id):continue
 		var current=mobs[t.id]
 		if current.hp<=0 or current.threat or buff(current,"poison"):watch[t.id]=true
 		else:watch.erase(t.id)

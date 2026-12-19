@@ -23,7 +23,7 @@ def pace(l):
     return 10 if l==99 else l//10
 save('exp_curve',[0]+[round(need(l)*pace(l)) for l in range(1,101)])
 save('stat_scaling',dict(points=[3,5,10,15,20,25,30,36,42,48],base=25,main=20,armor=28,hp=540,sta_hp=4,sta_def=.25,hit=.92,crit=.05,crit_damage=1.65))
-save('balance',dict(training_xp=[1,1,1.10,1.45,1],ActivePatchCap=100,MaxSupportedLevel=1000,slots=4,bag=64,bank=120,initial_gold=2200,death=.02,options=[.60,.50,.20],pvp=.76,party_radius=28,skill_bonus=[30,60],speed=6,fee=2,walk=3,element=.12))
+save('balance',dict(training_xp=[1,1,1.10,1.45,1],ActivePatchCap=100,MaxSupportedLevel=1000,slots=4,bag=80,bank=120,initial_gold=2200,death=.02,options=[.60,.50,.20],pvp=.76,party_radius=28,skill_bonus=[30,60],speed=6,fee=2,walk=3,element=.12))
 save('growth',dict(threshold=[0,500,1500],bonus=[0,.075,.15],names=['วัยเด็ก','วัยเด็กโต','วัยผู้ใหญ่'],points=[10,20,35,60,100],cost=[500,900,1500,2500,4000]))
 save('enhancement',dict(chance=[100,100,70,50,40,30,20,10,5,2],gain=[0,.04,.09,.15,.23,.32,.42,.54,.68,.83,1],attack=.35,defense=.12,hp=.16))
 save('elements',dict(names=['ไร้ธาตุ','ไฟ','น้ำ','สายฟ้า','ลม','ดิน'],beats=[0,4,1,2,5,3]))
@@ -144,7 +144,7 @@ for m in maps[:6]:
         if j==7:service='อาวุธและอุปกรณ์'
         if j==5:service='ยาและอาหาร'
         categories={5:[5,6],7:[2,3,4,7]}.get(j,[j])
-        stock=[u for cat in categories for u,a in items.items() if a['shop']==cat and (cat not in (2,3,4) or m['low']-10<=a['level']<=m['high'])]
+        stock=[u for cat in categories for u,a in items.items() if u not in ('sun','moon') and a['shop']==cat and (cat not in (2,3,4) or m['low']-10<=a['level']<=m['high'])]
         shops[k]=dict(id=k,name=n,service=service,role=j,stock=stock,zone=zone,**asset())
 save('maps',maps);save('shops',shops)
 monsters={};bosses={};drops={};quests={}

@@ -207,7 +207,7 @@ func check_gm(scene):
 	if scene.panel_kind!="GM" or scene.local_source!=parent:return false
 	var book=scene.holder
 	var p=scene.p
-	if book.matches.size()!=scene.d.items.size() or book.categories.size()!=13:return false
+	if book.matches.size()!=scene.d.items.size() or book.categories.size()!=14:return false
 	book.jump(339)
 	if book.filters.page!=339:return false
 	book.set_filter("kind",1)

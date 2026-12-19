@@ -23,6 +23,8 @@ var preview_base=false
 var preview
 var font
 var effects=[]
+var fx_pool=[]
+var sunlight
 var frame_keys={}
 var active_map=-1
 var mounted=false
@@ -52,6 +54,7 @@ func setup_scene():
 	e.fog_density=.0045
 	add_child(env)
 	var sun=DirectionalLight3D.new()
+	sunlight=sun
 	sun.rotation_degrees=Vector3(-48,-38,0)
 	sun.light_energy=.68
 	sun.light_color=Color("ffe5bf")
@@ -115,6 +118,7 @@ func avatar(id,kind,pos,style,color,scale_value,caption,animation={},role=-1):
 	elif id!=a.owner_id or a.lod!=distant or a.size_factor!=scale_value or a.style_tag!=style:
 		a.style_tag=style.duplicate()
 		a.dress(id,kind,style,color,"",scale_value,font,2,0,[0,0,0,0],"",0,role,distant)
+	a.set_aura(animation.get("grade",-1),d.services.hunt.colors)
 	a.title.visible=dist<(12 if kind=="npc" else 17) and caption!=""
 	if a.title.visible and a.title.text!=caption:a.title.text=caption
 	if kind!="npc":a.title.modulate=Color("fffbed")
@@ -209,8 +213,10 @@ func render_field(dt):
 		if p.map==0 and t.rank in [0,1]:scale_value*=1.48 if t.rank==0 else 1.3
 		var color=["b79072","f29859","eddfc3","9777b8","686db3","d26153"][t.element]
 		var title=t.name if t.rank<0 else "%d  %s"%[t.level,t.name]
-		if t.hp<t.maxhp: title+="\n%d%%"%ceil(100.0*t.hp/t.maxhp)
+		if "grade" in t:scale_value*=d.services.hunt.size[t.grade]
+		if t.hp<t.maxhp:title+="\n%d / %d"%[t.hp,t.maxhp]
 		avatar(t.id,"beast",t.pos,[t.get("base","dummy"),t.rank],color,scale_value,title,t)
+		if "grade" in t:actors[t.id].title.modulate=Color(d.services.hunt.colors[t.grade])
 		if t.warn>g.now:
 			var a=actors[t.id]
 			if not is_instance_valid(a.ring):
@@ -241,28 +247,33 @@ func render_field(dt):
 	cam.position=center+back*camera_distance
 	cam.look_at(center)
 	for ev in g.events:
-		if ev[1] in actors and effects.size()<14: show_fx(ev)
+		if ev[1] in actors and effects.size()<[6,10,14][graphics.tier]: show_fx(ev)
 	g.events.clear()
 	for fx in effects.duplicate():
 		fx.life-=dt
 		if fx.life<=0:
-			fx.node.queue_free()
+			fx.node.hide()
+			fx_pool.append(fx.node)
 			effects.erase(fx)
 			continue
 		fx.node.position.y+=dt*1.45
 		fx.wave.scale+=Vector3.ONE*dt*1.9
 
 func show_fx(ev):
-	var node=Node3D.new()
-	add_child(node)
+	var reused=not fx_pool.is_empty()
+	var node=fx_pool.pop_back() if reused else Node3D.new()
+	if not reused:add_child(node)
+	node.show()
 	node.position=actors[ev[1]].position+Vector3.UP*.72
 	var color=Sparks.tint(ev[3])
-	var wave=MeshInstance3D.new()
+	var wave=node.get_child(0) if reused else MeshInstance3D.new()
+	wave.scale=Vector3.ONE
+	wave.rotation=Vector3.ZERO
 	wave.mesh=Sparks.shape(ev[3])
 	wave.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.add_child(wave)
+	if not reused:node.add_child(wave)
 	if ev[0] in actors: wave.rotation.y=actors[ev[0]].rotation.y
-	var msg=Label3D.new()
+	var msg=node.get_child(1) if reused else Label3D.new()
 	msg.font=font
 	msg.text=("✦ " if ev[4] else "")+str(ev[2]) if ev[2] else "◇"
 	msg.modulate=Color(color)
@@ -270,7 +281,7 @@ func show_fx(ev):
 	msg.font_size=56
 	msg.pixel_size=.008
 	msg.position.y=1.08
-	node.add_child(msg)
+	if not reused:node.add_child(msg)
 	effects.append({"node":node,"wave":wave,"life":.46})
 
 func launch(a,aim,fx,stamp):

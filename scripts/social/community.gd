@@ -16,24 +16,38 @@ func by_uid(arr,uid):
 		if it.uid==uid: return it
 	return {}
 
-func exchange(p,op,a,b):
+func exchange(p,op,a,b,revision):
 	var deal=trades[p.id]
 	var pair=deal.users
 	var u=chars[pair[1] if pair[0]==p.id else pair[0]]
-	if op=="cancel" or not other(p,u) or not safe(u) or not safe(p):
+	if op=="cancel" or p.hp<=0 or not other(p,u) or not safe(u) or not safe(p):
 		close_trade(p.id)
 		return "ยกเลิกแล้ว"
 	var offer=deal.offers[p.id]
+	if revision!=deal.revision:return "รายการเปลี่ยนแล้ว กรุณาตรวจสอบอีกครั้ง"
+	if op=="unlock":
+		deal.stage=1
+		deal.ready.clear()
+		deal.review.clear()
+		deal.revision=new_id()
+		return OK
+	if op=="review":
+		if deal.stage!=2 or p.id in deal.review:return BAD
+		deal.review.append(p.id)
+		return OK
 	if op in ["offer","money"]:
+		if deal.stage!=1:return BAD
 		if op=="money":
 			if b<0 or b>p.gold: return BAD
 			offer.gold=b
 		elif a in offer.items: offer.items.erase(a)
-		elif transferable(p,by_uid(p.bag,a)) and offer.items.size()<20: offer.items.append(a)
+		elif transferable(p,by_uid(p.bag,a)) and offer.items.size()<28: offer.items.append(a)
 		else: return BAD
 		deal.stage=1
 		deal.ready.clear()
+		deal.revision=new_id()
 		return OK
+	if deal.stage==2 and not p.id in deal.review:return BAD
 	if op!="confirm" or b!=deal.stage or p.id in deal.ready: return "รอยืนยันการค้า"
 	deal.ready.append(p.id)
 	if deal.ready.size()<2: return OK
@@ -42,7 +56,7 @@ func exchange(p,op,a,b):
 	for id in pair:
 		var owner=chars[id]
 		var mine=deal.offers[id]
-		if owner.gold<mine.gold or owner.bag.size()-mine.items.size()+deal.offers[pair[1-pair.find(id)]].items.size()>d.balance.bag:
+		if owner.gold<mine.gold or owner.bag.size()-mine.items.size()+deal.offers[pair[1-pair.find(id)]].items.size()>capacity(owner):
 			close_trade(p.id)
 			return BAD
 		transfer[id]=[]
@@ -57,6 +71,12 @@ func exchange(p,op,a,b):
 		for it in transfer[id]:
 			chars[id].bag.erase(it)
 			buyer.bag.append(it)
+	for id in pair:
+		var owner=chars[id]
+		var other_id=pair[1-pair.find(id)]
+		if not "history" in owner:owner.history=[]
+		owner.history.push_front({"time":int(now),"partner":chars[other_id].name,"ref":deal.revision,"sent":deal.offers[id].gold,"received":deal.offers[other_id].gold,"out":transfer[id].duplicate(true),"in":transfer[other_id].duplicate(true)})
+		if owner.history.size()>20:owner.history.pop_back()
 	close_trade(p.id)
 	return "แลกเปลี่ยนแล้ว"
 
@@ -78,6 +98,7 @@ func social(p,op,a,b,c):
 	var u=chars.get(a,{})
 	var group=groups.get(p.party,{})
 	var guild=guilds.get(p.guild,{})
+	if u and op in ["friend","invite"] and (a in p.get("blocked",[]) or p.id in u.get("blocked",[])):return BAD
 	match op:
 		"chat":
 			a=a.strip_edges().left(160)
@@ -86,14 +107,27 @@ func social(p,op,a,b,c):
 			var recipients=[]
 			for id in active:
 				var q=chars[id]
+				if p.id in q.get("blocked",[]) or id in p.get("blocked",[]):continue
 				if (b==0 and q.map==p.map) or (b==1 and id in [p.id,c]) or (b==2 and group and q.party==p.party) or (b==3 and guild and q.guild==p.guild) or (b==4 and q.side==p.side and p.side): recipients.append(id)
 			chat.append([str(b),p.name,a,recipients])
+		"block":
+			if not u or u==p:return BAD
+			if not "blocked" in p:p.blocked=[]
+			if a in p.blocked:p.blocked.erase(a)
+			else:p.blocked.append(a)
+		"report":
+			if not other(p,u) or p.cd.get("report",0)>now:return BAD
+			p.cd.report=now+30
+			return "บันทึกรายงานผู้เล่น "+u.id+" แล้ว"
 		"friend":
-			if not u or u==p: return BAD
-			if a in p.friends: p.friends.erase(a)
-			else: p.friends.append(a)
+			if not other(p,u):return BAD
+			if a in p.friends:
+				p.friends.erase(a)
+				u.friends.erase(p.id)
+			else:u.invites.friend=p.id
 		"invite":
 			if not other(p,u) or not c in ["party","guild","trade","duel"]: return BAD
+			if c in ["trade","duel"] and (p.battle>now or u.battle>now):return "กำลังต่อสู้"
 			if c=="guild" and (not guild or guild.rank[p.id]<3 or p.side!=u.side): return BAD
 			if c=="party" and group and group.leader!=p.id: return BAD
 			u.invites[c]=p.id
@@ -101,8 +135,12 @@ func social(p,op,a,b,c):
 		"accept":
 			u=chars.get(p.invites.get(a,""),{})
 			p.invites.erase(a)
-			if not other(p,u): return BAD
+			if not other(p,u) or u.id in p.get("blocked",[]) or p.id in u.get("blocked",[]):return BAD
+			if a in ["trade","duel"] and (p.battle>now or u.battle>now):return BAD
 			match a:
+				"friend":
+					if u.id not in p.friends:p.friends.append(u.id)
+					if p.id not in u.friends:u.friends.append(p.id)
 				"party":
 					if group: return BAD
 					if not u.party:
@@ -119,10 +157,11 @@ func social(p,op,a,b,c):
 					guilds[u.guild].rank[p.id]=1
 				"trade":
 					if not safe(p) or not safe(u) or u.id in trades or u.id in stalls or p.id in stalls: return BAD
-					var deal={"users":[u.id,p.id],"offers":{},"stage":1,"ready":[]}
+					var deal={"users":[u.id,p.id],"offers":{},"stage":1,"ready":[],"review":[],"revision":new_id()}
 					for id in deal.users:
 						deal.offers[id]={"items":[],"gold":0}
 						trades[id]=deal
+						chars[id].move=Vector2.ZERO
 				"duel":
 					if safe(p) or safe(u) or p.side==u.side: return BAD
 					p.duel=u.id
@@ -144,7 +183,7 @@ func social(p,op,a,b,c):
 			if not guild or not nearby(p,13): return BAD
 			if b:
 				var it=by_uid(guild.bank,a)
-				if guild.rank[p.id]<2 or not it or p.bag.size()>=d.balance.bag: return BAD
+				if guild.rank[p.id]<2 or not it or p.bag.size()>=capacity(p): return BAD
 				guild.bank.erase(it)
 				p.bag.append(it)
 			else:
@@ -171,7 +210,7 @@ func social(p,op,a,b,c):
 			if not other(p,u) or not safe(p) or not safe(u) or not a in stalls: return BAD
 			var sale=stalls[a]
 			var it=by_uid(u.bag,c)
-			if sale.uid!=c or sale.price!=b or b>p.gold or p.bag.size()>=d.balance.bag or not transferable(u,it): return BAD
+			if sale.uid!=c or sale.price!=b or b>p.gold or p.bag.size()>=capacity(p) or not transferable(u,it): return BAD
 			p.gold-=b
 			u.gold+=b
 			u.bag.erase(it)

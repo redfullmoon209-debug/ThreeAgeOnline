@@ -15,8 +15,8 @@ var events = []
 var fort = {"owner":"","points":0,"leader":""}
 var seq = 0
 var gm = {}
-const SLOTS = ["มือหลัก","มือรอง","ศีรษะ","เสื้อ","ถุงมือ","รองเท้า","สร้อย","แหวนซ้าย","แหวนขวา","ต่างหู","แฟชั่นศีรษะ","แฟชั่นเสื้อ","แฟชั่นมือ","แฟชั่นเท้า"]
-const STATS = ["พละกำลัง","ทรหด","ปราดเปรียว","ปัญญา"]
+const SLOTS = ["มือหลัก","มือรอง","ศีรษะ","เสื้อ","ถุงมือ","รองเท้า","สร้อย","แหวนซ้าย","แหวนขวา","ต่างหู","แฟชั่นศีรษะ","แฟชั่นเสื้อ","แฟชั่นมือ","แฟชั่นเท้า","ต่างหูขวา"]
+const STATS = ["พละกำลัง","ทรหด","ปราดเปรียว","ปัญญา","จิตวิญญาณ"]
 const BAD = "ทำรายการไม่ได้"
 const OK = "สำเร็จ"
 
@@ -52,7 +52,7 @@ func restore(data):
 	for t in mobs.values():
 		var base=t.get("base","")
 		var record=d.monsters.get(base,d.bosses.get(base))
-		if record:
+		if record and not t.has("owner"):
 			t.level=record.level
 			t.defense=record.defense
 			t.element=record.element
@@ -63,6 +63,7 @@ func restore(data):
 		# A moved building or shoreline must never trap a returning character.
 		if p.map in [0,4,5] and not land.open(p.map,p.pos):p.pos=land.arrival(p.map)
 		p.move=Vector2.ZERO
+		while p.stats.size()<5:p.stats.append(0)
 		p.pending=[]
 		p.attack=false
 		p.queue=[]
@@ -84,14 +85,41 @@ func create(account,n,look):
 		if a.account==account: count+=1
 	if count>=d.balance.slots: return ""
 	var id="p"+new_id()
-	var p={"id":id,"name":n,"account":account,"look":look,"level":1,"xp":0,"gold":d.balance.initial_gold,"job":0,"side":0,"growth":0,"stats":[0,0,0,0],"extra":0,"sp":1,"learn":{"s01":1},"master":{},"bag":[stack("hp",8),stack("mp",3),stack("fp",5),stack("return",2)],"bank":[],"gear":{"0":stack("w0_0_1_n")},"buff":{},"cd":{},"hp":1,"mp":1,"fp":1,"loss":0,"map":0,"pos":land.arrival(0),"move":Vector2.ZERO,"walk":false,"target":"","pending":[],"queue":[],"attack":false,"combo":["s01","","","",""],"hot":["s01","","","","","","","",""],"ticket":{},"mount":"","pet":"","quests":{},"done":{},"daily":-1,"kills":0,"party":"","guild":"","invites":{},"friends":[],"battle":0,"god":false,"log":{},"note":"","visited":[0],"keys":{}}
+	var p={"id":id,"name":n,"account":account,"look":look,"level":1,"xp":0,"gold":d.balance.initial_gold,"job":0,"side":0,"growth":0,"stats":[0,0,0,0,0],"extra":0,"sp":1,"learn":{"s01":1},"master":{},"bag":[stack("hp",8),stack("mp",3),stack("fp",5),stack("return",2)],"bank":[],"gear":{"0":stack("w0_0_1_n")},"buff":{},"cd":{},"hp":1,"mp":1,"fp":1,"loss":0,"map":0,"pos":land.arrival(0),"move":Vector2.ZERO,"walk":false,"target":"","pending":[],"queue":[],"attack":false,"combo":["s01","","","",""],"hot":["s01","","","","","","","",""],"ticket":{},"mount":"","pet":"","quests":{},"done":{},"daily":-1,"kills":0,"party":"","guild":"","invites":{},"friends":[],"battle":0,"god":false,"log":{},"note":"","visited":[0],"keys":{}}
 	for slot in range(2,6): p.gear[str(slot)]=stack("a0_1_n"+str(slot-2))
 	chars[id]=p
 	refill(p)
 	return id
 
-func age(p):
+func capacity(p):
+	return d.balance.bag+p.get("extra_slots",0)
+
+func natural_age(p):
 	return int(p.growth>=d.growth.threshold[1])+int(p.growth>=d.growth.threshold[2])
+
+func age(p):
+	return p.get("form",natural_age(p))
+
+func bosses_left(p):
+	return d.bosses.keys().filter(func(k):return k not in p.get("conquests",{}))
+
+func can_change(p):
+	return p.level>=100 and not required_trial(p) and bosses_left(p).is_empty()
+
+func change_form(p,index,options):
+	if not can_change(p) or not safe(p) or p.battle>now or index not in [0,1,2]:return BAD
+	var fields=options.split(",")
+	if fields.size()!=5:return BAD
+	var look=[p.look[0]]
+	for i in 5:
+		if not fields[i].is_valid_int() or int(fields[i])<0 or int(fields[i])>=[4,5,4,3,5][i]:return BAD
+		look.append(int(fields[i]))
+	if index==age(p) and look==p.look:return BAD
+	if p.gold<d.services.age_price:return "เหรียญไม่พอ"
+	p.gold-=d.services.age_price
+	p.form=index
+	p.look=look
+	return "เปลี่ยนรูปลักษณ์แล้ว"
 
 func has_job(p,j):
 	return j==-1 or p.job==j or (j>0 and d.classes[p.job].parent==j)
@@ -110,10 +138,19 @@ func scaled(it):
 		r[k]=roundi(a[k]*(1+f*d.enhancement[k.get_slice("_",0)]))
 	return r
 
-func stats(p,pvp=false):
+# The optional cumulative source layer is used only by the stat inspector.
+# Gameplay uses the same final pass, including rounding and all caps.
+func stats(p,pvp=false,layer=7):
+	if layer<4:
+		p=p.duplicate()
+		p.gear={}
+		if layer<3:p.buff={}
+		if layer<2:p.guild=""
+		if layer<1:p.stats=[0,0,0,0,0]
 	var l=p.level
 	var s=d.stat_scaling
 	var v=p.stats.duplicate()
+	if v.size()==4:v.append(0)
 	var sets={}
 	var atk=[0,0]
 	var df=[0,0]
@@ -125,8 +162,8 @@ func stats(p,pvp=false):
 	for it in p.gear.values():
 		var a=d.items[it.id]
 		if a.slot>=10: continue
-		var b=scaled(it)
-		if it.mode==(2 if pvp else 1): spec+=1
+		var b=scaled(it) if layer>=5 else a
+		if layer>=7 and it.mode==(2 if pvp else 1): spec+=it.get("roll",100)/100.0
 		if a.weapon:
 			types.append(a.weapon)
 			if a.slot==0: el=it.element
@@ -136,10 +173,10 @@ func stats(p,pvp=false):
 		df[0]+=b.defense_min
 		df[1]+=b.defense_max
 		hp+=b.hp
-		for card in it.cards:
+		for card in it.cards if layer>=7 else []:
 			var c=d.cards[card]
 			v[c.stat]+=c.value
-		if a.set_id: sets[a.set_id]=sets.get(a.set_id,0)+1
+		if layer>=6 and a.set_id: sets[a.set_id]=sets.get(a.set_id,0)+1
 	var ap=1.0
 	var dp=1.0
 	var life=1.0
@@ -166,10 +203,10 @@ func stats(p,pvp=false):
 	var dex=v[2]
 	var spec_fraction=min(1.0,spec/9.0)
 	var mod=1+spec_fraction*d.balance.options[int(pvp)]
-	if not pvp: mod+=d.growth.bonus[age(p)]
+	if not pvp and layer>=3: mod+=d.growth.bonus[natural_age(p)]
 	var speed=1+min(.7,dex*.002)+(.3 if buff(p,"haste") or buff(p,"frenzy") else 0)
-	var cast=1+min(.4,v[3]*.001)+(.3 if buff(p,"haste") else 0)
-	return {"lo":roundi((base+atk[0])*ap),"hi":roundi((base+atk[1])*ap),"dlo":roundi((guard+df[0])*dp),"dhi":roundi((guard+df[1])*dp),"hp":roundi((s.hp*l*l+s.sta_hp*v[1]*l+hp)*life),"mp":80+6*l+v[3]*4,"fp":80+6*l+v[1]*4,"crit":s.crit+min(.4,dex*.001)+(.18 if buff(p,"frenzy") else 0),"speed":speed,"cast":cast,"hit":s.hit+dex*.0005+(.15 if buff(p,"sight") else 0),"evade":min(.35,dex*.001)+(.18 if buff(p,"agility") else 0),"magic":magic,"int":v[3],"types":types,"element":el,"resist":resist,"mod":mod,"reduce":1-d.balance.options[2]*spec_fraction,"reach":(15 if magic or types.has("ธนู") or types.has("หน้าไม้") or types.has("อาวุธขว้าง") else 3.6)+(4 if buff(p,"sight") else 0)}
+	var cast=1+min(.4,v[3]*.001+v[4]*d.services.wis_cast)+(.3 if buff(p,"haste") else 0)
+	return {"lo":roundi((base+atk[0])*ap),"hi":roundi((base+atk[1])*ap),"dlo":roundi((guard+df[0])*dp),"dhi":roundi((guard+df[1])*dp),"hp":roundi((s.hp*l*l+s.sta_hp*v[1]*l+hp)*life),"mp":80+6*l+v[3]*4+v[4]*d.services.wis_mp,"fp":80+6*l+v[1]*4,"crit":s.crit+min(.4,dex*.001)+(.18 if buff(p,"frenzy") else 0),"speed":speed,"cast":cast,"hit":s.hit+dex*.0005+(.15 if buff(p,"sight") else 0),"evade":min(.35,dex*.001)+(.18 if buff(p,"agility") else 0),"magic":magic,"int":v[3],"types":types,"element":el,"resist":resist,"mod":mod,"reduce":1-d.balance.options[2]*spec_fraction,"reach":(15 if magic or types.has("ธนู") or types.has("หน้าไม้") or types.has("อาวุธขว้าง") else 3.6)+(4 if buff(p,"sight") else 0)}
 
 func refill(p):
 	var v=stats(p)
@@ -205,21 +242,16 @@ func finish_trial(p,key):
 	earn(p,d.quests[key].exp)
 
 func earn(p,n):
-	if p.level>=d.balance.ActivePatchCap: return
+	if n<=0 or p.level>=d.balance.ActivePatchCap or required_trial(p): return
 	p.xp+=int(n)
 	while p.level<d.balance.ActivePatchCap and p.xp>=d.exp_curve[p.level]:
-		if required_trial(p):
-			p.xp=d.exp_curve[p.level]
-			p.note="กด Q ทำเควสต์หลักก่อนเลื่อนระดับ"
-			return
 		p.xp-=d.exp_curve[p.level]
 		p.level+=1
 		skill_award(p,2+int(p.level/20.0))
 		refill(p)
 		p.note="เลื่อนระดับเป็น %d"%p.level
 		if required_trial(p):
-			# Discard overflow from a large grant at the boundary. During a trial
-			# ordinary hunting can fill one bar, never stockpile further levels.
+			# Never bank overflow or rewards during a mandatory trial.
 			p.xp=0
 			p.note="ถึง Lv.%d • กด Q รับเควสต์หลัก"%p.level
 			return
@@ -295,10 +327,16 @@ func tooltip(it):
 		if a.set_id:
 			var b=d.equipment_sets[a.set_id].four
 			lines.append("2 ชิ้น ป้องกัน +2% • 4 ชิ้น โจมตีและชีวิต +2.5% "+STATS[b.stat]+" +%d"%b.points)
-		if it.mode: lines.append(["","ล่าอสูร","ประลอง"][it.mode]+" • โจมตี +%.2f%% ป้องกัน +2.22%%"%([0,60,50][it.mode]/9.0))
+		if it.mode:
+			var ratio=it.get("roll",100)/9.0
+			lines.append(["","PvE","PvP"][it.mode]+" • โจมตี +%.2f%% ป้องกัน +%.2f%%"%[d.balance.options[it.mode-1]*ratio,d.balance.options[2]*ratio])
 		if it.element: lines.append("ธาตุ"+d.elements.names[it.element])
 		if it.holes: lines.append("รู %d / %d"%[it.cards.size(),it.holes])
 		for c in it.cards: lines.append(d.items[c].name+" +%d"%d.cards[c].value)
+	if it.id=="hunt":lines.append("เหลือ %d/%d ครั้ง • ยกเลิกไม่คืนสิทธิ์"%[it.get("uses",d.services.hunt.uses),d.services.hunt.uses])
+	if it.id=="luck":lines.append("เพิ่มโอกาสสำเร็จ %d จุดเปอร์เซ็นต์"%d.services.luck_points)
+	if it.id=="safe":lines.append("ป้องกันอุปกรณ์แตกเมื่อพลาด • ใช้ 1 ใบต่อครั้ง")
+	if "step" in a and a.step:lines.append("รวม 5 ชิ้นที่ช่างตีเหล็ก")
 	if "growth" in a: lines.append("เติบโต +%d"%d.growth.points[a.growth])
 	if "amount" in a: lines.append("ฟื้นฟู 38%")
 	lines.append("ขายคืน %d เหรียญ"%a.sell)
