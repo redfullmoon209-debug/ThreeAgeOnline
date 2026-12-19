@@ -7,6 +7,65 @@ const WOOD=preload("res://assets/groves/CommonTree_5.glb")
 const PINE=preload("res://assets/groves/Pine_5.glb")
 
 var batches={}
+var roads={}
+var foliage=[]
+var details=[]
+var last_view=Vector2.INF
+var last_radius=0.0
+
+# Each entry can be culled independently by the camera. Dense trees use a small
+# canopy and trunk in the distance, sharing the same world-space positions.
+func update_view(point,radius):
+	if radius==last_radius and point.distance_squared_to(last_view)<16.0:return
+	last_view=point
+	last_radius=radius
+	for row in foliage:
+		var dist=point.distance_squared_to(row[0])
+		var near_range=radius+(5. if row[1].visible else .0)
+		row[1].visible=dist<near_range*near_range
+		row[2].visible=not row[1].visible and dist<210.*210.
+	for row in details:
+		var end=radius+row[2]
+		row[1].visible=point.distance_squared_to(row[0])<end*end
+
+func canopy(rows,pine):
+	var proxy=Node3D.new()
+	add_child(proxy)
+	for trunk in [false,true]:
+		var model
+		if trunk:model=BoxMesh.new()
+		elif pine:
+			model=CylinderMesh.new()
+			model.radial_segments=7
+			model.rings=0
+			model.top_radius=.05
+			model.height=1
+		else:
+			model=SphereMesh.new()
+			model.height=1
+			model.rings=2
+			model.radial_segments=7
+		var mm=MultiMesh.new()
+		mm.transform_format=MultiMesh.TRANSFORM_3D
+		mm.use_colors=true
+		mm.mesh=model
+		var crowns=1 if trunk else 3
+		mm.instance_count=rows.size()*crowns
+		for i in rows.size():
+			var t=rows[i][0]
+			for j in crowns:
+				var size=Vector3(.43,3.,.43) if trunk else Vector3(4.3-j,3.9-j*.37,4.3-j) if pine else Vector3(4.1-j*.33,4.-j*.35,4.-j*.25)
+				var mid=Vector3(0,1.5,0) if trunk else Vector3(0,3.2+1.73*j,0) if pine else [Vector3(-.95,4.1,0),Vector3(1.12,4.,.39),Vector3(0,5.05,-.61)][j]
+				mm.set_instance_transform(i*crowns+j,t*Transform3D(Basis.from_scale(size),mid))
+				var ink=Color("764833" if trunk else "9abfd4" if region==5 else "277250" if pine else "42803e")
+				mm.set_instance_color(i*crowns+j,ink.lightened(j*.059))
+		var item=MultiMeshInstance3D.new()
+		item.multimesh=mm
+		item.material_override=material
+		item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		proxy.add_child(item)
+	return proxy
+
 
 func tree_mesh(pine):
 	var scene=(PINE if pine else WOOD).instantiate()
@@ -60,41 +119,58 @@ func flush():
 			"Cloud","Gem":
 				model=SphereMesh.new()
 				model.height=1
-				model.rings=3
-				model.radial_segments=8
+				model.rings=2
+				model.radial_segments=7
 			"Roof":
 				model=PrismMesh.new()
 				model.size=Vector3.ONE
 			_:
 				model=CylinderMesh.new()
 				model.radial_segments=128 if kind=="Floor" else 8 if kind in ["Rock","Cone","Spire"] else 14 if region in [0,4,5] or not field else 24
-				model.rings=1
+				model.rings=0
 				model.top_radius=.5
 				model.bottom_radius=.5
 				model.height=1
 				if kind=="Rock":model.top_radius=.28
 				if kind=="Spire":model.bottom_radius=.02
 				if kind=="Cone":model.top_radius=0
-		var instance=MultiMeshInstance3D.new()
-		var mm=MultiMesh.new()
-		mm.transform_format=MultiMesh.TRANSFORM_3D
-		mm.use_colors=true
-		mm.mesh=model
-		mm.instance_count=batches[kind].size()
-		for j in mm.instance_count:
-			var row=batches[kind][j]
-			mm.set_instance_transform(j,row[0])
-			mm.set_instance_color(j,row[1])
-		instance.multimesh=mm
-		if kind=="Shadow":
-			var shade=ShaderMaterial.new()
-			shade.shader=preload("res://scripts/streaming/contact.gdshader")
-			instance.material_override=shade
-		elif kind not in ["Tree","Fir"]:instance.material_override=material
-		if OS.has_feature("web") or not field or kind in ["Shadow","Gem","Cylinder"]:
-			instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(instance)
+		var size=32. if kind in ["Tree","Fir"] else 64. if field else 158.
+		var groups={}
+		for row in batches[kind]:
+			var pos=row[0].origin
+			var grid=Vector2i(floori(pos.x/size+.5),floori(pos.z/size+.5))
+			if not groups.has(grid):groups[grid]=[]
+			groups[grid].append(row)
+		for grid in groups:
+			spawn_group(kind,model,groups[grid],Vector2(grid)*size)
 	batches.clear()
+
+func spawn_group(kind,model,rows,center):
+	var instance=MultiMeshInstance3D.new()
+	var mm=MultiMesh.new()
+	mm.transform_format=MultiMesh.TRANSFORM_3D
+	mm.use_colors=true
+	mm.mesh=model
+	mm.instance_count=rows.size()
+	for j in mm.instance_count:
+		var row=rows[j]
+		mm.set_instance_transform(j,row[0])
+		mm.set_instance_color(j,row[1])
+	instance.multimesh=mm
+	if kind=="Shadow":
+		var shade=ShaderMaterial.new()
+		shade.shader=preload("res://scripts/streaming/contact.gdshader")
+		instance.material_override=shade
+	elif kind not in ["Tree","Fir"]:instance.material_override=material
+	if OS.has_feature("web") or not field or kind in ["Shadow","Gem","Cylinder"]:
+		instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(instance)
+	if kind in ["Tree","Fir"]:
+		foliage.append([center,instance,canopy(rows,kind=="Fir")])
+	elif field and region<6:
+		var extra=32. if kind in ["Gem","Rock","Shadow"] else 112.
+		details.append([center,instance,extra])
+
 
 func sign_at(v,title,ink,high=3.9):
 	var sign=Label3D.new()
@@ -114,46 +190,60 @@ func vertex(v,ink):
 	track.set_color(ink)
 	track.add_vertex(field.point(v)+Vector3.UP*(.058+road_lift))
 
-func road_path(path,width):
-	var radius=width/2.0
-	var ink=Color("b79165") if region==0 else Color("dac5a0") if region!=2 else Color("cedbe2")
-	var offset=[-radius,-radius+.46,0,radius-.46,radius]
-	var prev
+# Only store segment endpoints on map entry. Bake the road surface with its
+# terrain tile, including intersections and the existing lift at crossings.
+func index_path(path,width):
+	var prev=null
 	for pair in path:
 		var v=Vector2(pair[0],pair[1])
+		var grid=Vector2i((v/32.).floor())
+		if not roads.has(grid):roads[grid]=[]
+		roads[grid].append([v,null,width,road_lift+.006,0])
 		if prev!=null:
-			var side=prev.direction_to(v).orthogonal()
 			var count=maxi(1,ceili(prev.distance_to(v)/4))
+			var a=prev
 			for j in count:
-				var a=prev.lerp(v,float(j)/count)
 				var b=prev.lerp(v,float(j+1)/count)
-				for k in 4:
-					var tint=ink.lightened(.028*sin(j*3.7)) if k in [1,2] else ink.darkened(.29)
-					var l=side*offset[k]
-					var r=side*offset[k+1]
-					for pos in [a+l,b+l,b+r,a+l,b+r,a+r]:vertex(pos,tint)
-		# Rounded junctions have the same clear width as the straight roads.
-		road_lift+=.006
-		for k in 16:
-			vertex(v,ink)
-			vertex(v+Vector2.from_angle(TAU*k/16)*radius,ink)
-			vertex(v+Vector2.from_angle(TAU*(k+1)/16)*radius,ink)
-		road_lift-=.006
+				grid=Vector2i(((a+b)/64.).floor())
+				if not roads.has(grid):roads[grid]=[]
+				roads[grid].append([a,b,width,road_lift,j])
+				a=b
 		prev=v
 
-func fields(plan):
+func tile_roads(tile,key):
+	if not roads.has(key):return
 	track.clear()
 	track.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for road in plan.roads:
-		if region==0 and Vector2(road[0][0],road[0][1]).length()<149:continue
-		# Separate crossing paths so their coloured verges do not share a depth plane.
-		road_lift=.0 if road.size()>2 else .018 if road[0][0]==road[1][0] or road[0][1]==road[1][1] else .036
-		road_path(road,plan.width)
+	var ink=Color("b79165" if region==0 else "cedbe2" if region==2 else "dac5a0")
+	for part in roads[key]:
+		var a=part[0]
+		var b=part[1]
+		var radius=part[2]*.5
+		road_lift=part[3]
+		if b==null:
+			for k in 16:
+				vertex(a,ink)
+				vertex(a+Vector2.from_angle(TAU*k/16)*radius,ink)
+				vertex(a+Vector2.from_angle(TAU*(k+1)/16)*radius,ink)
+		else:
+			var offset=[-radius,-radius+.46,0,radius-.46,radius]
+			var side=a.direction_to(b).orthogonal()
+			for k in 4:
+				var tint=ink.lightened(.028*sin(part[4]*3.7)) if k in [1,2] else ink.darkened(.29)
+				var l=side*offset[k]
+				var r=side*offset[k+1]
+				for pos in [a+l,b+l,b+r,a+l,b+r,a+r]:vertex(pos,tint)
 	var lanes=MeshInstance3D.new()
 	lanes.mesh=track.commit()
 	lanes.material_override=road_material
 	lanes.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(lanes)
+	tile.add_child(lanes)
+
+func fields(plan):
+	for road in plan.roads:
+		if region==0 and Vector2(road[0][0],road[0][1]).length()<149:continue
+		road_lift=.0 if road.size()>2 else .018 if road[0][0]==road[1][0] or road[0][1]==road[1][1] else .036
+		index_path(road,plan.width)
 	var h=plan.safe
 	var names=[["ใต้ • ทุ่งเริ่มต้น 1–15","ตะวันออก 16–25","ตะวันตก 26–35","เหนือ 36–44"],["ใต้ 45–52","ตะวันออก","ตะวันตก","เหนือ 53–59"],["ใต้ 60–66","ตะวันออก 73–79","ตะวันตก 67–72","เหนือ • ทางแยก"],["ใต้ • ทางแยก","ตะวันออก 90–100","ตะวันตก 80–89","เหนือ • ทางแยก"]]
 	for k in 4:
@@ -204,6 +294,10 @@ func build(terrain,m,plan):
 		remove_child(child)
 		child.queue_free()
 	labels.clear()
+	foliage.clear()
+	details.clear()
+	roads.clear()
+	last_view=Vector2.INF
 	field=terrain
 	region=m
 	if not plan:return

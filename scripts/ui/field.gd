@@ -5,7 +5,9 @@ var g=preload("res://scripts/core/game.gd").new()
 var d=g.d
 var p={}
 var cam=Camera3D.new()
-var terrain=preload("res://scripts/streaming/terrain.gd").new()
+var graphics=preload("res://scripts/ui/graphics.gd").new()
+var fps_label
+var terrain=preload("res://scripts/streaming/terrain.gd").new(g.land)
 var actors={}
 var pool=[]
 var focus=Vector2.ZERO
@@ -66,7 +68,8 @@ func setup_scene():
 	warp_label.text="วาร์ปในเมือง"
 	warp_label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(warp_label)
-	if OS.has_feature("web"): get_viewport().scaling_3d_scale=.78
+	graphics.load_choices()
+	graphics.apply(get_viewport(),terrain)
 	cam.fov=52
 	cam.far=390
 	preview=Actor.new()
@@ -106,12 +109,15 @@ func avatar(id,kind,pos,style,color,scale_value,caption,animation={},role=-1):
 		actor.rotation.y=atan2(-pos.x,-pos.y) if kind=="npc" else float(abs(hash(id))%628)*.01 if kind=="beast" else 0.0
 	var a=actors[id]
 	var dist=pos.distance_to(p.pos)
-	var distant=dist>(13 if a.lod else 16)
+	var near_cut=[12.,16.,19.][graphics.tier]
+	var distant=dist>(near_cut-3. if a.lod else near_cut) and id!=p.target
 	if kind=="hero": dress_hero(a,animation,1.0,distant)
-	else: a.dress(id,kind,style,color,"",scale_value,font,2,0,[0,0,0,0],"",0,role,distant)
-	a.title.text=caption
-	a.title.visible=pos.distance_to(p.pos)<(12 if kind=="npc" else 17) and caption!=""
-	a.title.modulate=Color("ffdf94") if kind=="npc" else Color("fffbed")
+	elif id!=a.owner_id or a.lod!=distant or a.size_factor!=scale_value or a.style_tag!=style:
+		a.style_tag=style.duplicate()
+		a.dress(id,kind,style,color,"",scale_value,font,2,0,[0,0,0,0],"",0,role,distant)
+	a.title.visible=dist<(12 if kind=="npc" else 17) and caption!=""
+	if a.title.visible and a.title.text!=caption:a.title.text=caption
+	if kind!="npc":a.title.modulate=Color("fffbed")
 	a.marker.visible=p.target==id or id==p.get("guide","")
 	var old=Vector2(a.position.x,a.position.z)
 	var moving=pos.distance_to(old)>.018
@@ -128,7 +134,7 @@ func avatar(id,kind,pos,style,color,scale_value,caption,animation={},role=-1):
 	var point=terrain.point(pos)
 	var ride=kind=="hero" and animation.get("mount","")!=""
 	if ride: point.y+=maxf(.045,1.06-a.rig.get_bone_rest(0).origin.y)
-	a.position=a.position.lerp(point,1 if old.distance_to(pos)>4 else minf(1,dt*18))
+	a.position=a.position.lerp(point,1 if old.distance_to(pos)>4 else 1.-exp(-dt*22.))
 	if kind=="beast" and str(style[0]).begins_with("mount"):
 		a.rotation.y=actors[animation.id].rotation.y
 	var fx={}
@@ -137,6 +143,7 @@ func avatar(id,kind,pos,style,color,scale_value,caption,animation={},role=-1):
 		fx={"name":animation.get("anim","bite"),"time":g.now-start,"impact":animation.get("anim_hit",start+.12)-start,"hits":animation.get("anim_hits",1)}
 	elif animation.get("warn",0)>g.now:
 		fx={"name":"warn","time":0,"impact":1.65,"hits":1}
+	a.idle_interval=.15 if distant and dist>27 and not moving else .08 if distant else 0.
 	a.animate(dt,moving,fx,animation.get("hit_at",0)+.15>g.now,animation.get("hp",1)<=0,animation.get("buff",{}).get("stun",0)>g.now,animation.get("walk",false),turn,ride)
 	if kind=="hero" and fx and aim and target!=id and not animation.get("buff",{}).get("stun",0)>g.now:
 		launch(a,aim,fx,animation.get("anim_start",0))
@@ -163,6 +170,7 @@ func render_field(dt):
 		return
 	preview.hide()
 	if active_map!=p.map:
+		graphics.reset()
 		if p.map==4:yaw=-1.36
 		elif p.map==5:yaw=-.46
 		elif active_map in [4,5]:yaw=0.0
@@ -220,7 +228,9 @@ func render_field(dt):
 			if is_instance_valid(a.projectile): a.projectile.queue_free()
 			pool.append(a)
 			actors.erase(key)
-	focus=focus.lerp(p.pos,minf(dt*15,1))
+	# Match the interpolated pose instead of independently chasing 20 Hz updates.
+	var visual=actors[p.id].position if actors.has(p.id) else terrain.point(p.pos)
+	focus=Vector2(visual.x,visual.z)
 	var center=terrain.point(focus)+Vector3.UP*1.04
 	var back=Vector3(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))
 	var camera_distance=zoom

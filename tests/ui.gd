@@ -45,6 +45,20 @@ func go():
 		scene.open_panel(key)
 		await process_frame
 		print("panel ",key,scene.holder.size)
+	var original_mode=scene.graphics.mode
+	var original_cap=scene.graphics.cap
+	scene.open_panel("ตั้งค่า")
+	scene.choose_graphics(1,30)
+	var fresh=preload("res://scripts/ui/graphics.gd").new()
+	fresh.load_choices()
+	var ok=fresh.mode==1 and fresh.cap==30 and Engine.max_fps==30 and scene.terrain.detail_radius==32.
+	scene.choose_graphics(3,0)
+	ok=ok and scene.graphics.tier==2 and Engine.max_fps==0
+	scene.choose_graphics(original_mode,original_cap)
+	if not ok:
+		printerr("FAILED graphics choices")
+		quit(1);return
+	print("PASS FPS controls, persistent quality and restored defaults")
 	scene.close_panel()
 	if not await check_loadout(scene):
 		printerr("FAILED loadout")

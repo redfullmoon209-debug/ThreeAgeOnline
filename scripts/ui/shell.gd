@@ -200,7 +200,7 @@ func init_shell():
 	show_page("login")
 
 func load_local():
-	g=preload("res://scripts/core/game.gd").new()
+	if page or g.chars or g.mobs:g=preload("res://scripts/core/game.gd").new()
 	if OS.has_feature("web"):
 		var browser_state=BrowserSave.read()
 		if browser_state:

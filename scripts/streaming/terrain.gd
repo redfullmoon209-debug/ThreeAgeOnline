@@ -7,7 +7,15 @@ var snow=CPUParticles3D.new()
 var chunks={}
 var plaza=preload("res://scripts/streaming/plaza.gd").new()
 var district=preload("res://scripts/streaming/district.gd").new()
-var land=preload("res://scripts/streaming/layout.gd").new()
+var land
+var detail_radius=47.
+var maps={}
+var work={}
+var waiting=[]
+var shapes={}
+var loaded=0
+var reused=0
+var budget_usec=1600
 var pads=[]
 var paving=ShaderMaterial.new()
 var d=preload("res://scripts/core/catalog.gd").load_all()
@@ -21,7 +29,8 @@ var surface=StandardMaterial3D.new()
 var pending=[]
 var center=Vector2i(999,999)
 
-func _init():
+func _init(layout=null):
+	land=layout if layout else preload("res://scripts/streaming/layout.gd").new()
 	add_child(skylands)
 	preload("res://scripts/streaming/horizon.gd").build(skylands)
 	courtyard.shader=preload("res://scripts/streaming/courtyard.gdshader")
@@ -68,7 +77,22 @@ func prepare_city(m):
 		paving.set_shader_parameter("city_axes",town_axes)
 		paving.set_shader_parameter("gate",gate)
 	plaza.rebuild(city,pads)
-	district.build(self,m,land.areas.get(m,{}))
+	# Keep only the current and two most recently visited sets of static landmarks.
+	district.hide()
+	if maps.has(m):
+		district=maps[m]
+		maps.erase(m)
+	else:
+		if not maps.is_empty():
+			district=preload("res://scripts/streaming/district.gd").new()
+			add_child(district)
+		district.build(self,m,land.areas.get(m,{}))
+	maps[m]=district
+	if maps.size()>3:
+		var old=maps.keys()[0]
+		maps[old].queue_free()
+		maps.erase(old)
+	district.show()
 
 func gate_distance(v):
 	return v.distance_to(gate_dir*clampf(v.dot(gate_dir),0,gate.length()))
@@ -103,6 +127,7 @@ func point(v):
 func color_at(x,z):
 	var v=Vector2(x,z)
 	var c=ground
+	if region==0 and v.length_squared()<142.*142.:return ground
 	if region<4:
 		var edge=maxf(absf(x),absf(z))
 		var wash=.039*sin(x*.39+z*.24)+.04*cos(x*.115-z*.093)
@@ -147,71 +172,198 @@ func color_at(x,z):
 	var tint=.055*sin(x*4.2+z*.36)+.032*cos(x*.88-z*.32)
 	return c.lightened(tint)
 
-func make_chunk(cell,step):
-	var st=SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var width=int(SIDE/step)+1
-	for i in width:
-		for j in width:
-			var x=cell.x*SIDE+i*step
-			var z=cell.y*SIDE+j*step
-			if region<4:
-				var limit=int(d.maps[region].size/2)
-				x=clampi(x,-limit,limit)
-				z=clampi(z,-limit,limit)
-			st.set_uv(Vector2(x,z))
-			st.set_color(color_at(x,z))
-			st.set_normal(Vector3(height(x-1,z)-height(x+1,z),2,height(x,z-1)-height(x,z+1)).normalized())
+# A very small base grid covers the landing area synchronously. Refine a
+# few rows per frame, with one cache entry per tile and no physics meshes.
+# Movement and collision use layout.gd on both the client and server.
+func template(width):
+	if shapes.has(width):return shapes[width]
+	var indices=PackedInt32Array()
+	for i in range(1,width):
+		for j in range(1,width):
+			var k=i*width+j
+			indices.append_array(PackedInt32Array([k-width-1,k-1,k,k-width-1,k,k-width]))
+	var edge=[]
+	for j in width-1:
+		edge.append(j)
+	for j in width-1:
+		edge.append(j*width+width-1)
+	for j in width-1:
+		edge.append(width*width-1-j)
+	for j in width-1:
+		edge.append((width-1-j)*width)
+	for i in edge.size():
+		var k=width*width+i
+		var n=(i+1)%edge.size()
+		indices.append_array(PackedInt32Array([edge[i],edge[n],k,k,edge[n],width*width+n]))
+	shapes[width]=[indices,edge]
+	return shapes[width]
+
+func begin_grid(cell,step):
+	var w=SIDE/step+1
+	var edge=template(w)
+	var n=w*w+edge[1].size()
+	var task={"key":cell,"step":step,"w":w,"row":0,"points":PackedVector3Array(),"normals":PackedVector3Array(),"uv":PackedVector2Array(),"colors":PackedColorArray()}
+	task.points.resize(n)
+	task.normals.resize(n)
+	task.uv.resize(n)
+	task.colors.resize(n)
+	return task
+
+func rows(task,count):
+	var w=task.w
+	var limit=int(d.maps[region].size/2) if region<4 else 10000
+	var step=task.step
+	var origin=task.key*SIDE
+	var last=mini(w,task.row+count)
+	for i in range(task.row,last):
+		var x=clampi(origin.x+i*step,-limit,limit)
+		for j in w:
+			var z=clampi(origin.y+j*step,-limit,limit)
+			var k=i*w+j
 			var y=height(x,z)
 			if region==4 and x>13:y=-2.6*smoothstep(-1.2,2.6,x-Coast.shoreline(z))
-			st.add_vertex(Vector3(x,y,z))
-			if i and j:
-				var k=i*width+j
-				for a in [k-width-1,k-1,k,k-width-1,k,k-width]: st.add_index(a)
-	var tile=MeshInstance3D.new()
-	tile.mesh=st.commit()
-	tile.material_override=paving if region in [4,5] else courtyard if region==0 else surface
-	tile.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(tile)
-	if step==1 and region in [4,5]: tile.create_trimesh_collision()
-	if cell in chunks: chunks[cell].queue_free()
-	chunks[cell]=tile
-	tile.set_meta("step",step)
-	if region==0:preload("res://scripts/streaming/woodland.gd").new().build(tile,self,cell)
+			task.points[k]=Vector3(x,y,z)
+			task.colors[k]=color_at(x,z)
+			task.uv[k]=Vector2(x,z)
+			task.normals[k]=Vector3.UP if step>=8 or (region<4 and maxf(absf(x),absf(z))<=town_axes.x) else Vector3(height(x-1,z)-height(x+1,z),2,height(x,z-1)-height(x,z+1)).normalized()
+	task.row=last
+	return last==w
+
+func commit_grid(task):
+	var w=task.w
+	var edge=template(w)
+	# Narrow vertical skirts seal boundaries between fine and coarse grids.
+	for i in edge[1].size():
+		var k=i+w*w
+		var j=edge[1][i]
+		task.points[k]=task.points[j]-Vector3.UP*1.8
+		task.colors[k]=task.colors[j]
+		task.uv[k]=task.uv[j]
+		task.normals[k]=task.normals[j]
+	var data=[]
+	data.resize(Mesh.ARRAY_MAX)
+	data[Mesh.ARRAY_VERTEX]=task.points
+	data[Mesh.ARRAY_INDEX]=edge[0]
+	data[Mesh.ARRAY_NORMAL]=task.normals
+	data[Mesh.ARRAY_TEX_UV]=task.uv
+	data[Mesh.ARRAY_COLOR]=task.colors
+	var mesh=ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
+	var tile=chunks.get(task.key)
+	if not tile:
+		tile=MeshInstance3D.new()
+		tile.material_override=paving if region in [4,5] else courtyard if region==0 else surface
+		tile.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(tile)
+		chunks[task.key]=tile
+		loaded+=1
+	tile.mesh=mesh
+	tile.set_meta("step",task.step)
+
+func detail_step(key):
+	var edge=maxi(abs(key.x*SIDE+16),abs(key.y*SIDE+16))+16
+	if region==0 and edge<98:return 8
+	if region==3 or (region<4 and edge<town_axes.x-2):return 4
+	if region in [4,5]:return 1
+	return 2
+
+func queue_tiles(cell,v):
+	center=cell
+	pending.clear()
+	waiting.clear()
+	work.clear()
+	for key in chunks.keys():
+		var delta=(cell-key).abs()
+		var span=maxi(delta.x,delta.y)
+		if span>3:
+			chunks[key].hide()
+			chunks[key].queue_free()
+			chunks.erase(key)
+		else:
+			if span<=2 and not chunks[key].visible:reused+=1
+			chunks[key].visible=span<=2
+	var needed=[]
+	for i in range(-2,3):
+		for j in range(-2,3):
+			var key=cell+Vector2i(i,j)
+			var mid=Vector2(key*SIDE)+Vector2.ONE*16
+			if region<4 and maxf(absf(mid.x),absf(mid.y))>=d.maps[region].size*.5+16:continue
+			var immediate=absi(i)<=1 and absi(j)<=1
+			var step=detail_step(key) if immediate else maxi(2,detail_step(key))
+			if immediate and key not in chunks:
+				var base=begin_grid(key,8)
+				rows(base,base.w)
+				commit_grid(base)
+			var have=chunks.get(key)
+			if not have or have.get_meta("step")>step or not have.has_meta("decorated"):
+				needed.append([key,step,mid.distance_squared_to(v),immediate])
+	needed.sort_custom(func(a,b):return a[2]<b[2])
+	# Cover the visible footprint before expensive coast and snow detail.
+	var near_jobs=[]
+	var far_jobs=[]
+	for item in needed:
+		var key=item[0]
+		var near=item[3]
+		var step=item[1]
+		var have=chunks.get(key)
+		if not have:
+			pending.append([key,8])
+		var jobs=near_jobs if near else far_jobs
+		if not have or not have.has_meta("decorated"):jobs.append([key,0])
+		if (not have and step<8) or (have and have.get_meta("step")>step):
+			jobs.append([key,step])
+	# Resolve the ground under the player first, even while travelling rapidly.
+	if near_jobs:pending.push_front(near_jobs.pop_front())
+	pending.append_array(near_jobs)
+	waiting=far_jobs
+
+func stream():
+	var deadline=Time.get_ticks_usec()+budget_usec
+	while true:
+		if work.is_empty():
+			if pending.is_empty():
+				if waiting.is_empty():return
+				pending=waiting
+				waiting=[]
+			var item=pending.pop_front()
+			var key=item[0]
+			var tile=chunks.get(key)
+			if not item[1]:
+				district.tile_roads(tile,key)
+				if region==0:preload("res://scripts/streaming/woodland.gd").new().build(tile,self,key)
+				tile.set_meta("decorated",true)
+				if Time.get_ticks_usec()>=deadline:return
+				continue
+			if tile and tile.get_meta("step")<=item[1]:continue
+			work=begin_grid(key,item[1])
+		if rows(work,3):
+			commit_grid(work)
+			work={}
+		if Time.get_ticks_usec()>=deadline:return
 
 func update(v,m,color):
 	var cell=Vector2i(floor(v.x/SIDE),floor(v.y/SIDE))
 	if region!=m:
-		for old in chunks.values(): old.queue_free()
+		for old in chunks.values():
+			old.hide()
+			old.queue_free()
 		chunks.clear()
+		pending.clear()
+		waiting.clear()
+		work.clear()
 		center=Vector2i(999,999)
 		region=m
 		snow.visible=m==5
 		snow.emitting=m==5
-		prepare_city(m)
 		ground=Color(color)
+		prepare_city(m)
 	if m==5:snow.position=point(v)+Vector3.UP*8
 	skylands.visible=m in [0,4,5]
 	if m>=6:return
 	skylands.position=Vector3(v.x*.983,0,v.y*.983)
-	if center!=cell:
-		center=cell
-		pending.clear()
-		for key in chunks.keys():
-			if abs(key.x-cell.x)>2 or abs(key.y-cell.y)>2:
-				chunks[key].queue_free()
-				chunks.erase(key)
-		for i in range(-2,3):
-			for j in range(-2,3):
-				var key=cell+Vector2i(i,j)
-				if m<4 and maxf(absf(key.x*SIDE+16),absf(key.y*SIDE+16))>=d.maps[m].size*.5+16:continue
-				var step=1 if max(abs(i),abs(j))<=1 else 2
-				if key not in chunks or chunks[key].get_meta("step")!=step: pending.append([key,step])
-		pending.sort_custom(func(a,b):return a[0].distance_squared_to(cell)<b[0].distance_squared_to(cell))
-	for n in (9 if chunks.is_empty() else 1):
-		if pending:
-			var entry=pending.pop_front()
-			make_chunk(entry[0],entry[1])
+	district.update_view(v,detail_radius)
+	if center!=cell:queue_tiles(cell,v)
+	if pending or work or waiting:stream()
 
 func route(v,dest):
 	return land.route(region,v,dest)

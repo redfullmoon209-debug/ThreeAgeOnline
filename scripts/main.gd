@@ -24,6 +24,7 @@ func _notification(what):
 func _process(dt):
 	if online: net_poll()
 	if not page:return
+	if p and graphics.sample(dt):graphics.apply(get_viewport(),terrain)
 	if is_instance_valid(notice) and toast_until<Time.get_ticks_msec(): notice.hide()
 	if next_tip and Time.get_ticks_msec()-press_time>420: show_tip(next_tip)
 	if p:
@@ -59,6 +60,7 @@ func _process(dt):
 		refresh_time-=dt
 		if refresh_time<=0:
 			hud_refresh()
+			if panel_kind=="ตั้งค่า" and is_instance_valid(fps_label):fps_label.text=graphics_status()
 			refresh_time=.13
 		knob.position=Vector2.ONE*49+axis*48
 	render_field(dt)
@@ -188,6 +190,12 @@ func observe(dt):
 	if p and panel_kind=="สกิล":v.merge({"ninth":p.hot[8],"fifth":p.combo[4]})
 	if page in ["create","login"]:
 		v.merge({"look":look,"bones":preview.rig.get_bone_count(),"model":preview.source_model,"vertices":preview.model.mesh.surface_get_array_len(0),"sculpt":preview_base})
-	if p: v.model=actors[p.id].source_model
+	if p:
+		v.model=actors[p.id].source_model
+		v.quality=graphics.tier
+		v.adaptive=graphics.mode==0
+		v.cap=Engine.max_fps
+		v.scale_3d=graphics.scale_3d
+		v.chunks=terrain.chunks.size()
 	if p: v.merge({"look":p.look,"bones":actors[p.id].rig.get_bone_count(),"x":p.pos.x,"z":p.pos.y,"xp":p.xp,"gold":p.gold,"hp":p.hp,"kills":p.kills,"skill":p.master.size(),"bag":p.bag.size(),"attack":p.attack,"target":p.target,"has_drop":not g.loot.is_empty(),"save_error":save_error})
 	JavaScriptBridge.eval("window.threeAgeQA="+JSON.stringify(v),true)
