@@ -1,5 +1,6 @@
 extends Control
 # The project stretches a minimum 1152 x 648 canvas in landscape.
+const VerticalScroll=preload("res://scripts/ui/vertical_scroll.gd")
 const Art=preload("res://scripts/ui/slot_art.gd")
 const Portrait=preload("res://scripts/ui/portrait.gd")
 const Sparks=preload("res://scripts/character/sparks.gd")
@@ -23,6 +24,7 @@ var stage
 var skills=false
 var fashion=false
 var bank=false
+var bag_scroll
 var page=0
 var selected=""
 var selected_slot=""
@@ -286,6 +288,14 @@ func switch_bank():
 	reset_item()
 	rebuild()
 
+func page_area(rect,index,total,change,drag_items=false):
+	if total<=1:return
+	var area=at(body,Control.new(),rect.position.x,rect.position.y,rect.size.x,rect.size.y)
+	var input=VerticalScroll.new()
+	input.pages(area,index,total,change,drag_items)
+	input.swipe_started.connect(host.hide_tip)
+	return input
+
 func draw_inventory():
 	draw_gear()
 	var arr=p.bank if bank else p.bag
@@ -298,6 +308,7 @@ func draw_inventory():
 	disable(control("‹",801,78,53,38,page_to.bind(page-1),0,24),page==0)
 	centre("หน้า %d / %d"%[page+1,pages],859,78,149,38,17,TEXT)
 	disable(control("›",1014,78,57,38,page_to.bind(page+1),0,24),page+1>=pages)
+	bag_scroll=page_area(Rect2(444,125,630,258),page,pages,page_to,not bank)
 	for i in PAGE_SIZE:
 		var index=page*PAGE_SIZE+i
 		var x=446+i%10*63
@@ -377,6 +388,8 @@ func discard(it):
 	host.open_discard(it,quantity)
 
 func show_details(it):
+	# A detail sheet covers the bag until rebuild() closes it.
+	if is_instance_valid(bag_scroll):bag_scroll.set_process_input(false)
 	var overlay=ColorRect.new()
 	overlay.color=Color("1c1c1cde")
 	at(body,overlay,0,0,body.size.x,body.size.y)
@@ -384,7 +397,7 @@ func show_details(it):
 	body=at(overlay,Control.new(),(body.size.x-SIZE.x)/2,(body.size.y-SIZE.y)/2,SIZE.x,SIZE.y)
 	block(265,26,574,560,"1c1c1c","b39a6b",14)
 	var scroll=ScrollContainer.new()
-	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	VerticalScroll.new().watch(scroll)
 	at(body,scroll,285,46,534,458)
 	var detail=host.label_ui(scroll,g.tooltip(it),19,TEXT,true)
 	detail.size_flags_horizontal=Control.SIZE_EXPAND_FILL

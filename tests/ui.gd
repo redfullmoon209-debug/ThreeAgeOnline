@@ -74,6 +74,10 @@ func go():
 		quit(1);return
 	print("PASS FPS controls, persistent quality and restored defaults")
 	scene.close_panel()
+	if not await check_list_input(scene):
+		printerr("FAILED vertical list input")
+		quit(1)
+		return
 	if not await check_loadout(scene):
 		printerr("FAILED loadout")
 		quit(1)
@@ -133,6 +137,18 @@ func check_loadout(scene):
 	var book=scene.holder
 	if book.stage.model.rig.get_bone_count()<16:return false
 	var potion=p.bag[0]
+	var slot=book.bag_scroll.region.get_global_rect().position+Vector2(31,33)
+	var before=p.bag.duplicate(true)
+	mouse_at(slot,MOUSE_BUTTON_LEFT,true)
+	slide_from(slot,-80)
+	mouse_at(slot-Vector2(0,80),MOUSE_BUTTON_LEFT,false)
+	await process_frame
+	if book.page!=1 or book.selected or p.bag!=before:return false
+	mouse_at(slot,MOUSE_BUTTON_WHEEL_UP,true)
+	mouse_at(slot,MOUSE_BUTTON_WHEEL_UP,false)
+	await process_frame
+	if book.page!=0 or p.bag!=before:return false
+	print("PASS bag swipe and wheel preserve inventory")
 	book.choose_item(potion.uid,"")
 	scene.action("lock",potion.uid)
 	book.sort_bag()
@@ -246,4 +262,64 @@ func check_gm(scene):
 	scene.exit_test()
 	if scene.g!=parent or scene.p.id!=id or scene.g.gm or scene.p.bag!=original.bag or scene.p.gear!=original.gear or scene.p.god!=original.god:return false
 	print("PASS GM catalog filters, equipment, actions and local save isolation")
+	return true
+
+# Feed Godot's primary-touch mouse stream to the same viewport as the UI.
+func mouse_at(point,button,pressed):
+	var click=InputEventMouseButton.new()
+	click.position=point
+	click.global_position=point
+	click.device=InputEvent.DEVICE_ID_EMULATION if button==MOUSE_BUTTON_LEFT else 0
+	click.button_index=button
+	click.pressed=pressed
+	if pressed and button==MOUSE_BUTTON_LEFT:click.button_mask=MOUSE_BUTTON_MASK_LEFT
+	root.push_input(click,true)
+
+func slide_from(point,amount):
+	var event=InputEventMouseMotion.new()
+	event.device=InputEvent.DEVICE_ID_EMULATION
+	event.relative=Vector2(0,amount)
+	event.position=point+event.relative
+	event.global_position=event.position
+	event.button_mask=MOUSE_BUTTON_MASK_LEFT
+	root.push_input(event,true)
+
+func check_list_input(scene):
+	scene.open_panel("แผนที่")
+	for frame in 3:await process_frame
+	var box=scene.current_scroll
+	var camera=scene.zoom
+	box.scroll_vertical=100000
+	await process_frame
+	var first=box.scroll_vertical
+	var center=box.get_global_rect().get_center()
+	var best=null
+	for b in box.find_children("*","Button",true,false):
+		var at=b.get_global_rect().get_center()
+		if b.text.ends_with("ม.") and absf(at.y-center.y)<70:
+			best=b
+			break
+	if not best or first<100:return false
+	var point=best.get_global_rect().get_center()
+	mouse_at(point,MOUSE_BUTTON_LEFT,true)
+	slide_from(point,90)
+	if box.scroll_vertical>=first:return false
+	slide_from(point+Vector2(0,90),-90)
+	mouse_at(point,MOUSE_BUTTON_LEFT,false)
+	await process_frame
+	if scene.panel_kind!="แผนที่" or scene.goal:return false
+	mouse_at(point,MOUSE_BUTTON_WHEEL_UP,true)
+	mouse_at(point,MOUSE_BUTTON_WHEEL_UP,false)
+	if box.scroll_vertical>=first or scene.zoom!=camera:return false
+	mouse_at(point,MOUSE_BUTTON_WHEEL_DOWN,true)
+	mouse_at(point,MOUSE_BUTTON_WHEEL_DOWN,false)
+	if box.scroll_vertical!=first:return false
+	await process_frame
+	mouse_at(point,MOUSE_BUTTON_LEFT,true)
+	mouse_at(point,MOUSE_BUTTON_LEFT,false)
+	await process_frame
+	if scene.panel_kind or not scene.goal:return false
+	scene.goal=""
+	scene.route.clear()
+	print("PASS drag from a hunt button, reverse without choosing, wheel both ways, tap to navigate")
 	return true

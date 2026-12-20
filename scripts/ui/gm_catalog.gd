@@ -152,6 +152,7 @@ func rebuild():
 	var pages=maxi(1,ceili(matches.size()/float(ROWS)))
 	filters.page=clampi(filters.page,0,pages-1)
 	var from_index=filters.page*ROWS
+	page_area(Rect2(17,192,725,44*ROWS),filters.page,pages,jump)
 	caption("ไอเทม  ·  "+str(matches.size())+" รายการ",28,158,286,33,16,MINT)
 	caption("ชิ้นส่วน",336,158,98,33,15,SUB)
 	caption("อาชีพ",451,158,140,33,15,SUB)

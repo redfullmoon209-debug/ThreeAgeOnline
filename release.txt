@@ -10,3 +10,4 @@ patch1-world-six-zones-10
 2026-12-19 local terrain queues, spatial tree detail and adaptive frame settings
 2026-12-19 display settings on login and in game with high, medium, low and adaptive resolution
 2026-12-19 responsive services, verified trade, hunt giants and age progression
+2026-12-21 swipe and wheel scrolling on lists and paged item grids

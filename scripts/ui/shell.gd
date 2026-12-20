@@ -152,13 +152,15 @@ func entry(root,hint="",init=""):
 	e.add_theme_stylebox_override("normal",skin(SLOT,LINE))
 	return e
 
+const VerticalScroll=preload("res://scripts/ui/vertical_scroll.gd")
+
 func scroller(root):
 	var box=ScrollContainer.new()
 	root.add_child(box)
-	box.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	box.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	box.follow_focus=true
 	var v=column(box)
+	VerticalScroll.new().watch(box)
 	v.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	current_scroll=box
 	return v

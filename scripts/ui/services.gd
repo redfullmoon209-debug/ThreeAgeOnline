@@ -214,6 +214,7 @@ func bag_grid(x,y,w,h):
 	bag_page=clampi(bag_page,0,pages-1)
 	caption("กระเป๋า   %d / %d"%[p.bag.size(),cap],13,5,w-190,37,18)
 	pager(false,pages,bag_page,w-175,6)
+	page_area(Rect2(8,46,w-16,h-46),bag_page,pages,func(i):turn(false,i))
 	var deal=g.trades.get(p.id,{})
 	for i in cells:
 		var j=bag_page*cells+i
@@ -267,7 +268,9 @@ func shop():
 		if "job" in a and not g.has_job(p,a.job):continue
 		ids.append(id)
 	# Fixed-size pages keep the action row in view on short screens.
-	stock_page=clampi(stock_page,0,maxi(0,ceili(ids.size()/40.)-1))
+	var pages=maxi(1,ceili(ids.size()/40.))
+	stock_page=clampi(stock_page,0,pages-1)
+	page_area(Rect2(10,51,512,290),stock_page,pages,func(i):turn(true,i))
 	for i in 40:
 		var j=i+stock_page*40
 		var id=ids[j] if j<ids.size() else ""
@@ -275,7 +278,7 @@ func shop():
 		slot(it,11+i%8*64,53+floori(i/8.)*58,54,pick_stock.bind(id),d.items[id].name+" • "+id if id else "",id and id==choice)
 	var current=g.by_uid(p.bag,selected) if seller else display_item(choice) if choice else {}
 	caption("สินค้า NPC   %d รายการ"%ids.size(),14,344,315,36,16,SUB)
-	pager(true,maxi(1,ceili(ids.size()/40.)),stock_page,358,344)
+	pager(true,pages,stock_page,358,344)
 	block(10,385,512,78,"101010")
 	summary=g.tooltip(current).replace("\n","   ·   ") if current else "แตะสินค้าเพื่อซื้อ หรือเลือกไอเทมจากกระเป๋าเพื่อขาย"
 	detail=caption(summary,20,388,493,70,16,TEXT,HORIZONTAL_ALIGNMENT_LEFT,true)
@@ -494,7 +497,7 @@ func trade():
 		layout_part(14,624 if tall else 64,width,500 if tall else 532)
 		centre("ตรวจสอบรายการสุดท้าย",8,5,width-16,39,20,GOLD)
 		var scroll=at(body,ScrollContainer.new(),10,47,width-20,body.size.y-60)
-		scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+		VerticalScroll.new().watch(scroll)
 		var col=host.column(scroll,3)
 		col.size_flags_horizontal=SIZE_EXPAND_FILL
 		for id in pair:
