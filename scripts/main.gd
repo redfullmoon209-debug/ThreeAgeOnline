@@ -204,6 +204,7 @@ func observe(dt):
 	buttons(ui,buttons_at)
 	var v={"page":page,"buttons":buttons_at,"fps":Engine.get_frames_per_second(),"memory":OS.get_static_memory_usage(),"yaw":yaw,"zoom":zoom,"panel":panel_kind}
 	if p:
+		v.level=p.level
 		v.merge({"gm_copy":local_source!=null,"trial_coat":p.gear.get("3",{}).get("trial",false),"trial_weapon":p.gear.get("0",{}).get("trial",false)})
 	if p and panel_kind=="สกิล":v.merge({"ninth":p.hot[8],"fifth":p.combo[4]})
 	if page in ["create","graphics","login"]:

@@ -91,6 +91,7 @@ def test(browser,mobile):
             wait("v.panel==''")
             print("PASS quality selector and FPS limit",tag,flush=True)
         initial=state()['bag']
+        original_level=state()['level']
         hit('GM ทดลอง')
         wait("v.panel=='GM' && v.gm_copy")
         hit('gm_row_a0_1_n1_q5')
@@ -104,9 +105,19 @@ def test(browser,mobile):
         hit('รับเข้ากระเป๋า')
         wait('v.bag=='+str(slots+1))
         page.screenshot(path=out/(tag+'-GM.png'))
+        if mobile:
+            hit('คำสั่ง GM')
+            hit('เวล')
+            wait("v.panel=='ปรับเวลตัวละคร'")
+            for key in ('6','0'):hit(key)
+            page.screenshot(path=out/'GM-touch-level.png')
+            hit('ยืนยัน')
+            wait("v.panel=='ผู้ดูแล' && v.level==60")
+            hit('GM • เปิดตารางไอเทม')
+            print('PASS GM level 60 using only touch',flush=True)
         hit('กลับตัวละครเดิม')
         wait("!v.gm_copy && !v.trial_coat && !v.trial_weapon && v.panel==''")
-        assert state()['bag']==initial
+        assert state()['bag']==initial and state()['level']==original_level
         print('PASS isolated GM catalog, full suit, weapon and grant',tag,flush=True)
         print('Browser JS heap bytes (excludes GPU)',tag,page.evaluate('performance.memory?.usedJSHeapSize || 0'),flush=True)
         if mobile:

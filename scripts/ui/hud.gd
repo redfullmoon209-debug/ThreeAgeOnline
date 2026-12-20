@@ -392,7 +392,8 @@ func refresh_panel():
 	draw_panel(panel_kind)
 
 func draw_panel(key):
-	if key in ["GM","ผู้ดูแล"] and not g.gm.get(p.id,false):return
+	var number_pad=key in ["ปรับเวลตัวละคร","กรอกจำนวน GM"]
+	if (number_pad or key in ["GM","ผู้ดูแล"]) and not g.gm.get(p.id,false):return
 	if is_instance_valid(holder) and holder.has_method("rebuild") and key==panel_kind:
 		holder.rebuild()
 		return
@@ -417,18 +418,25 @@ func draw_panel(key):
 		if is_instance_valid(notice):ui.move_child(notice,-1)
 		return
 	var size_view=get_viewport().get_visible_rect().size
+	var width=548 if number_pad else 814
 	var scale_factor=minf(1.55,(size_view.x-32)/814.0) if size_view.y>size_view.x else 1.0
 	var max_height=680 if key in ["เควสต์","ตั้งค่า","คำสั่งผู้เล่น","เมนู"] else 1024
+	if number_pad:
+		max_height=576
+		scale_factor=minf(1.95,minf((size_view.x-48)/width,(size_view.y-56)/max_height))
 	var height=minf(max_height,(size_view.y-56)/scale_factor)
-	holder=panel((size_view.x-814*scale_factor)/2,(size_view.y-height*scale_factor)/2,814,height,"101010fc")
+	holder=panel((size_view.x-width*scale_factor)/2,(size_view.y-height*scale_factor)/2,width,height,"101010fc")
 	holder.scale=Vector2.ONE*scale_factor
 	var v=column(holder)
 	var h=row(v)
 	var title=label_ui(h,key,26,GOLD)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	label_ui(h,"%s เหรียญ"%p.gold,19,TEAL)
-	button(h,"เมนู",open_panel.bind("เมนู"),68)
-	button(h,"ปิด",close_panel,65,3)
+	if number_pad:
+		button(h,"ยกเลิก",open_panel.bind("ผู้ดูแล"),98,3)
+	else:
+		label_ui(h,"%s เหรียญ"%p.gold,19,TEAL)
+		button(h,"เมนู",open_panel.bind("เมนู"),68)
+		button(h,"ปิด",close_panel,65,3)
 	list=scroller(v)
 	draw_page(key)
 	current_scroll.set_deferred("scroll_vertical",page_scroll)
