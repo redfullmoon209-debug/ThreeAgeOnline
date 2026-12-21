@@ -310,6 +310,7 @@ func build(terrain,m,plan):
 	var kit=Architecture.new(self)
 	for ob in plan.objects:
 		var base=field.height(ob[3],ob[4])+ob[8]
+		if m==0 and ob[0]=="GatePost" and ob[4]==-146:continue # CrownGate piers
 		if m==0 and (ob[0].begins_with("Shop") or ob[0]=="Station"):
 			add_shape("Shadow",ob[3]+1,ob[4]-.75,ob[5]*1.84,ob[6]*2.2,.01,Color.WHITE,.019,deg_to_rad(ob[9]))
 		if m in [0,4,5]:
@@ -346,6 +347,7 @@ func tree(at,h,pine,y):
 			add_shape("Cone",at.x,at.y,size,size,2.52*s,Color("e0f3ff"),y+(2.65+1.55*j)*s,j)
 
 func capital():
+	add_child(preload("res://scripts/streaming/crown_gate.gd").new())
 	# Sacred tree and turquoise tiered fountain at the hub.
 	tree(Vector2.ZERO,17,false,4.1)
 	for r in [8.57,7.33,4.12]:

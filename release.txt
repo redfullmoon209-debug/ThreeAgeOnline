@@ -12,3 +12,4 @@ patch1-world-six-zones-10
 2026-12-19 responsive services, verified trade, hunt giants and age progression
 2026-12-21 swipe and wheel scrolling on lists and paged item grids
 2026-12-21 touch number pad for GM level and amount with rotation-safe drafts
+2026-12-21 Lacramia north gate crown castle on existing gate piers
