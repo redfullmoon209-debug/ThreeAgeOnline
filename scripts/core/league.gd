@@ -314,6 +314,18 @@ func board(viewer,mode,human):
 		if rows[i][1]==mine:at=i+1
 	return {"mode":mode,"human":human,"place":at,"total":rows.size(),"rows":rows.slice(0,100),"day":league.day,"results":league.results,"holder":league.get("holder",""),"bots":league.bots.size()}
 
+# The UI can explain restrictions before the realm validates the join.
+func war_entry_problem(p):
+	var phase=war_phase()
+	if not phase:return "ลานปิด • เปิดทุกวัน 20:00 น. เวลาไทย"
+	if p.map==8:return "อยู่ในลานแล้ว"
+	if not eligible(p):return "กลับไปใช้ตัวละครปกติก่อนเข้าลาน"
+	if p.hp<=0:return "คืนชีพก่อนเข้าลาน"
+	if not safe(p) or p.battle>now:return "เข้าลานจากเขตปลอดภัยเมื่อพ้นการต่อสู้"
+	if phase==1 and not p.side:return "เลือกฝ่ายก่อนเข้าศึกเทพ–มาร"
+	if phase==2 and not p.guild:return "เข้ากิลก่อนชิงธง"
+	return ""
+
 func league_action(p,key,b,c):
 	if not league:return BAD
 	match key:
@@ -324,11 +336,9 @@ func league_action(p,key,b,c):
 			board_reply[p.id]=board(p,b,c=="human")
 			return OK
 		"join":
-			if not war_phase():return "เปิดลานทุกวัน 20.00–20.30 น. เวลาไทย"
+			var issue=war_entry_problem(p)
+			if issue:return issue
 			if league.phase!=war_phase():return "รอสักครู่ กำลังเปลี่ยนรอบ"
-			if p.map==8 or not eligible(p) or p.hp<=0 or not safe(p) or p.battle>now:return "เข้าจากเขตปลอดภัยด้วยตัวละครปกติ"
-			if war_phase()==1 and not p.side:return "เลือกฝ่ายก่อนเข้าศึกเทพ–มาร"
-			if war_phase()==2 and not p.guild:return "เข้ากิลด์ก่อนชิงธง"
 			deploy(p)
 			return OK
 		"leave":

@@ -41,6 +41,7 @@ func trial_panel():
 func draw_page(key):
 	match key:
 		"จัดอันดับและวอ":league_panel()
+		"ลานกิลวอ":arena_panel()
 		"เมนู":
 			button(list,"จัดอันดับและวอ  •  ทุกวัน 20.00 น.",open_panel.bind("จัดอันดับและวอ"),0,1)
 			links(commands+["บริการ","คอมโบ","สังคม","ร้านส่วนตัว","ประวัติเทรด","บันทึก"])
@@ -98,7 +99,7 @@ func draw_page(key):
 		"วาร์ป":
 			for m in d.maps:
 				if m.id==8:
-					button(list,"ลานศึกสามธง • 20.00 น.",open_panel.bind("จัดอันดับและวอ"),0,1)
+					button(list,"ลานกิลวอ • ศึกสามธง 20:00 น.",open_panel.bind("ลานกิลวอ"),0,1)
 					continue
 				if m.id==p.map: continue
 				button(list,"%s  •  เวล %d–%d"%[m.name,m.low,m.high],transfer.bind(m.id))
@@ -112,7 +113,11 @@ func draw_page(key):
 			for j in d.classes:
 				if j.id and j.parent==p.job:cmd(list,j.name+"  •  "+"/".join(j.weapons),"job","",j.id,"",2)
 		"เลือกฝ่าย":
-			info("เลือกได้ครั้งเดียวหลังเปลี่ยนอาชีพ")
+			if p.side:
+				info("ฝ่าย%s  •  สร้างกิลได้เมื่อถึงเวล %d"%[["","เทพ","มาร"][p.side],g.guild_level_required()],GOLD)
+				button(list,"เปิดหน้ากิล",open_panel.bind("กิล"),0,1)
+				return
+			info("เวล %d เลือกเทพหรือมารได้ครั้งเดียวหลังเปลี่ยนอาชีพ   •   เวล %d สร้างกิลได้"%[d.quests.side.level,g.guild_level_required()])
 			trial_panel()
 			if not g.trial_ready(p,"side"):return
 			cmd(list,"ฝ่ายเทพ","side","",1,"",2)
@@ -168,6 +173,7 @@ func draw_social(key):
 					cmd(list,"ซื้อยกกอง %d เหรียญ"%sale.price,"purchase",id,sale.price,sale.uid)
 	else:
 		if key=="กิล":
+			button(list,"ลานกิลวอ  •  ศึกสามธง 20:00–20:30 น.",open_panel.bind("ลานกิลวอ"),0,1)
 			if guild:
 				info(p.guild+" • ขั้น %d • เก็บป้อมฝั่งตะวันตกเมืองอัคคี (-110,0) • ผู้ครอง %s"%[guild.level,g.fort.owner],GOLD)
 				var h=row(list)
@@ -177,10 +183,19 @@ func draw_social(key):
 				if g.nearby(p,13):
 					for it in p.bag:cmd(list,"ฝาก "+g.label(it),"store",it.uid)
 			else:
+				info("เวล %d  เลือกเทพหรือมารหลังเปลี่ยนอาชีพ     •     เวล %d  สร้างกิล"%[d.quests.side.level,g.guild_level_required()],GOLD)
+				info("เวล %d   •   %s   •   นายทะเบียนกิลอยู่ที่เมืองหลัก (42, 14)"%[p.level,["ยังไม่เลือกฝ่าย","ฝ่ายเทพ","ฝ่ายมาร"][p.side]])
+				var issue=g.guild_creation_problem(p)
+				if issue:info(issue,TEAL)
 				var h=row(list)
-				var e=entry(h,"ชื่อกิล")
-				button(h,"สร้างกิล",func():action("guild",e.text))
-				button(h,"ไปหานายทะเบียน",visit.bind(13))
+				if not p.side and p.level>=d.quests.side.level:
+					button(h,"ทำเควสต์หลักเพื่อเลือกฝ่าย",open_main_quest,0,1)
+				elif p.side and p.level>=g.guild_level_required():
+					if not issue:
+						var e=entry(h,"ชื่อกิล")
+						e.max_length=18
+						button(h,"สร้างกิล",func():action("guild",e.text),128,1)
+					else:button(h,"ไปหานายทะเบียน",visit.bind(13),0,1)
 		if group:
 			info("ปาร์ตี้ขั้น %d"%group.level,TEAL)
 			var h=row(list)
@@ -421,7 +436,47 @@ func load_board(mode,human):
 	page_scroll=0
 	action("league","board",mode,"human" if human else "")
 
+func open_main_quest():
+	quest_tab=0
+	open_panel("เควสต์")
+
+func travel_arena():
+	var leaving=p.map==8
+	if not leaving:
+		var issue=g.war_entry_problem(p)
+		if issue:
+			toast(issue)
+			return
+	goal=""
+	route.clear()
+	auto_fight=false
+	planned_skill=""
+	action("league","leave" if leaving else "join")
+	if online or (p.map==8)!=leaving:close_panel()
+
+func arena_panel():
+	arena_stamp=arena_state()
+	var phase=g.war_phase()
+	info("ลานศึกสามธง   •   200 ม.   •   ทุกวันตามเวลาไทย",GOLD)
+	info("20:00–20:10     เทพ–มาร     •     เลือกฝ่ายแล้ว",TEAL if phase==1 else WHITE)
+	info("20:10–20:30     กิลวอชิงธง     •     ต้องมีกิล",TEAL if phase==2 else WHITE)
+	info("ฝ่าย  %s     •     กิล  %s"%[["ยังไม่เลือก","เทพ","มาร"][p.side],p.guild if p.guild else "ยังไม่มี"])
+	if p.map==8:
+		button(list,"ออกจากลาน",travel_arena,0,3)
+	else:
+		var issue=g.war_entry_problem(p)
+		if issue:info(issue,GOLD)
+		var enter=button(list,["ลานปิด","เข้าศึกเทพ–มาร","เข้ากิลวอชิงธง"][phase],travel_arena,0,1 if not issue else 0)
+		enter.disabled=not issue.is_empty()
+		if not p.side and p.level>=d.quests.side.level:
+			button(list,"ทำเควสต์หลักเพื่อเลือกฝ่าย",open_main_quest)
+	info("เข้าจากเขตปลอดภัยด้วยตัวละครปกติ   •   ยึดวงทองกลางลานเพื่อทำคะแนน")
+	var links_row=row(list)
+	button(links_row,"เปิดหน้ากิล",open_panel.bind("กิล"),210,2)
+	button(links_row,"ดูอันดับและคะแนนวอ",open_panel.bind("จัดอันดับและวอ"),265)
+
 func league_panel():
+	arena_stamp=arena_state()
 	var phase=g.war_phase()
 	var board=g.standings
 	var mode=board.get("mode",0)
@@ -430,9 +485,9 @@ func league_panel():
 	info("เวลาไทยทุกวัน   20.00–20.10 เทพ–มาร   •   20.10–20.30 กิลด์ชิงธง")
 	info("โค่นคู่ต่อสู้ +5 แต้มต่อคนต่อนาที • ครองวงทองฝ่ายเดียว +1 ทุก 5 วิ • เกิดใหม่ 6 วิ",TEAL)
 	var top=row(list)
-	if p.map==8:cmd(top,"ออกจากลาน","league","leave",0,"",3)
-	elif phase:cmd(top,"เข้าลานจากเขตปลอดภัย","league","join",0,"",1)
-	else:label_ui(top,"รอเปิดศึก 20.00 น.",18,GOLD)
+	if p.map==8:button(top,"ออกจากลาน",travel_arena,0,3)
+	elif phase:button(top,"เข้าลานจากเขตปลอดภัย",travel_arena,0,1)
+	else:button(top,"ลานกิลวอ • ดูเงื่อนไข",open_panel.bind("ลานกิลวอ"),0,2)
 	button(top,"อัปเดตผล",load_board.bind(mode,human),138)
 	cmd(top,"รับรางวัล","league","claim",0,"",2)
 	var results=g.league.get("results",{})

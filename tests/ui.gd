@@ -223,35 +223,36 @@ func check_gm(scene):
 	var id=scene.p.id
 	var original=scene.p.duplicate(true)
 	scene.open_panel("GM")
-	if scene.panel_kind or parent.command(scene.p,"gm","try",1,"a12_100_n1_q5")!=parent.BAD:return false
+	if scene.panel_kind or parent.command(scene.p,"gm","try",1,"a12_90_n1_q5")!=parent.BAD:return false
 	scene.test_gm()
 	await process_frame
 	if scene.panel_kind!="GM" or scene.local_source!=parent:return false
 	var book=scene.holder
 	var p=scene.p
 	if book.matches.size()!=scene.d.items.size() or book.categories.size()!=14:return false
-	book.jump(339)
-	if book.filters.page!=339:return false
+	var last_page=ceili(book.matches.size()/float(book.ROWS))-1
+	book.jump(last_page)
+	if book.filters.page!=last_page:return false
 	book.set_filter("kind",1)
-	if book.matches.size()!=1588:return false
+	if book.matches.size()!=908:return false
 	book.set_filter("job",14)
-	book.set_filter("lv",book.levels.find("Lv. 100"))
+	book.set_filter("lv",book.levels.find("Lv. 90"))
 	book.set_filter("rank",5)
 	if book.matches.size()!=4:return false
-	book.select_row("a12_100_n1_q5")
+	book.select_row("a12_90_n1_q5")
 	book.grant("try_set")
-	if p.gear["3"].id!="a12_100_n1_q5" or p.job!=0 or p.level!=1:return false
+	if p.gear["3"].id!="a12_90_n1_q5" or p.job!=0 or p.level!=1:return false
 	var count=p.bag.size()
 	book.grant("try_set")
 	if p.bag.size()!=count:return false
 	book.reset_all()
 	book.set_filter("kind",2)
-	if book.matches.size()!=920:return false
+	if book.matches.size()!=380:return false
 	book.set_filter("part",book.parts.find("ลูกแก้ว"))
-	book.set_filter("search","w12_0_100_n_q5")
+	book.set_filter("search","w12_0_90_n_q5")
 	if book.matches.size()!=1:return false
 	book.grant("try")
-	if p.gear["0"].id!="w12_0_100_n_q5":return false
+	if p.gear["0"].id!="w12_0_90_n_q5":return false
 	book.reset_all()
 	book.set_filter("search","ไม่พบแน่นอนxx")
 	if book.matches:return false

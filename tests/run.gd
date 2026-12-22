@@ -144,6 +144,18 @@ func run():
 		at(p,role)
 		g.command(p,op,"",choice)
 		check(key in p.done and key not in p.quests,"delivered "+key)
+		if key=="side":
+			at(p,13)
+			check(p.level==15 and p.side==1 and g.command(p,"guild","นักรบ")!=g.OK and not p.guild,"Lv15 faction only")
+			g.earn(p,d.exp_curve[15]-p.xp)
+			p.side=0
+			check(p.level==16 and g.command(p,"guild","นักรบ")!=g.OK and not p.guild,"Lv16 requires faction")
+			p.side=1
+			at(p,1)
+			check(g.command(p,"guild","นักรบ")!=g.OK and not p.guild,"registrar required")
+			at(p,13)
+			check(g.command(p,"guild","นักรบ")==g.OK and p.guild=="นักรบ","Lv16 found guild")
+			check(g.command(p,"leave","guild")==g.OK and not p.guild,"leave guild")
 	g.earn(p,3000000000)
 	check(p.level==100 and g.points(p)==297 and p.xp==0 and p.job==5 and p.side==1,"level cap")
 	at(p,10)

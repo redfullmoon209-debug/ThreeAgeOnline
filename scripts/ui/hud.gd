@@ -1,5 +1,7 @@
 extends "res://scripts/ui/shell.gd"
 var quest_tab=0
+var war_button
+var arena_stamp=""
 var setting_tab=0
 var target_bar
 var target_mp
@@ -111,6 +113,7 @@ func build_hud():
 	ui.remove_child(h)
 	place(h,14,260,258,44)
 	for key in ["กระเป๋า","ค่าพลัง","สกิล"]: button(h,key,open_panel.bind(key),78)
+	war_button=hud_button("ลานกิลวอ",270,208,116,44,open_panel.bind("ลานกิลวอ"),2)
 	hud_button("จัดอันดับ",270,260,116,44,open_panel.bind("จัดอันดับและวอ"),1)
 	hud_button("แผนที่",14,312,78,44,open_panel.bind("แผนที่"),2)
 	hud_button("ภารกิจ",99,312,78,44,open_panel.bind("เควสต์"))
@@ -483,8 +486,18 @@ func item_button(root,it,fn,show_count=true):
 	b.button_up.connect(hide_tip)
 	return b
 
+func arena_state():
+	return str([g.war_phase(),p.map==8,g.war_entry_problem(p),p.side,p.guild])
+
 func hud_refresh():
 	hunt_tick()
+	if is_instance_valid(war_button):
+		var label="ลานกิลวอ • เปิด" if g.war_phase() else "ลานกิลวอ"
+		if war_button.text!=label:
+			war_button.text=label
+			war_button.add_theme_font_size_override("font_size",16 if g.war_phase() else 18)
+	if panel_kind in ["ลานกิลวอ","จัดอันดับและวอ"] and arena_stamp!=arena_state():
+		refresh_panel()
 	if is_instance_valid(hunt_button): hunt_button.text="AUTO: ON" if hunt_enabled else "AUTO: OFF"
 	if p.map!=8 and p.hp<=0 and panel_kind!="คืนชีพ": open_panel("คืนชีพ")
 	if (p.hp>0 or p.map==8) and panel_kind=="คืนชีพ": close_panel()

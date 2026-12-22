@@ -55,6 +55,19 @@ const OK = "สำเร็จ"
 func snapshot():
 	return {"league":league,"town_layout":3,"capital_packs":3,"chars":chars,"mobs":mobs,"loot":loot,"groups":groups,"guilds":guilds,"fort":fort,"seq":seq}
 
+# Removed gear tiers map down within the exact same job, weapon/slot and
+# color. Change only the catalog key so equipped gear stays usable.
+func current_gear_id(id):
+	if id in d.items or not (id.begins_with("a") or id.begins_with("w")):return id
+	var fields=id.split("_")
+	var index=1 if id.begins_with("a") else 2
+	if fields.size()<=index or not fields[index].is_valid_int():return id
+	for level in range(mini(100,int(fields[index])-1),0,-1):
+		fields[index]=str(level)
+		var candidate="_".join(fields)
+		if candidate in d.items:return candidate
+	return id
+
 func restore(data):
 	for key in ["league","chars","mobs","loot","groups","guilds","fort","seq"]:
 		if data.has(key): set(key,data[key])
@@ -91,7 +104,20 @@ func restore(data):
 			t.hp=ceil(t.hp*float(record.hp)/t.maxhp)
 			t.maxhp=record.hp
 	call("index_homes")
+	for team in guilds.values():
+		for it in team.get("bank",[]):it.id=current_gear_id(it.id)
+	for drop in loot.values():
+		drop.item=current_gear_id(drop.item)
 	for p in chars.values():
+		for trade in p.get("history",[]):
+			for it in trade.out+trade["in"]:it.id=current_gear_id(it.id)
+		var changed=false
+		for it in p.gear.values()+p.bag+p.bank:
+			var key=current_gear_id(it.id)
+			if key!=it.id:
+				it.id=key
+				changed=true
+		if changed:p.hp=mini(p.hp,stats(p).hp)
 		# A moved building or shoreline must never trap a returning character.
 		if p.map in [0,4,5] and not land.open(p.map,p.pos):p.pos=land.arrival(p.map)
 		p.move=Vector2.ZERO
@@ -258,10 +284,9 @@ func skill_award(p,n):
 const TRIALS=["class","side","advance"]
 
 func required_trial(p):
-	if p.level>=15:
-		if not p.job:return "class"
-		if not p.side:return "side"
-		if p.level>=60 and p.job<=4:return "advance"
+	if p.level>=d.quests["class"].level and not p.job:return "class"
+	if p.level>=d.quests.side.level and not p.side:return "side"
+	if p.level>=d.quests.advance.level and p.job<=4:return "advance"
 	return ""
 
 func trial_ready(p,key):

@@ -7,8 +7,6 @@ def part(n):
 def table(n):
     return [[c.strip() for c in line.strip('|').split('|')] for line in part(n).splitlines() if line.startswith('| ')][1:]
 def save(name,data):
-    # Equipment and loot are maintained as authoritative checked-in catalogs.
-    if name in ('items','drop_tables'): return
     Path(f'data/{name}.json').write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')).replace('},' ,'},\n')+'\n')
 def asset(icon='gem',anim='idle'):
     return dict(icon_path='res://assets/icons/'+icon+'.svg',model_path='',texture_path='',animation_profile=anim,vfx_path='')
@@ -88,31 +86,56 @@ def equipment(k,n,slot,job,l,icon,rare=False,atk=0,defn=0,hp=0,set_id='',weapon=
     shop=-1 if rare else 2 if slot<2 else 3 if slot<6 else 4 if slot<10 else 7
     item(k,n,kind,(60+16*l+2*l*l)*(3 if rare else 1),shop,l,icon,slot=slot,job=job,rare=rare,attack_min=round(.95*atk),attack_max=round(1.05*atk),defense_min=round(.95*defn),defense_max=round(1.05*defn),hp=round(hp),set_id=set_id,weapon=weapon,two=two)
 for i in range(4):equipment(f'f{i}',pieces[i]+'เทศกาลจันทร์',10+i,-1,1,icons[i])
+gear_levels=[1,5,15,30,45,60,75,90]
 for j,c in enumerate(classes):
-    tiers=[1,5,9,13] if j==0 else [15,24,33,43,53] if j<5 else [60,62,71,83,95,100]
-    rares=[5] if j==0 else [15,30,45] if j<5 else [60,75,90]
+    tiers=gear_levels[:2] if j==0 else gear_levels[2:5] if j<5 else gear_levels[5:]
+    rares=[l for l in tiers if l>=5]
     for rare,levels in [(False,tiers),(True,rares)]:
         for t,l in enumerate(levels):
             key=f'a{j}_{l}_'+('r' if rare else 'n')
-            title=(['เขี้ยวหยก','เนตรมังกร','วิญญาณฟ้า'][t] if rare else titles[t+(6 if j>4 else 0)])+c['name']
+            title=(['เขี้ยวหยก','เนตรมังกร','วิญญาณฟ้า'][t] if rare else titles[gear_levels.index(l)])+c['name']
             if rare:sets[key]=dict(name=title,job=j,level=l,two={'def':.02},four={'hp':.025,'attack':.025,'stat':(2 if j in (2,7,8) else 3 if c['magic'] else 0),'points':max(1,l//6)})
             grade=(min(100,l+10) if rare else l)**2
             for p,w in enumerate([.2,.4,.2,.2]):
                 equipment(key+str(p),pieces[p]+title,2+p,j,l,icons[p],rare,defn=80*grade*w,hp=960*grade*w,set_id=key if rare else '')
     for wi,weapon in enumerate(c['weapons']):
-        tiers=([1,6,10,13] if not wi else [1,5,9,12]) if j==0 else [15,22,27,34,40,47,55] if j<5 else [60,64,70,75,80,85,90,95,100]
-        if weapon=='โล่':tiers=[60,63,71,79,87,95,100]
         for rare,levels in [(False,tiers),(True,rares if j else [])]:
             for t,l in enumerate(levels):
                 off=weapon in ['โล่','เครื่องพิธี']
                 icon={'โล่':'shield','ขวาน':'axe','ธนู':'bow','หน้าไม้':'bow','คทา':'staff','ไม้เท้า':'staff','ลูกแก้ว':'orb','สนับมือ':'glove','กรงเล็บ':'glove','เครื่องพิธี':'orb','อาวุธขว้าง':'star'}.get(weapon,'sword')
                 grade=(min(100,l+10) if rare else l)**2
-                title=(['อสูรตื่น','จิตพยัคฆ์','ราชันมังกร'][t] if rare else titles[t+(8 if j>4 else 0)])
+                title=(['อสูรตื่น','จิตพยัคฆ์','ราชันมังกร'][t] if rare else titles[gear_levels.index(l)])
                 equipment(f'w{j}_{wi}_{l}_'+('r' if rare else 'n'),weapon+title+c['name'],int(off),j,l,icon,rare,atk=0 if off else 32*grade,defn=3*grade if off else 0,weapon=weapon,two=weapon in ('ดาบคู่','ธนู','หน้าไม้','ไม้เท้า'))
 for p,n in enumerate(['สร้อย','แหวน','ต่างหู']):
     for i,l in enumerate([1,10,20,30,40,50,60,70,80,90,100]):
         equipment(f'j{p}_{l}',n+titles[i],(6,7,9)[p],-1,l,('neck','ring','ear')[p],atk=.6*l*l,defn=l*l,hp=12*l*l)
-save('items',items);save('equipment_sets',sets)
+save('equipment_sets',sets)
+
+def save_catalog():
+    # Keep base drops separate from crafted colors. Each red upgrade takes
+    # the prior red of the same job, armor slot or weapon type.
+    previous={}
+    catalog=items.copy()
+    for k,a in items.items():
+        if a.get('slot',10)>=10:continue
+        if a['rare']:
+            a['rarity']=5 if a['slot']<2 else 3
+            continue
+        a['rarity']=1
+        line=(a['job'],a['slot'],a['weapon'])
+        ingredient=k
+        for rank,percent in enumerate([108,116,125,135],2):
+            key=f'{k}_q{rank}'
+            stats={f:(a[f]*percent+50)//100 for f in ('attack_min','attack_max','defense_min','defense_max','hp')}
+            prior=previous.get(line,'') if rank==5 else ''
+            catalog[key]=dict(a,id=key,shop=-1,rare=rank>=3,rarity=rank,source='คราฟต์',
+                              craft_from=ingredient,craft_prev=prior,**stats)
+            ingredient=key
+        previous[line]=ingredient
+    save('items',catalog)
+    return len(catalog)
+
+item_count=save_catalog()
 shops={};spawns={}
 # North is -Z. Role 14 is the travel pad, not an extra merchant.
 common={5:(-3,-6,"ลานสมุนไพร","ffdc31"),14:(-3,5,"วาร์ปในเมือง","91e8ff"),
@@ -148,7 +171,7 @@ for m in maps[:6]:
         shops[k]=dict(id=k,name=n,service=service,role=j,stock=stock,zone=zone,**asset())
 save('maps',maps);save('shops',shops)
 monsters={};bosses={};drops={};quests={}
-chances={'ยา':[20,30,50,80],'ธรรมดา':[5,8,15,30],'กิล':[5,10,20,40],'หิน':[2,4,8,20],'ธาตุ':[1,2,5,15],'การ์ด':[.5,1,3,10],'เซ็ต':[.1,.2,.8,5],'แรร์':[.05,.1,.5,3],'ตำนาน':[0,0,0,2],'เควสต์':[35,45,65,100],'วัสดุ':[20,25,35,70]}
+chances={'ยา':[20,30,50,80],'ธรรมดา':[5,8,15,30],'กิล':[5,10,20,40],'หิน':[2,4,8,20],'ธาตุ':[1,2,5,15],'การ์ด':[.5,1,3,10],'เซ็ต':[.1,.2,.8,5],'แรร์':[0,0,0,.05],'ตำนาน':[0,0,0,.05],'เควสต์':[35,45,65,100],'วัสดุ':[20,25,35,70]}
 def position(ix,rank):
     return ((rank-1)*8,-(34+ix*19)) if rank!=3 else (24,-(36+ix*19))
 # Comparable-level pressure. Stats are baked once and independent of the current player.
@@ -163,7 +186,7 @@ def pressure(l):
             return [round(x+(y-x)*k,3) for x,y in zip(a[1:],b[1:])]
 def enemy(k,n,m,l,r,x,z,respawn):
     # Reference normal hit with a shop weapon, invested STR, target armor, accuracy & crit.
-    weapon=max(x for x in [1,6,10,13,15,22,27,34,40,47,55,60,64,70,75,80,85,90,95,100] if x<=l)
+    weapon=max(x for x in gear_levels if x<=l)
     dps=((25+20*(l-1)/l)*l*l+32*weapon**2)*(1-18/(18+180))*.92*1.0325
     power,life,interval,near,lead=pressure(l)
     if r>=3:
@@ -177,11 +200,12 @@ def enemy(k,n,m,l,r,x,z,respawn):
     for u,it in items.items():
         if 'slot' not in it or it['slot']>=10:continue
         rare=it['rare']; lv=it['level']
-        if not l-(15 if rare else 9)<=lv<=l+2:continue
+        window=15 if rare else 14 if it['slot']<6 else 9
+        if not l-window<=lv<=l+2:continue
         group='ธรรมดา' if not rare else 'เซ็ต' if it['slot']>=2 else 'แรร์' if lv<60 else 'ตำนาน'
-        if group=='ตำนาน' and r<3:continue
+        if group in ('แรร์','ตำนาน') and r<3:continue
         pools[group].append(u)
-    drops[k]=[dict(group=g,chance=chances[g][min(3,r)],items=us,low=1,high=3 if g=='ยา' else 1,level=l,condition='boss' if g=='ตำนาน' else 'owner',factor=10 if m==7 and g in ('เซ็ต','ตำนาน','แรร์') else 1) for g,us in pools.items() if us]
+    drops[k]=[dict(group=g,chance=2 if k=='world' and g=='ตำนาน' else chances[g][min(3,r)],items=us,low=1,high=3 if g=='ยา' else 1,level=l,condition='boss' if g in ('แรร์','ตำนาน') else 'owner',factor=10 if m==7 and g=='เซ็ต' else 1) for g,us in pools.items() if us]
 def quest(k,name,l,kind,target,count,story):
     quests[k]=dict(id=k,name=name,level=l,kind=kind,target=target,count=count,gold=450+250*l,exp=round(need(l)*.4),story=story)
 rows=re.findall(r'^- (.+)$',part(26),re.M)
@@ -245,4 +269,4 @@ for k,l,title,target,count in [
 assert len(monsters)==75 and len(bosses)==32 and len(shops)==38
 assert all(it['shop']>=0 or any(u in row['items'] for pool in drops.values() for row in pool) for u,it in items.items())
 for n,d in [('monsters',monsters),('bosses',bosses),('drop_tables',drops),('quests',quests),('spawn_points',spawns)]:save(n,d)
-print('catalog',len(items),len(skills),len(drops),len(quests))
+print('catalog',item_count,len(skills),len(drops),len(quests))

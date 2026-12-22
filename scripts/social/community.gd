@@ -94,6 +94,16 @@ func leave(p,kind):
 	p[kind]=""
 	return OK
 
+func guild_level_required():
+	return d.quests.side.level+1
+
+func guild_creation_problem(p):
+	if p.guild:return "อยู่ในกิลแล้ว"
+	if not p.side in [1,2]:return "เลือกเทพหรือมารก่อนสร้างกิล"
+	if p.level<guild_level_required():return "สร้างกิลได้เมื่อถึงเวล %d"%guild_level_required()
+	if not nearby(p,13):return "ไปหานายทะเบียนกิลที่เมืองหลักก่อน"
+	return ""
+
 func social(p,op,a,b,c):
 	var u=chars.get(a,{})
 	var group=groups.get(p.party,{})
@@ -172,7 +182,10 @@ func social(p,op,a,b,c):
 			if a in ["party","guild"]: return leave(p,a)
 			return BAD
 		"guild":
-			if not nearby(p,13) or guild or not p.side or a in guilds or a.strip_edges().length()<2 or a.length()>18: return BAD
+			var issue=guild_creation_problem(p)
+			if issue:return issue
+			if a in guilds:return "ชื่อกิลนี้มีผู้ใช้แล้ว"
+			if a.strip_edges().length()<2 or a.length()>18:return "กรอกชื่อกิล 2–18 ตัวอักษร"
 			p.guild=a
 			guilds[a]={"leader":p.id,"members":[p.id],"level":1,"xp":0,"rank":{},"bank":[]}
 			guilds[a].rank[p.id]=4

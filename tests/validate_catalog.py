@@ -92,3 +92,35 @@ for key in ("class","side","advance"):
     field=tables["spawn_points"][q["target"]]["map"]
     assert field<4 and tables["maps"][field]["low"]<=q["level"]
 print("PASS decade XP costs, Lv.100 cap and accessible quest targets")
+
+# All four pieces and every weapon (including offhands) advance together.
+gear=[a for a in items.values() if a.get("slot",10)<6]
+assert {a["level"] for a in gear}=={1,5,15,30,45,60,75,90}
+for job,cls in enumerate(tables["classes"]):
+    levels=[1,5] if not job else [15,30,45] if job<5 else [60,75,90]
+    for i,level in enumerate(levels):
+        city=0 if level<45 else 1 if level<60 else 2 if level<80 else 3
+        stock=tables["shops"][f"n{city}_7"]["stock"]
+        group=[a for a in gear if a["job"]==job and a["level"]==level]
+        for rank in range(1,6):
+            parts=[a for a in group if a.get("source")!="ล่าอสูร" and a["rarity"]==rank]
+            assert sorted(a["slot"] for a in parts if not a["weapon"])==[2,3,4,5]
+            assert sorted(a["weapon"] for a in parts if a["weapon"])==sorted(cls["weapons"])
+            for a in parts:
+                if rank==1:
+                    assert a["id"] in stock
+                else:
+                    base=items[a["craft_from"]]
+                    assert base["level"]==level and base["rarity"]==rank-1
+                if rank==5 and i:
+                    prev=items[a["craft_prev"]]
+                    assert prev["level"]==levels[i-1] and prev["rarity"]==5
+                    assert all(prev[f]==a[f] for f in ("job","slot","weapon"))
+for key,rows in drops.items():
+    pool=next(row["items"] for row in rows if row["group"]=="ธรรมดา")
+    assert {items[k]["kind"] for k in pool}>={"อาวุธ","เกราะ"},key
+    for row in rows:
+        if row["group"] in ("แรร์","ตำนาน"):
+            assert key in tables["bosses"] and row["condition"]=="boss"
+            assert row["chance"]*row["factor"]==(2 if key=="world" else .05)
+print("PASS 8 tiers, all armor slots, weapons, shops, 5 colors and red recipes")

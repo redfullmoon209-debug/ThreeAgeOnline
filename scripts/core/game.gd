@@ -83,7 +83,7 @@ func command(p,op,a="",b=0,c=""):
 		"walk": p.walk=not p.walk
 		"job": return promote(p,b)
 		"side":
-			if p.level<15 or p.side or not p.job or not b in [1,2] or not nearby(p,1): return BAD
+			if p.level<d.quests.side.level or p.side or not p.job or not b in [1,2] or not nearby(p,1): return BAD
 			if not trial_ready(p,"side"):return "กด Q เพื่อทำเควสต์เลือกฝ่ายก่อน"
 			p.side=b
 			finish_trial(p,"side")

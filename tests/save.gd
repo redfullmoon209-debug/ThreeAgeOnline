@@ -25,5 +25,24 @@ func _init():
 	if copy.mobs[t.id].home!=t.home or copy.mobs[t.id].hp!=0 or copy.mobs[t.id].ready!=ready:quit(1);return
 	copy.restore(copy.snapshot())
 	if copy.mobs[t.id].home!=t.home:quit(1);return
+	var prior=game.snapshot().duplicate(true)
+	var hero=prior.chars[id]
+	var coat=game.stack("a12_100_n1_q5")
+	coat.merge({"plus":8,"mode":2,"lock":true,"cards":["card1"]},true)
+	hero.gear["3"]=coat
+	hero.history=[{"out":[coat.duplicate(true)],"in":[game.stack("w0_1_9_n")]}]
+	hero.bank.append(game.stack("w0_0_6_n"))
+	hero.bag.append(game.stack("a1_43_n2_q3"))
+	prior.guilds["qa"]={"bank":[game.stack("w6_1_95_n_q4")]}
+	prior.loot["qa"]={"item":"w2_1_55_n","map":0}
+	copy.restore(codec.decode(codec.encode(prior)))
+	hero=copy.chars[id]
+	coat.id="a12_90_n1_q5"
+	if hero.history[0].out[0]!=coat or hero.history[0]["in"][0].id!="w0_1_5_n":quit(1);return
+	if hero.gear["3"]!=coat or hero.bank.back().id!="w0_0_5_n" or hero.bag.back().id!="a1_30_n2_q3":quit(1);return
+	if copy.guilds.qa.bank[0].id!="w6_1_90_n_q4" or copy.loot.qa.item!="w2_1_45_n":quit(1);return
+	copy.restore(copy.snapshot())
+	if copy.chars[id].gear["3"]!=coat:quit(1);return
+	print("PASS gear migration, colors, enhance, cards, vaults and drops")
 	print("PASS browser codec ",encoded.length()," bytes. XP ",p.xp," gold ",p.gold)
 	quit()
