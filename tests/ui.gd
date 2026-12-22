@@ -103,9 +103,15 @@ func go():
 		scene.close_panel()
 	scene.p.pos=scene.g.land.arrival(0)
 	scene.fight()
+	# Fast-forward the walk only. The league synchronizes against wall time,
+	# so speeding through cooldowns can move the clock back before the next hit.
 	for i in 1050:
 		scene._process(.05)
+		if scene.p.attack or scene.p.xp>0:break
 		if i%12==0: await process_frame
+	var deadline=Time.get_ticks_msec()+10000
+	while scene.p.xp==0 and scene.p.hp>0 and Time.get_ticks_msec()<deadline:
+		await process_frame
 	print("fight ",scene.p.pos," ",scene.p.xp," ",scene.p.hp," ",scene.p.note," ",scene.p.log," ",scene.goal," ",scene.p.target)
 	if scene.p.xp<=0 or scene.p.hp<=0: quit(1);return
 	var uid=scene.p.id
