@@ -244,6 +244,7 @@ func test_gm():
 	g=preload("res://scripts/core/game.gd").new()
 	g.restore(local_source.save_state().duplicate(true))
 	g.gm[uid]=true
+	g.start_league()
 	g.active[uid]=true
 	p=g.chars[uid]
 	p.god=true
@@ -370,7 +371,7 @@ func show_page(key):
 			var n=0
 			for id in g.chars:
 				var u=g.chars[id]
-				if u.account!=account: continue
+				if u.get("bot",false) or u.account!=account: continue
 				n+=1
 				preview_user=u
 				look=u.look.duplicate()
@@ -468,8 +469,12 @@ func create_hero(txt):
 
 func enter(id):
 	if online: send({"op":"enter","a":id});return
+	if g.chars[id].get("bot",false):return
 	p=g.chars[id]
 	g.active[id]=true
+	g.standings.clear()
+	g.now=Time.get_unix_time_from_system()
+	g.start_league()
 	p.move=Vector2.ZERO
 	show_page("play")
 
@@ -536,6 +541,8 @@ func net_poll():
 		for k in ["chars","active","mobs","loot","events","groups","guilds","trades","stalls","chat","fort","gm","now"]:
 			g.set(k,packet[k])
 		p=g.chars[packet.id]
+		if packet.get("board",{}):g.standings=packet.board
+		g.league=packet.get("war",{})
 		if page!="play": show_page("play")
 		if packet.get("msg",""): toast(packet.msg)
 		if pending_ui and packet.get("ack",false):
@@ -548,13 +555,14 @@ func action(op,a="",b=0,c=""):
 		if panel_kind and op not in ["target","auto_hit","skill","attack"]: pending_ui=true
 		return
 	var result=g.command(p,op,str(a),int(b),str(c))
+	if op=="league" and a=="board" and result==g.OK:g.standings=g.board_reply[p.id]
 	if result!=g.OK: toast(result)
 	elif op=="gm":
 		if a=="reset":p=g.chars[p.id]
 		if a=="item":toast("รับ "+d.items[c].name+" ×"+str(b))
 		elif a in ["try","try_set"]:toast("ทดลอง "+d.items[c].name+" แล้ว")
 	if op not in ["target","attack","skill","combo","walk","dash","auto_hit"]:
-		persist()
+		if op!="league" or a!="board":persist()
 		refresh_panel()
 
 func build_hud(): pass

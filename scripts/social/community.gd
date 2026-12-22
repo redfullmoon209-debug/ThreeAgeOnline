@@ -98,6 +98,7 @@ func social(p,op,a,b,c):
 	var u=chars.get(a,{})
 	var group=groups.get(p.party,{})
 	var guild=guilds.get(p.guild,{})
+	if u and u.get("bot",false) and op in ["invite","friend"]:return BAD
 	if u and op in ["friend","invite"] and (a in p.get("blocked",[]) or p.id in u.get("blocked",[])):return BAD
 	match op:
 		"chat":

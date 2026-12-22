@@ -3,6 +3,7 @@ var peers=[]
 var seen=[{},{}]
 var until
 var failure=false
+var league_reply={}
 func _initialize(): test.call_deferred()
 func fail(reason):
 	printerr("FAILED ",reason)
@@ -20,6 +21,7 @@ func pump(delay=.35):
 			while ws.get_available_packet_count():
 				var state=Marshalls.base64_to_variant(ws.get_packet().get_string_from_utf8(),false)
 				if "error" in state:fail(state.error);return
+				if state.get("board",{}):league_reply=state.board
 				seen[i]=state
 		await create_timer(.015).timeout
 func send(i,data):peers[i].send_text(JSON.stringify(data))
@@ -40,6 +42,9 @@ func test():
 		else: send(i,{"op":"create","a":["เทียน","หลง"][i],"look":[i,1,2,0,0,3] if i else [i,1,2,0,0]})
 	await pump()
 	if seen[0].active.size()!=2 or seen[1].active.size()!=2:return fail("visibility")
+	send(0,{"op":"league","a":"board","b":0})
+	await pump(.5)
+	if league_reply.get("total",0)!=101 or league_reply.rows.size()!=100 or league_reply.bots!=99:return fail("online ranks")
 	if restart:
 		if me(0).gold!=2150 or me(1).gold!=2250 or not me(1).party:return fail("restore")
 		print("PASS restart and persisted gold + party")

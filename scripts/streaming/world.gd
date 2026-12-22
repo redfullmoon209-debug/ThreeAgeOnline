@@ -199,10 +199,12 @@ func movement_speed(p):
 
 func tick(dt):
 	now+=dt
+	if league:call("league_tick")
 	slow+=dt
 	var per_map={}
 	for id in active:
 		var p=chars[id]
+		if p.get("bot",false) and p.map!=8:continue
 		if p.map in [4,5] and p.ticket.get(str(p.map),0)<=now and not id in gm: warp(p,0)
 		if not p.map in per_map: per_map[p.map]=[]
 		per_map[p.map].append(p)

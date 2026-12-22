@@ -13,7 +13,39 @@ var stalls = {}
 var chat = []
 var events = []
 var fort = {"owner":"","points":0,"leader":""}
+var league={}
+var standings={}
 var seq = 0
+
+func thai_day():
+	return floori((now+25200)/86400.0)
+
+func war_phase():
+	var t=now-thai_day()*86400-46800
+	return 0 if t<0 or t>=1800 else 1 if t<600 else 2
+
+func team_of(u):
+	if war_phase()==1:return ["","เทพ","มาร"][u.side if u.side else u.get("camp",1)]
+	return u.guild if u.guild else "อิสระ "+u.id
+
+func eligible(u):
+	return not gm.get(u.id,false) and not u.get("staff",false) and not u.get("god",false)
+
+func season_week():
+	return floori((thai_day()+3)/7.0)
+
+func activity(u,boss=false):
+	if not eligible(u):return
+	if u.get("hunt_day",-1)!=thai_day():
+		u.hunt_day=thai_day()
+		u.day_count=0
+	u.day_count+=1
+	if u.get("hunt_week",-1)!=season_week():
+		u.hunt_week=season_week()
+		u.week_count=0
+	u.week_count+=1
+	if boss:u.bosses=u.get("bosses",0)+1
+
 var gm = {}
 const SLOTS = ["มือหลัก","มือรอง","ศีรษะ","เสื้อ","ถุงมือ","รองเท้า","สร้อย","แหวนซ้าย","แหวนขวา","ต่างหู","แฟชั่นศีรษะ","แฟชั่นเสื้อ","แฟชั่นมือ","แฟชั่นเท้า","ต่างหูขวา"]
 const STATS = ["พละกำลัง","ทรหด","ปราดเปรียว","ปัญญา","จิตวิญญาณ"]
@@ -21,10 +53,10 @@ const BAD = "ทำรายการไม่ได้"
 const OK = "สำเร็จ"
 
 func snapshot():
-	return {"town_layout":3,"capital_packs":3,"chars":chars,"mobs":mobs,"loot":loot,"groups":groups,"guilds":guilds,"fort":fort,"seq":seq}
+	return {"league":league,"town_layout":3,"capital_packs":3,"chars":chars,"mobs":mobs,"loot":loot,"groups":groups,"guilds":guilds,"fort":fort,"seq":seq}
 
 func restore(data):
-	for key in ["chars","mobs","loot","groups","guilds","fort","seq"]:
+	for key in ["league","chars","mobs","loot","groups","guilds","fort","seq"]:
 		if data.has(key): set(key,data[key])
 	var version=data.get("town_layout",1)
 	if version<3:
@@ -258,7 +290,7 @@ func earn(p,n):
 	if p.level>=d.balance.ActivePatchCap: p.xp=0
 
 func inside_plaza(m,pos):
-	return m>=0 and m<8 and land.protected_at(m,pos)
+	return m>=0 and m<9 and land.protected_at(m,pos)
 
 func safe(p):
 	return inside_plaza(p.map,p.pos)

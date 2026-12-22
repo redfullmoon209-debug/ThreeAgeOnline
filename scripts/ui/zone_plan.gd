@@ -43,6 +43,9 @@ func _draw():
 		for portal in plan.portals:draw_circle(at(portal),4,Color("d5a0ff"))
 	else:
 		draw_circle(centre,side.x*.5,Color("6b6a79"))
+		if m==8:
+			draw_arc(centre,12*scale_m,0,TAU,48,Color("ffd361"),2,true)
+			caption(398,223,"วงทอง • ชิงธงกลางลาน")
 		for ob in plan.objects:
 			if ob[0]=="Cover":draw_circle(at([ob[3],ob[4]]),4*scale_m,Color("162735"))
 		safe_at+=Vector2.DOWN*(side.y*.5+h.y)

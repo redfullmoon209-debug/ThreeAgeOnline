@@ -114,11 +114,14 @@ func avatar(id,kind,pos,style,color,scale_value,caption,animation={},role=-1):
 	var dist=pos.distance_to(p.pos)
 	var near_cut=[12.,16.,19.][graphics.tier]
 	var distant=dist>(near_cut-3. if a.lod else near_cut) and id!=p.target
+	if kind=="hero" and animation.get("bot",false) and id!=p.target and dist>[5.,8.,12.][graphics.tier]:distant=true
 	if kind=="hero": dress_hero(a,animation,1.0,distant)
 	elif id!=a.owner_id or a.lod!=distant or a.size_factor!=scale_value or a.style_tag!=style:
 		a.style_tag=style.duplicate()
 		a.dress(id,kind,style,color,"",scale_value,font,2,0,[0,0,0,0],"",0,role,distant)
-	a.set_aura(animation.get("grade",-1),d.services.hunt.colors)
+	if kind=="hero" and animation.get("title_week",-1)==g.season_week() and animation.get("place",999)<=3:
+		a.set_aura(animation.place-1,["ffcf52","c9e6ff","dc8e5a"])
+	else:a.set_aura(animation.get("grade",-1),d.services.hunt.colors)
 	a.title.visible=dist<(12 if kind=="npc" else 17) and caption!=""
 	if a.title.visible and a.title.text!=caption:a.title.text=caption
 	if kind!="npc":a.title.modulate=Color("fffbed")
@@ -191,10 +194,30 @@ func render_field(dt):
 		var ground=Vector2(pad.x,pad.z)
 		warp_label.position=terrain.point(ground)+Vector3.UP*(7.95 if p.map in [1,2,3] else 3.11)
 		warp_label.visible=ground.distance_to(p.pos)<18
-	for uid in g.active:
+	# Retain the closest AI, the selected target and every human. Keep all
+	# units in the simulation and radar even on low graphics.
+	var visible_ids=[]
+	var nearby_bots=[]
+	for id in g.active:
+		var unit=g.chars[id]
+		if unit.map!=p.map:continue
+		if not unit.get("bot",false) or id==p.target:visible_ids.append(id)
+		elif unit.pos.distance_squared_to(p.pos)<1296:nearby_bots.append(id)
+	var cap=[12,24,48][graphics.tier]
+	if nearby_bots.size()>cap:
+		nearby_bots.sort_custom(func(a,b):return g.chars[a].pos.distance_squared_to(p.pos)<g.chars[b].pos.distance_squared_to(p.pos))
+	visible_ids.append_array(nearby_bots.slice(0,cap))
+	for uid in visible_ids:
 		var u=g.chars[uid]
 		if u.map!=p.map or u.pos.distance_to(p.pos)>36: continue
-		avatar(uid,"hero",u.pos,u.look,"",1,"" if uid==p.id else u.name,u)
+		var title=u.name
+		if u.get("title_week",-1)==g.season_week() and u.get("place",999)<=3:title="★ %d "%u.place+title
+		if p.map==8:title=g.team_of(u)+" • "+title
+		avatar(uid,"hero",u.pos,u.look,"",1,"" if uid==p.id else title,u)
+		if p.map==8:actors[uid].title.modulate=Color("91e7ff" if g.allies(p,u) else "ff7070")
+		if p.map<4 and u.get("practice","") and u.pos.distance_to(p.pos)<16 and u.pos.distance_to(u.practice_at)<4:
+			var enemy=d.monsters[u.practice]
+			avatar("spar_"+uid,"beast",u.practice_at,[enemy.id,enemy.rank],"b79072",.78,"",{"id":"spar_"+uid,"target":uid})
 		if u.pet: avatar(uid+"pet","beast",u.pos+Vector2(1,1),[u.pet,0],"",.51,"")
 		if u.mount: avatar(uid+"mount","beast",u.pos,[u.mount,0],"",1.05,"",{"id":uid})
 	if p.map<6:

@@ -59,6 +59,7 @@ func _process(dt):
 				last_axis=move
 		else:
 			p.move=move
+			if g.league and absf(Time.get_unix_time_from_system()-g.now)>2:g.now=Time.get_unix_time_from_system()-minf(dt,.25)
 			step_timer+=minf(dt,.25)
 			while step_timer>=.05:
 				g.tick(.05)
@@ -87,7 +88,7 @@ func pick(at):
 				best=distance
 				id=g.npc_key(p.map,14)
 	for k in actors:
-		if k==p.id:continue
+		if k==p.id or k.begins_with("spar_"):continue
 		var a=actors[k]
 		var pos=a.position+Vector3.UP*a.size_factor*.89
 		if cam.is_position_behind(pos):continue

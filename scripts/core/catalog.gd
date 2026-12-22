@@ -20,6 +20,11 @@ static func load_all():
 # Extend the static catalog in one place for the web client and the realm.
 # Keep legacy stone IDs readable in old saves. Only fragments enter new loot.
 static func services():
+	# Share dimensions and collision layout, never boss spawns or boss timers.
+	var arena=db.maps[6].duplicate(true)
+	arena.merge({"id":8,"name":"ลานศึกสามธง","low":1,"ground":"423853"},true)
+	db.maps.append(arena)
+	db.landscape["8"]=db.landscape["6"].duplicate(true)
 	var cfg=db.services
 	var items=db.items
 	db.recipes={}

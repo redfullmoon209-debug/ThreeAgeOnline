@@ -282,6 +282,16 @@ func seek_spawn(skill=""):
 func select_near():
 	var best=1000000
 	var best_id=""
+	if p.map==8:
+		for id in g.active:
+			var u=g.chars[id]
+			if u.map!=8 or not g.legal(p,u):continue
+			var gap=p.pos.distance_to(u.pos)
+			if gap<=40 and gap<best:
+				best_id=id
+				best=gap
+		if best_id:action("target",best_id)
+		return best_id
 	for t in g.mobs.values():
 		if t.map!=p.map or t.hp<=0 or t.rank<0 or not g.owner_can_hit(p,t): continue
 		var dist=p.pos.distance_to(t.pos)+max(0,t.level-p.level)*5
@@ -294,7 +304,7 @@ func fight():
 		stop_hunt()
 		return
 	var t=g.entity(p.target)
-	if not t or t.hp<=0 or t.map!=p.map:
+	if not t or t.hp<=0 or t.map!=p.map or (p.map==8 and not g.legal(p,t)):
 		var id=select_near()
 		if not id: seek_spawn();return
 		t=g.entity(id)
@@ -316,6 +326,7 @@ func guide(id,attack=false):
 	route.clear()
 
 func talk():
+	if p.map==8:open_panel("อันดับและวอ");return
 	if p.map>=6:
 		if p.pos.distance_to(g.land.exit_at(p.map))<=5: npc=10;open_panel("วาร์ป")
 		else:guide("exit")
@@ -384,6 +395,7 @@ func open_panel(key):
 	selected=""
 	page_scroll=0
 	draw_panel(key)
+	if key=="อันดับและวอ":action("league","board",0,"")
 
 func refresh_panel():
 	if not p or not panel_kind: return
@@ -471,8 +483,8 @@ func item_button(root,it,fn,show_count=true):
 func hud_refresh():
 	hunt_tick()
 	if is_instance_valid(hunt_button): hunt_button.text="AUTO: ON" if hunt_enabled else "AUTO: OFF"
-	if p.hp<=0 and panel_kind!="คืนชีพ": open_panel("คืนชีพ")
-	if p.hp>0 and panel_kind=="คืนชีพ": close_panel()
+	if p.map!=8 and p.hp<=0 and panel_kind!="คืนชีพ": open_panel("คืนชีพ")
+	if (p.hp>0 or p.map==8) and panel_kind=="คืนชีพ": close_panel()
 	if p.id in g.trades and panel_kind!="แลกเปลี่ยน": open_panel("แลกเปลี่ยน")
 	if panel_kind=="แลกเปลี่ยน" and not p.id in g.trades: close_panel()
 	var v=g.stats(p)
@@ -484,7 +496,7 @@ func hud_refresh():
 		meter[i][0].value=p[k] if cap else 1
 		meter[i][1].text=str(p[k]) if i!=3 else ("%d%%"%floor(100*p.xp/float(cap)) if cap else "เต็ม")
 		if i==3 and g.required_trial(p):meter[i][1].text="รอเควสต์"
-	hud_map.text=d.maps[p.map].name+"\n"+("เขตปลอดภัย" if g.safe(p) else "เขตปะทะ" if p.pos.x<-28 or p.map==7 else "เขตเมือง" if g.in_town(p) else "เขตล่าอสูร")
+	hud_map.text=d.maps[p.map].name+"\n"+("เขตปลอดภัย" if g.safe(p) else "เขตปะทะ" if p.pos.x<-28 or p.map>=7 else "เขตเมือง" if g.in_town(p) else "เขตล่าอสูร")
 	var t=g.entity(p.target)
 	target.visible=t and t.map==p.map
 	update_target(t)
@@ -498,6 +510,10 @@ func hud_refresh():
 			quest_stamp=mark
 			refresh_panel()
 	aim_label.text="กำลังเดินทาง…" if goal else "ค่าฝึก %d   •   %d เหรียญ   •   สกิล %d"%[p.xp,p.gold,p.sp]
+	if p.map==8:
+		var score=g.league.get("results",{}).get(g.war_phase(),{}).get(g.team_of(p),0)
+		aim_label.text="%s • %d แต้ม • ธง %s"%[g.team_of(p),score,g.league.get("holder","") if g.league.get("holder","") else "ว่าง"]
+		if p.hp<=0:aim_label.text="เกิดใหม่ใน %d วิ"%maxi(0,ceili(p.get("respawn_at",0)-g.now))
 	for i in 5:
 		var key=p.hot[i]
 		var cd=ceili(p.cd.get(key,0)-g.now)

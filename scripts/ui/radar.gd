@@ -65,10 +65,17 @@ func _draw():
 		var city=game.d.maps[p.map]
 		ring(Vector2(city.town_x,city.town_z),zoom,Color("998d70"),1.4)
 		ring(Vector2(city.safe,city.safe_z),zoom,Color("ff4959"),1.8)
+	if p.map==8:
+		for id in game.g.active:
+			var unit=game.g.chars[id]
+			if unit.map!=8 or id==p.id or unit.hp<=0:continue
+			var dot=(unit.pos-p.pos).rotated(game.yaw)*zoom
+			if dot.length()<r-4:draw_circle(c+dot,2.6,Color("70dfff" if game.g.allies(p,unit) else "ff4141"))
 	for id in game.actors:
-		if id==p.id or id.begins_with("n"):continue
+		if id==p.id or id.begins_with("n") or id.begins_with("spar_"):continue
 		var a=game.actors[id]
 		var delta=(Vector2(a.position.x,a.position.z)-p.pos).rotated(game.yaw)*zoom
+		if p.map==8 and id in game.g.chars:continue
 		if delta.length()<r-4:draw_circle(c+delta,2.1,Color("93f3dc") if id.begins_with("p") else Color("fa8482"))
 	for role in game.g.services(p.map):
 		var k=game.g.npc_key(p.map,role)

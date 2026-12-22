@@ -4,10 +4,14 @@ func entity(id):
 	return chars.get(id,mobs.get(id,{}))
 
 func allies(p,t):
+	if p.map==8 and t.map==8:return p.id==t.id or team_of(p)==team_of(t)
 	return p.id==t.id or (p.party!="" and p.party==t.party) or (p.guild!="" and p.guild==t.guild)
 
 func legal(p,t):
 	if not t or not owner_can_hit(p,t) or t.map!=p.map or t.hp<=0 or t.id==p.id: return false
+	if p.map==8:
+		return war_phase()!=0 and "rank" not in t and t.id in active and eligible(p) and eligible(t) and not safe(p) and not safe(t) and team_of(p)!=team_of(t) and t.get("shield_until",0)<=now and p.get("shield_until",0)<=now
+	if p.get("bot",false)!=t.get("bot",false) and "rank" not in t:return false
 	if p.map==7 and not land.clear(p.map,p.pos,t.pos):return false
 	if "rank" in t: return t.rank<0 or (not safe(p) and not safe(t))
 	if safe(t) or safe(p) or not t.id in active or not p.side or t.side==p.side or not t.side: return false
@@ -163,7 +167,10 @@ func strike(p,t,s):
 			else: defeated(p,t)
 	else:
 		danger(t,amount,true)
-		if buff(t,"reflect"): danger(p,roundi(amount*.14),true)
+		if t.hp<=0 and p.map==8:call("war_kill",p,t)
+		if buff(t,"reflect"):
+			danger(p,roundi(amount*.14),true)
+			if p.hp<=0 and p.map==8:call("war_kill",t,p)
 
 func resolve(p,job):
 	var s=d.skills[job.key] if job.key else normal(p)
@@ -186,7 +193,8 @@ func resolve(p,job):
 	if s.effect=="taunt": events.append([p.id,p.id,0,s.effect,false])
 	var targets=[] if t==p else [t]
 	if s.radius:
-		for u in mobs.values():
+		for u in (chars.values() if p.map==8 else mobs.values()):
+			if p.map==8 and s.effect=="taunt":continue
 			if u.map!=p.map or u==t or u.hp<=0 or u.pos.distance_to(t.pos)>s.radius: continue
 			if legal(p,u) and targets.size()<s.targets:
 				if s.effect=="fan" and (u.pos-p.pos).normalized().dot((t.pos-p.pos).normalized())<.45: continue
@@ -255,6 +263,7 @@ func defeated(p,t):
 		earn(u,xp)
 		u.gold+=gold
 		u.kills+=1
+		activity(u,t.base in d.bosses)
 		if u.level==before:
 			u.note="ได้รับประสบการณ์ %d • %d เหรียญ"%[xp,gold] if xp or not required_trial(u) else "กด Q ทำเควสต์หลักเพื่อเลื่อนระดับ"
 		for k in u.quests:
@@ -262,6 +271,9 @@ func defeated(p,t):
 			if q.target==t.base or q.kind=="daily": u.quests[k]=mini(q.count,u.quests[k]+1)
 	hunt_progress(p,t)
 	for drop in roll_drop(t.base,t.map):
+		if p.get("bot",false):
+			if "slot" not in d.items[drop[0]]:give(p,drop[0],drop[1])
+			continue
 		var owners=[p.id]
 		if t.rank==4:
 			var ticket=randf()*t.threat.values().reduce(func(x,y):return x+y,0)

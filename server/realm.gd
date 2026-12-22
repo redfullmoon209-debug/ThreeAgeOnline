@@ -35,6 +35,7 @@ func _process(_delta):
 			if "load" in msg:
 				if msg.load: g.restore(Marshalls.base64_to_variant(msg.load,false))
 				else: g.populate()
+				g.start_league()
 			else: run_batch(msg.batch)
 	OS.delay_msec(2)
 	return false
@@ -73,7 +74,9 @@ func input_command(acc,x,is_gm):
 		else:return
 		sessions[acc]=uid
 		g.active[uid]=true
-		if is_gm:g.gm[uid]=true
+		if is_gm:
+			g.gm[uid]=true
+			g.chars[uid].staff=true
 		last_move[uid]=g.now
 		audit.append([acc,op,uid])
 		return
@@ -86,6 +89,7 @@ func input_command(acc,x,is_gm):
 	var msg=g.command(p,op,a,int(x.get("b",0)),x.get("c",""))
 	if msg!=g.OK:messages[acc]=msg
 	acks[acc]=true
+	if op=="league" and a=="board":return
 	if op not in ["target","walk","attack","skill","combo","dash"]:
 		if msg=="แลกเปลี่ยนแล้ว":audit.append([acc,"trade",JSON.stringify(p.history[0])])
 		audit.append([acc,op,msg])
@@ -106,9 +110,10 @@ func view(p):
 	for id in g.active:
 		if id==p.id:continue
 		var u=g.chars[id]
+		if u.get("bot",false) and (u.map!=p.map or p.pos.distance_to(u.pos)>42):continue
 		if (u.map!=p.map or p.pos.distance_to(u.pos)>48) and not g.allies(p,u):continue
 		var public_data={}
-		for k in ["name","id","look","job","side","level","growth","hp","pos","map","party","guild","buff","walk","anim","anim_end","anim_start","anim_target","anim_hit","anim_hits","hit_at","mount","pet","target","gear"]:
+		for k in ["practice","practice_at","bot","camp","shield_until","place","title_week","name","id","look","job","side","level","growth","hp","pos","map","party","guild","buff","walk","anim","anim_end","anim_start","anim_target","anim_hit","anim_hits","hit_at","mount","pet","target","gear"]:
 			if k in u: public_data[k]=u[k]
 		var stats=g.stats(u)
 		public_data.maxhp=stats.hp
@@ -129,7 +134,10 @@ func view(p):
 		if x.map==p.map and p.id in x.owners:items[x.id]=x
 	var chat=g.chat.filter(func(x):return x[0]=="system" or p.id in x[3])
 	var fx=g.events.filter(func(x):return x[1] in users or x[1] in monsters)
-	return packet({"chars":users,"id":p.id,"active":on,"mobs":monsters,"loot":items,"groups":groups,"guilds":guilds,"trades":trades,"stalls":stalls,"events":fx,"chat":chat,"now":g.now,"gm":g.gm,"fort":g.fort,"msg":messages.get(p.account,""),"ack":p.account in acks})
+	var board=g.board_reply.get(p.id,{})
+	g.board_reply.erase(p.id)
+	var war={"results":g.league.results,"holder":g.league.get("holder",""),"day":g.league.day}
+	return packet({"board":board,"war":war,"chars":users,"id":p.id,"active":on,"mobs":monsters,"loot":items,"groups":groups,"guilds":guilds,"trades":trades,"stalls":stalls,"events":fx,"chat":chat,"now":g.now,"gm":g.gm,"fort":g.fort,"msg":messages.get(p.account,""),"ack":p.account in acks})
 
 func run_batch(batch):
 	packets.clear()
@@ -138,6 +146,7 @@ func run_batch(batch):
 	acks.clear()
 	for row in batch:input_command(row[0],row[1],row[2])
 	for uid in g.active:
+		if g.chars[uid].get("bot",false):continue
 		if g.now-last_move.get(uid,0)>.4: g.chars[uid].move=Vector2.ZERO
 	var delta=clampf((Time.get_ticks_msec()-last_tick)*.001,0,.3)
 	last_tick=Time.get_ticks_msec()
@@ -148,7 +157,7 @@ func run_batch(batch):
 	for acc in sessions:packets[acc]=view(g.chars[sessions[acc]])
 	g.events.clear()
 	var state=""
-	if dirty or (sessions and g.now-last_save>=4):
+	if dirty or g.now-last_save>=(4 if sessions else 30):
 		state=packet(g.save_state())
 		dirty=false
 		last_save=g.now

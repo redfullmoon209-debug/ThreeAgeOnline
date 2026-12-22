@@ -271,6 +271,17 @@ func fields(plan):
 func arena(plan):
 	var shade=Color("828899") if region==6 else Color("947979")
 	add_shape("Floor",0,0,half*2,half*2,.9,shade,-.9)
+	if region==8:
+		for j in 48:
+			var angle=TAU*j/48.0
+			var v=Vector2.from_angle(angle)
+			add_shape("Box",v.x*12,v.y*12,.36,1.61,.06,Color("f6c562"),.01,angle)
+			if j%4==0 and j!=12:
+				var ink=Color(["bb2e46","3488ba","e8ad49"][int(j/4)%3])
+				add_shape("Cylinder",v.x*101,v.y*101,.45,.45,10,Color("e7c389"))
+				add_shape("Box",v.x*101,v.y*101,.23,3.5,5,ink,4,angle)
+				add_shape("Cone",v.x*101,v.y*101,1,1,2,Color("f6c562"),10)
+		sign_at(Vector2.ZERO,"ยึดธง • รัศมี 12 ม.",Color("ffe199"),5)
 	var h=plan.safe
 	add_shape("Box",0,half+h,2*h,2*h,.8,Color("4fa89e"),-.8)
 	add_shape("Box",0,half-.5,12,1,.8,shade,-.8)

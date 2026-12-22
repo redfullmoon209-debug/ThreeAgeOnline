@@ -40,7 +40,9 @@ func trial_panel():
 
 func draw_page(key):
 	match key:
+		"อันดับและวอ":league_panel()
 		"เมนู":
+			button(list,"อันดับและวอ  •  ทุกวัน 20.00 น.",open_panel.bind("อันดับและวอ"),0,1)
 			links(commands+["บริการ","คอมโบ","สังคม","ร้านส่วนตัว","ประวัติเทรด","บันทึก"])
 			if g.gm.get(p.id,false):
 				button(list,"GM • ตารางไอเทม",open_panel.bind("GM"),0,1)
@@ -95,6 +97,9 @@ func draw_page(key):
 				button(list,"ยืนยันวาร์ป",transfer.bind(destination),0,1)
 		"วาร์ป":
 			for m in d.maps:
+				if m.id==8:
+					button(list,"ลานศึกสามธง • 20.00 น.",open_panel.bind("อันดับและวอ"),0,1)
+					continue
 				if m.id==p.map: continue
 				button(list,"%s  •  เวล %d–%d"%[m.name,m.low,m.high],transfer.bind(m.id))
 			if p.map<6:
@@ -198,7 +203,7 @@ func draw_social(key):
 					if k=="guild":
 						for i in 3:cmd(h,"ยศ %d"%(i+1),"rank",u.id,i+1,k)
 		for id in g.active:
-			if id!=p.id:button(list,g.chars[id].name+(" • เพื่อน" if id in p.friends else ""),func():selected_user=id;refresh_panel())
+			if id!=p.id and not g.chars[id].get("bot",false):button(list,g.chars[id].name+(" • เพื่อน" if id in p.friends else ""),func():selected_user=id;refresh_panel())
 
 # Keep the draft separate from the last accepted value across viewport rebuilds.
 var gm_draft=""
@@ -411,3 +416,57 @@ func draw_settings():
 			button(list,"ติดตามภารกิจ • "+("ซ่อน" if tracker_closed else "แสดง"),func():fold_tracker();refresh_panel())
 			button(list,"บันทึกข้อมูล",open_panel.bind("บันทึก"))
 			button(list,"ประวัติเทรด",open_panel.bind("ประวัติเทรด"))
+
+func load_board(mode,human):
+	page_scroll=0
+	action("league","board",mode,"human" if human else "")
+
+func league_panel():
+	var phase=g.war_phase()
+	var board=g.standings
+	var mode=board.get("mode",0)
+	var human=board.get("human",false)
+	info(("เซิร์ฟเวอร์ออนไลน์" if online else "เซฟในเครื่อง • จำลองเมื่อเปิดเล่น")+"   /   ลานศึกสามธง 200 ม.   /   บอท 99 ตัว • 3 กิลด์",GOLD)
+	info("เวลาไทยทุกวัน   20.00–20.10 เทพ–มาร   •   20.10–20.30 กิลด์ชิงธง")
+	info("โค่นคู่ต่อสู้ +5 แต้มต่อคนต่อนาที • ครองวงทองฝ่ายเดียว +1 ทุก 5 วิ • เกิดใหม่ 6 วิ",TEAL)
+	var top=row(list)
+	if p.map==8:cmd(top,"ออกจากลาน","league","leave",0,"",3)
+	elif phase:cmd(top,"เข้าลานจากเขตปลอดภัย","league","join",0,"",1)
+	else:label_ui(top,"รอเปิดศึก 20.00 น.",18,GOLD)
+	button(top,"อัปเดตผล",load_board.bind(mode,human),138)
+	cmd(top,"รับรางวัล","league","claim",0,"",2)
+	var results=g.league.get("results",{})
+	for k in [1,2]:
+		var points=results.get(k,{})
+		if points:
+			var names=points.keys()
+			names.sort_custom(func(a,b):return points[a]>points[b])
+			var line=[]
+			for team in names.slice(0,5):line.append("%s %d"%[team,points[team]])
+			info(("กำลังแข่ง" if phase==k else "ผลล่าสุด")+" • "+("ฝ่าย  " if k==1 else "กิลด์  ")+"   /   ".join(line),GOLD)
+	var daily=p.get("day_count",0) if p.get("hunt_day",-1)==g.thai_day() else 0
+	var week=p.get("week_count",0) if p.get("hunt_week",-1)==g.season_week() else 0
+	info("ล่าวันนี้ %d/30 • 500 เหรียญ %s    สัปดาห์นี้ %d/300 • 3,000 เหรียญ %s"%[daily,"✓" if p.get("paid_day",-1)==g.thai_day() else "",week,"✓" if p.get("paid_week",-1)==g.season_week() else ""])
+	info("ซีซันจบวันจันทร์ 00.00 น. • แต้มวอ 100 อันดับแรก 1,000–10,000 เหรียญ • รอรับ %d"%p.get("purse",0),GOLD)
+	var tabs=GridContainer.new()
+	tabs.columns=6
+	list.add_child(tabs)
+	for i in g.TITLES.size():button(tabs,g.TITLES[i],load_board.bind(i,human),115,1 if i==mode and board else 0)
+	button(tabs,"รวม AI" if human else "เฉพาะคน",load_board.bind(mode,not human),115,2)
+	if not board:
+		info("เลือกหมวดด้านบนเพื่อดู 100 อันดับแรก รวมผู้เล่นและ AI",TEAL)
+		return
+	info("%s   /   %s   /   อันดับฉัน %s   /   ทั้งหมด %d"%[g.TITLES[mode],"เฉพาะผู้เล่น" if human else "รวม AI",str(board.place) if board.place else "–",board.total],GOLD)
+	if mode==10:info("รวมค่าตีบวกของอุปกรณ์ที่สวมใส่ • ขั้นแสดงความหายากของอาวุธ")
+	if mode in [6,7]:info("รวมคะแนนซีซันตามสังกัดปัจจุบัน • ผลศึกแต่ละรอบอยู่ด้านบน")
+	if not board.rows:info("ยังไม่มีผู้เข้าเกณฑ์")
+	for i in board.rows.size():
+		var entry=board.rows[i]
+		var line=row(list)
+		var ink=TEAL if i+1==board.place else GOLD if i<3 else WHITE
+		var values=[str(i+1),entry[2],entry[3],entry[4],entry[5]]
+		for j in 5:
+			var cell=label_ui(line,values[j],16,ink)
+			cell.custom_minimum_size.x=[42,164,140,144,198][j]
+			cell.clip_text=true
+			cell.tooltip_text=values[j]

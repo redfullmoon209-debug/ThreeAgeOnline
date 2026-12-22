@@ -23,7 +23,7 @@ func run():
 	g.populate()
 	var p=player("อรุณ")
 	var u=player("จันทรา")
-	check(d.skills.size()==66 and d.monsters.size()==75 and d.bosses.size()==32 and d.maps.size()==8,"content")
+	check(d.skills.size()==66 and d.monsters.size()==75 and d.bosses.size()==32 and d.maps.size()==9,"content")
 	check(g.create("other","อรุณ",[])=="","unique")
 	check(g.command(p,"gm","gold",1000)==g.BAD,"no gm")
 	check(g.command(p,"stat","0",1)==g.BAD,"no budget")

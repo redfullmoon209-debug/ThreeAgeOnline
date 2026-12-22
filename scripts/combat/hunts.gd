@@ -77,6 +77,7 @@ func finish_giant(p,t):
 	p.target=""
 	p.attack=false
 	p.kills+=1
+	activity(p)
 	p.hunts_won=p.get("hunts_won",0)+1
 	earn(p,reward)
 	p.note="พิชิต %s • EXP +%d"%[t.name,reward]

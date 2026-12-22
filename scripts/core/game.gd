@@ -1,10 +1,16 @@
-extends "res://scripts/gm/console.gd"
+extends "res://scripts/core/league.gd"
 
 func command(p,op,a="",b=0,c=""):
 	if not p.id in active: return BAD
 	if p.id in trades: return exchange(p,op,a,b,c)
 	if p.id in stalls and op not in ["close","chat"]: return "ปิดร้านก่อน"
-	if op=="gm": return admin(p,a,b,c)
+	if op=="league":return league_action(p,a,b,c)
+	if p.map==8 and op=="revive":return "ลานวอเกิดใหม่อัตโนมัติ"
+	if p.map==8 and op in ["guild","leave","accept","invite","kick","leader","side","job","warp","use"]:return "ออกจากลานวอก่อน"
+	if op=="gm":
+		var result=admin(p,a,b,c)
+		if gm.get(p.id,false):chars[p.id].staff=true
+		return result
 	if p.hp<=0:
 		if op!="revive": return BAD
 		warp(p,p.map if p.map<6 else 3)
