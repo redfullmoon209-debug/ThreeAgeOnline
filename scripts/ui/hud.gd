@@ -111,6 +111,7 @@ func build_hud():
 	ui.remove_child(h)
 	place(h,14,260,258,44)
 	for key in ["กระเป๋า","ค่าพลัง","สกิล"]: button(h,key,open_panel.bind(key),78)
+	hud_button("จัดอันดับ",270,260,116,44,open_panel.bind("จัดอันดับและวอ"),1)
 	hud_button("แผนที่",14,312,78,44,open_panel.bind("แผนที่"),2)
 	hud_button("ภารกิจ",99,312,78,44,open_panel.bind("เควสต์"))
 	hud_button("เมนู",184,312,78,44,open_panel.bind("เมนู"))
@@ -326,7 +327,7 @@ func guide(id,attack=false):
 	route.clear()
 
 func talk():
-	if p.map==8:open_panel("อันดับและวอ");return
+	if p.map==8:open_panel("จัดอันดับและวอ");return
 	if p.map>=6:
 		if p.pos.distance_to(g.land.exit_at(p.map))<=5: npc=10;open_panel("วาร์ป")
 		else:guide("exit")
@@ -395,7 +396,7 @@ func open_panel(key):
 	selected=""
 	page_scroll=0
 	draw_panel(key)
-	if key=="อันดับและวอ":action("league","board",0,"")
+	if key=="จัดอันดับและวอ":action("league","board",0,"")
 
 func refresh_panel():
 	if not p or not panel_kind: return

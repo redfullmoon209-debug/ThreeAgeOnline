@@ -90,6 +90,11 @@ def test(browser,mobile):
             hit('ปิด')
             wait("v.panel==''")
             print("PASS quality selector and FPS limit",tag,flush=True)
+        hit("จัดอันดับ")
+        wait("v.panel=='จัดอันดับและวอ' && Object.keys(v.buttons).includes('เฉพาะคน')")
+        page.screenshot(path=out/(tag+"-rankings.png"))
+        hit("ปิด")
+        wait("v.panel==''")
         initial=state()['bag']
         original_level=state()['level']
         hit('GM ทดลอง')

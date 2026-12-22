@@ -40,9 +40,9 @@ func trial_panel():
 
 func draw_page(key):
 	match key:
-		"อันดับและวอ":league_panel()
+		"จัดอันดับและวอ":league_panel()
 		"เมนู":
-			button(list,"อันดับและวอ  •  ทุกวัน 20.00 น.",open_panel.bind("อันดับและวอ"),0,1)
+			button(list,"จัดอันดับและวอ  •  ทุกวัน 20.00 น.",open_panel.bind("จัดอันดับและวอ"),0,1)
 			links(commands+["บริการ","คอมโบ","สังคม","ร้านส่วนตัว","ประวัติเทรด","บันทึก"])
 			if g.gm.get(p.id,false):
 				button(list,"GM • ตารางไอเทม",open_panel.bind("GM"),0,1)
@@ -98,7 +98,7 @@ func draw_page(key):
 		"วาร์ป":
 			for m in d.maps:
 				if m.id==8:
-					button(list,"ลานศึกสามธง • 20.00 น.",open_panel.bind("อันดับและวอ"),0,1)
+					button(list,"ลานศึกสามธง • 20.00 น.",open_panel.bind("จัดอันดับและวอ"),0,1)
 					continue
 				if m.id==p.map: continue
 				button(list,"%s  •  เวล %d–%d"%[m.name,m.low,m.high],transfer.bind(m.id))
