@@ -134,7 +134,10 @@ func build_hud():
 	hud_button("เก็บของ",-137,-206,112,49,action.bind("pickup"))
 	hud_button("สนทนา",-137,-266,112,49,talk,2)
 	hud_button("คอมโบ",-246,-167,88,58,action.bind("combo"),2)
-	hud_button("ยาแดง",-246,-226,88,48,quick_potion)
+	var potion=hud_button("ยาแดง",-246,-226,88,48,quick_potion)
+	potion.icon=LootPNG.texture_for("hp")
+	potion.add_theme_constant_override("icon_max_width",24)
+	potion.add_theme_font_size_override("font_size",16)
 	hotkeys.clear()
 	for i in 5:
 		var b=hud_button("",-633+i*75,-104,70,73,quick.bind(i))
@@ -471,8 +474,7 @@ func show_tip(it):
 func item_button(root,it,fn,show_count=true):
 	var a=d.items[it.id]
 	var b=button(root,("×%d"%it.n if it.n>1 else "+%d"%it.plus if it.plus else "") if show_count else "",fn,72,1 if it.lock else 2 if a.get("rare") else 0)
-	if not a.icon_path in icon_cache: icon_cache[a.icon_path]=load(a.icon_path)
-	b.icon=icon_cache[a.icon_path]
+	b.icon=LootPNG.texture_for(a.id,a.icon_path)
 	b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	b.add_theme_constant_override("icon_max_width",34)
 	b.mouse_entered.connect(show_tip.bind(it))
@@ -716,7 +718,7 @@ func update_buffs():
 			icon="star"
 		effects.append([title,p.buff[k],note,icon])
 	for k in ["auto_atk","auto_loot"]:
-		if p.ticket.get(k,0)>g.now:effects.append([d.items[k].name,p.ticket[k],"อนุญาตให้เปิดใช้งาน","ticket"])
+		if p.ticket.get(k,0)>g.now:effects.append([d.items[k].name,p.ticket[k],"อนุญาตให้เปิดใช้งาน",k])
 	if p.party in g.groups:
 		effects.append(["ปาร์ตี้",0,"โบนัสกลุ่ม EXP +%d%% ก่อนแบ่ง"%mini(10,g.groups[p.party].level),"shield"])
 	var bonus=d.growth.bonus[g.natural_age(p)]
@@ -728,8 +730,11 @@ func update_buffs():
 		var data=effects[i]
 		var sec=ceili(data[1]-g.now)
 		var remaining="%d:%02d"%[floori(sec/60.),sec%60] if data[1] else "คงที่"
-		var path="res://assets/icons/"+data[3]+".svg"
-		if not path in icon_cache:icon_cache[path]=load(path) if ResourceLoader.exists(path) else preload("res://assets/icons/star.svg")
-		b.icon=icon_cache[path]
+		if data[3] in ["auto_atk","auto_loot"]:
+			b.icon=LootPNG.texture_for(data[3])
+		else:
+			var path="res://assets/icons/"+data[3]+".svg"
+			if not path in icon_cache:icon_cache[path]=load(path) if ResourceLoader.exists(path) else preload("res://assets/icons/star.svg")
+			b.icon=icon_cache[path]
 		b.text=remaining
 		b.tooltip_text=data[0]+" • "+data[2]+" • "+remaining

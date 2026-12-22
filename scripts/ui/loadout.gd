@@ -1,4 +1,5 @@
 extends Control
+const BagPNG=preload("res://loot/drop.gd")
 # The project stretches a minimum 1152 x 648 canvas in landscape.
 const VerticalScroll=preload("res://scripts/ui/vertical_scroll.gd")
 const Art=preload("res://scripts/ui/slot_art.gd")
@@ -189,7 +190,7 @@ func item_tile(it,x,y,w,slot=""):
 	var mark=selected==it.uid
 	var b=tile(x,y,w,RARITY[rank],mark,choose_item.bind(it.uid,slot),"gear_"+slot if slot else "")
 	var key="potion" if "restore" in a else "crystal" if it.id in ["sun","moon"] else "item"
-	var art=artwork(b,key,TINT.get(it.id,RARITY[rank]),icon_texture(a.icon_path) if key=="item" else null)
+	var art=artwork(b,key,TINT.get(it.id,RARITY[rank]),BagPNG.texture_for(it.id,a.icon_path))
 	art.locked=it.lock
 	if rank==5:art.glint()
 	if it.n>1 or it.plus:
@@ -208,7 +209,8 @@ func item_tile(it,x,y,w,slot=""):
 func start_drag(_pos,it):
 	if it.lock:return null
 	var ghost=TextureRect.new()
-	ghost.texture=icon_texture(d.items[it.id].icon_path)
+	ghost.texture=BagPNG.texture_for(it.id,d.items[it.id].icon_path)
+	ghost.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	ghost.custom_minimum_size=Vector2(46,46)
 	set_drag_preview(ghost)
 	return it.uid

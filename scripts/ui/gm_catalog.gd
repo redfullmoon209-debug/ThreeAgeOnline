@@ -177,7 +177,7 @@ func rebuild():
 func icon_at(a,x,y,w):
 	var frame=block(x,y,w,w,"0a1d2a",RARITY[a.get("rarity",0)],6)
 	var shape="potion" if "restore" in a else "crystal" if a.id in ["sun","moon"] else "item"
-	artwork(frame,shape,TINT.get(a.id,RARITY[a.get("rarity",0)]),icon_texture(a.icon_path) if shape=="item" else null)
+	artwork(frame,shape,TINT.get(a.id,RARITY[a.get("rarity",0)]),BagPNG.texture_for(a.id,a.icon_path))
 
 func draw_row(a,y):
 	var rank=a.get("rarity",1)

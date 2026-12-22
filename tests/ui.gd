@@ -55,6 +55,9 @@ func go():
 		printerr("FAILED preview isolation or starter visuals")
 		quit(1);return
 	print("PASS six source meshes, login, new character and starter gear")
+	if not check_item_icons(scene):
+		printerr("FAILED inventory and ground loot icons")
+		quit(1);return
 	for key in ["เมนู","กระเป๋า","สกิล","ค่าพลัง","แผนที่","บริการ","เควสต์","กิล","ปาร์ตี้","แชท","ตั้งค่า","ร้านส่วนตัว"]:
 		scene.open_panel(key)
 		await process_frame
@@ -322,4 +325,42 @@ func check_list_input(scene):
 	scene.goal=""
 	scene.route.clear()
 	print("PASS drag from a hunt button, reverse without choosing, wheel both ways, tap to navigate")
+	return true
+
+func check_item_icons(scene):
+	var icons=preload("res://loot/drop.gd")
+	var cells={}
+	var count=0
+	for a in scene.d.items.values():
+		var tex=icons.texture_for(a.id,a.icon_path)
+		if a.kind in ["เกราะ","อาวุธ","แฟชั่น"]:
+			if tex!=load(a.icon_path):return false
+			continue
+		if not tex is AtlasTexture or tex.region.size!=Vector2(57,57):return false
+		if not Rect2(Vector2.ZERO,tex.atlas.get_size()).encloses(tex.region):return false
+		cells[str(tex.atlas.resource_path)+str(tex.region)]=true
+		count+=1
+	if count!=228 or cells.size()!=66:return false
+	var p=scene.p
+	var g=scene.g
+	var saved=g.loot
+	g.loot={}
+	for id in ["hp","t4_7","t5_30","auto_loot","stone1_0"]:
+		g.loot[id]={"id":id,"item":id,"n":2,"pos":p.pos,"map":p.map,"owners":[p.id],"end":g.now+30}
+	g.loot["t5_30"].map=7
+	g.loot["auto_loot"].owners=["other"]
+	g.loot["stone1_0"].pos=p.pos+Vector2(18,0)
+	scene.update_loot_icons()
+	if scene.loot_icons.size()!=2:return false
+	var ticket=scene.loot_icons["t4_7"]
+	if ticket.icon.texture!=icons.texture_for("t4_7") or ticket.label.text!=scene.d.items["t4_7"].name+" ×2":return false
+	if ticket.icon.billboard!=BaseMaterial3D.BILLBOARD_ENABLED or ticket.label.billboard!=ticket.icon.billboard:return false
+	if ticket.stack_index==scene.loot_icons["hp"].stack_index:return false
+	g.loot.erase("hp")
+	scene.update_loot_icons()
+	if ticket.stack_index!=0 or scene.loot_icons.size()!=1:return false
+	g.loot=saved
+	scene.update_loot_icons()
+	if scene.loot_icons.has("t4_7"):return false
+	print("PASS 228 items, 66 atlas cells, camera-facing loot, stacks, owner, map, range and cleanup")
 	return true

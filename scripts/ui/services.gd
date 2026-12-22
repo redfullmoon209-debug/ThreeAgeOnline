@@ -174,7 +174,7 @@ func slot(it,x,y,w,fn,qa="",active=false):
 	var rarity=a.get("rarity",0)
 	var b=tile(x,y,w,RARITY[rarity],active,fn,qa)
 	var glyph="potion" if "restore" in a else "crystal" if a.has("tier") else "item"
-	var art=artwork(b,glyph,TINT.get(it.id,RARITY[rarity]),icon_texture(a.icon_path) if glyph=="item" else null)
+	var art=artwork(b,glyph,TINT.get(it.id,RARITY[rarity]),BagPNG.texture_for(it.id,a.icon_path))
 	if rarity==5:art.glint()
 	art.locked=it.lock
 	if it.n>1 or it.plus or it.id=="hunt":

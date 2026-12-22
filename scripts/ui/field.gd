@@ -8,6 +8,8 @@ var cam=Camera3D.new()
 var graphics=preload("res://scripts/ui/graphics.gd").new()
 var fps_label
 var terrain=preload("res://scripts/streaming/terrain.gd").new(g.land)
+const LootPNG=preload("res://loot/drop.gd")
+var loot_icons={}
 var actors={}
 var pool=[]
 var focus=Vector2.ZERO
@@ -156,8 +158,32 @@ func avatar(id,kind,pos,style,color,scale_value,caption,animation={},role=-1):
 		launch(a,aim,fx,animation.get("anim_start",0))
 	elif is_instance_valid(a.projectile): a.projectile.queue_free()
 
+func update_loot_icons():
+	var visible_loot={}
+	var stacks={}
+	for k in g.loot:
+		var x=g.loot[k]
+		if x.map==p.map and p.id in x.owners and x.pos.distance_to(p.pos)<18:
+			visible_loot[k]=true
+			if not loot_icons.has(k):
+				var item=d.items[x.item]
+				var sprite=LootPNG.new()
+				add_child(sprite)
+				sprite.setup(item,x.n,font)
+				loot_icons[k]=sprite
+			var n=int(stacks.get(x.pos,0))
+			stacks[x.pos]=n+1
+			loot_icons[k].position=terrain.point(x.pos)+Vector3.UP*0.33
+			loot_icons[k].set_stack(n)
+	for k in loot_icons.keys():
+		if not visible_loot.has(k):
+			loot_icons[k].queue_free()
+			loot_icons.erase(k)
+
 func render_field(dt):
 	if not p:
+		for icon in loot_icons.values(): icon.queue_free()
+		loot_icons.clear()
 		terrain.update(Vector2.ZERO,0,d.maps[0].ground)
 		terrain.plaza.hide()
 		terrain.district.hide()
@@ -246,10 +272,7 @@ func render_field(dt):
 				a.ring=Actor.part(self,"drum","ea4938",terrain.point(t.aim)+Vector3.UP*.12,Vector3(11,.08,11))
 				a.ring.transparency=.45
 				get_tree().create_timer(t.warn-g.now).timeout.connect(a.ring.queue_free)
-	for k in g.loot:
-		var x=g.loot[k]
-		if x.map==p.map and p.id in x.owners and x.pos.distance_to(p.pos)<18:
-			avatar(k,"beast",x.pos,["loot",0],"ffd152",.26,d.items[x.item].name)
+	update_loot_icons()
 	for key in actors.keys():
 		if key not in frame_keys:
 			var a=actors[key]

@@ -43,7 +43,7 @@ func _draw():
 	if glyph!="empty":
 		for i in range(8,0,-1):draw_circle(c,3.6*i,Color(tint,.044))
 	if icon:
-		draw_texture_rect(icon,Rect2(9,9,46,46),false)
+		draw_texture_rect(icon,Rect2(0,0,64,64) if icon is AtlasTexture else Rect2(9,9,46,46),false)
 	elif glyph=="potion":
 		draw_circle(Vector2(32,37),17,Color("092636"))
 		draw_circle(Vector2(32,37),15,hi)
