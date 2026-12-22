@@ -27,18 +27,49 @@ func take(p,it,n=1):
 func available(p,k):
 	return find_item(p.bag,k).get("n",0)
 
+const OTHER_SLOT={7:8,9:14}
+
+func target_slot(p,a,requested=-1):
+	var second=OTHER_SLOT.get(a.slot,-1)
+	if second>=0:
+		if requested in [a.slot,second]:return requested
+		if str(a.slot) in p.gear and str(second) not in p.gear:return second
+	return a.slot
+
+func needs_free_hand(p,slot):
+	return slot==1 and "0" in p.gear and d.items[p.gear["0"].id].two
+
+func equip_problem(p,a,slot):
+	if p.level<a.level:return "ต้องการเวล %d"%a.level
+	if not has_job(p,a.job):return "ต้องใช้อาชีพ "+d.classes[a.job].name
+	if needs_free_hand(p,slot):return "ต้องถอดอาวุธสองมือก่อน"
+	if a.two and "1" in p.gear and "0" in p.gear and p.bag.size()>=capacity(p):return "กระเป๋าเต็ม"
+	return ""
+
+func swap_gear(p,it,slot):
+	p.bag.erase(it)
+	if d.items[it.id].two and "1" in p.gear:
+		p.bag.append(p.gear["1"])
+		p.gear.erase("1")
+	if str(slot) in p.gear:p.bag.append(p.gear[str(slot)])
+	p.gear[str(slot)]=it
+
 func equip(p,it,slot=-1):
 	var a=d.items[it.id]
-	if p.level<a.level or not has_job(p,a.job): return "อาชีพหรือเวลไม่ตรง"
-	var second={7:8,9:14}.get(a.slot,-1)
-	slot=second if second>=0 and (slot==second or (str(a.slot) in p.gear and str(second) not in p.gear)) else a.slot
-	if slot==1 and "0" in p.gear and d.items[p.gear["0"].id].two: return "อาวุธใช้สองมือ"
-	if a.two and "1" in p.gear and "0" in p.gear and p.bag.size()>=capacity(p): return "กระเป๋าเต็ม"
-	p.bag.erase(it)
-	if a.two and "1" in p.gear: p.bag.append(p.gear["1"]);p.gear.erase("1")
-	if str(slot) in p.gear: p.bag.append(p.gear[str(slot)])
-	p.gear[str(slot)]=it
+	slot=target_slot(p,a,slot)
+	var problem=equip_problem(p,a,slot)
+	if problem:return problem
+	swap_gear(p,it,slot)
 	return OK
+
+# Share the real swap and stat calculations without changing gear, bag or saves.
+func preview_gear(p,it,slot):
+	var copy=p.duplicate()
+	copy.gear=p.gear.duplicate()
+	copy.bag=p.bag.duplicate()
+	if needs_free_hand(p,slot):copy.gear.erase("0")
+	swap_gear(copy,it,slot)
+	return copy
 
 func reset_skills(p):
 	var old=p.sp

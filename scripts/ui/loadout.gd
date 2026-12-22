@@ -1,4 +1,5 @@
 extends Control
+const EquipmentCompare=preload("res://scripts/ui/equipment_compare.gd")
 const BagPNG=preload("res://loot/drop.gd")
 # The project stretches a minimum 1152 x 648 canvas in landscape.
 const VerticalScroll=preload("res://scripts/ui/vertical_scroll.gd")
@@ -229,11 +230,22 @@ func choose_item(uid,slot):
 			swapping=false
 			host.action("bag_move",selected,p.bag.find(dest))
 			return
+	var previous_slot=int(selected_slot) if selected_slot else -1
 	swapping=false
 	selected=uid
 	selected_slot=slot
 	quantity=1
 	rebuild()
+	if not bank and not slot:
+		var it=g.by_uid(p.bag,uid)
+		if it and "slot" in d.items[it.id]:compare_item(it,previous_slot)
+
+func compare_item(it,requested=-1):
+	if is_instance_valid(bag_scroll):bag_scroll.set_process_input(false)
+	host.hide_tip()
+	var overlay=EquipmentCompare.new()
+	body.add_child(overlay)
+	overlay.setup(self,it,requested)
 
 func reset_item():
 	selected=""
@@ -335,7 +347,10 @@ func draw_inventory():
 		return
 	var a=d.items[it.id]
 	caption(g.label(it),459,394,448,34,20,GOLD)
-	control("รายละเอียด",915,396,143,34,show_details.bind(it))
+	if "slot" in a and not bank and not selected_slot:
+		control("เปรียบเทียบ",915,396,143,34,compare_item.bind(it))
+	else:
+		control("รายละเอียด",915,396,143,34,show_details.bind(it))
 	var detail=g.tooltip(it).split("\n")
 	detail.remove_at(0)
 	var summary="   ·   ".join(detail)

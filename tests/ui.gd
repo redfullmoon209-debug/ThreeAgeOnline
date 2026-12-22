@@ -55,6 +55,9 @@ func go():
 		printerr("FAILED preview isolation or starter visuals")
 		quit(1);return
 	print("PASS six source meshes, login, new character and starter gear")
+	if not check_compare(scene):
+		printerr("FAILED comparison and equip preview")
+		quit(1);return
 	if not check_item_icons(scene):
 		printerr("FAILED inventory and ground loot icons")
 		quit(1);return
@@ -363,4 +366,51 @@ func check_item_icons(scene):
 	scene.update_loot_icons()
 	if scene.loot_icons.has("t4_7"):return false
 	print("PASS 228 items, 66 atlas cells, camera-facing loot, stacks, owner, map, range and cleanup")
+	return true
+
+func check_compare(scene):
+	var g=scene.g
+	var p=scene.p
+	var original=p.duplicate(true)
+	var it=g.stack("a0_1_n1_q5")
+	it.plus=5
+	it.mode=1
+	it.cards=["card1"]
+	it.holes=1
+	p.bag.append(it)
+	var before=p.duplicate(true)
+	scene.open_panel("กระเป๋า")
+	var book=scene.holder
+	book.choose_item(it.uid,"")
+	var view=book.body.get_node("EquipmentCompare")
+	if p!=before or view.current.uid!=p.gear["3"].uid or view.candidate.uid!=it.uid:return false
+	if view.rows[4][2]<=view.rows[4][1] or not view.find_child("Increase",true,false):return false
+	var expected=g.stats(g.preview_gear(p,it,3))
+	view.set_view(true)
+	if view.rows.back()[2]!=g.scaled(it).hp:return false
+	view.confirm()
+	if g.stats(p)!=expected or p.gear["3"]!=it:return false
+	book.choose_item(before.gear["3"].uid,"")
+	view=book.body.get_node("EquipmentCompare")
+	if not view.find_child("Decrease",true,false):return false
+	var ring=g.stack("j1_1")
+	p.gear["7"]=g.stack("j1_1")
+	p.bag.append(ring)
+	book.choose_item(ring.uid,"")
+	view=book.body.get_node("EquipmentCompare")
+	if view.slot!=8 or view.current:return false
+	view.draw_sheet(7)
+	if view.current!=p.gear["7"]:return false
+	view.confirm()
+	if p.gear.has("8") or p.gear["7"].uid!=ring.uid:return false
+	var bow=g.stack("w2_0_15_n")
+	p.bag.append(bow)
+	p.gear["1"]=g.stack("w6_1_60_n")
+	book.choose_item(bow.uid,"")
+	view=book.body.get_node("EquipmentCompare")
+	if not view.problem or g.preview_gear(p,bow,0).gear.has("1"):return false
+	if not p.gear.has("1"):return false
+	scene.close_panel()
+	p.merge(original,true)
+	print("PASS comparison, stat deltas, upgrade, downgrade, ring targets, two hands and restrictions")
 	return true
