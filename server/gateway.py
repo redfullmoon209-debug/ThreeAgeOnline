@@ -63,6 +63,10 @@ async def client(ws):
             if credit<0: await ws.close(1008,"ส่งคำสั่งถี่เกินไป");break
             msg=json.loads(data)
             if not isinstance(msg,dict) or not isinstance(msg.get("op"),str) or msg['op'] in ('lobby','disconnect'):continue
+            if msg["op"]=="gm" and not (test and name==gm_name):
+                with db:
+                    db.execute("INSERT INTO audit(stamp,account,op,result) VALUES (unixepoch(),?,?,?)",(name,"gm","denied"))
+                continue
             if msg["op"]=="move":
                 if not all(type(msg.get(k)) in (int,float) and -1<=msg[k]<=1 for k in ('x','z')):continue
             elif msg["op"]=="create":

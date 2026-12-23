@@ -12,8 +12,11 @@ static func normalize(v):
 
 static func load_all():
 	if db.is_empty():
+		var source="res://data/"
+		if DisplayServer.get_name()=="headless" and OS.has_environment("CROSS_VERIFIED_DATA"):
+			source=OS.get_environment("CROSS_VERIFIED_DATA").path_join("")
 		for name in TABLES.split(" "):
-			db[name] = normalize(JSON.parse_string(FileAccess.get_file_as_string("res://data/"+name+".json")))
+			db[name] = normalize(JSON.parse_string(FileAccess.get_file_as_string(source.path_join(name+".json"))))
 		services()
 	return db
 
