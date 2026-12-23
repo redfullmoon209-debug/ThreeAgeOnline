@@ -513,8 +513,20 @@ func connect_online(register):
 	set_meta("register",register)
 	toast("กำลังเชื่อมต่อ…")
 
+var command_session=""
+var command_sequence=0
 func send(data):
-	if socket and socket.get_ready_state()==WebSocketPeer.STATE_OPEN: socket.send_text(JSON.stringify(data))
+	if not socket or socket.get_ready_state()!=WebSocketPeer.STATE_OPEN:return
+	if data.op in ["register","login"]:
+		command_session=""
+		command_sequence=0
+		socket.send_text(JSON.stringify(data))
+		return
+	if not command_session:return
+	var frame=data.duplicate()
+	frame.session=command_session
+	frame.seq=command_sequence+1
+	if socket.send_text(JSON.stringify(frame))==OK:command_sequence+=1
 
 func net_poll():
 	if not socket: return
@@ -534,6 +546,7 @@ func net_poll():
 		if not packet is Dictionary: continue
 		if "error" in packet: toast(packet.error);continue
 		if "lobby" in packet:
+			command_session=packet.get("session","legacy")
 			g=preload("res://scripts/core/game.gd").new()
 			g.chars=packet.lobby
 			show_page("world")

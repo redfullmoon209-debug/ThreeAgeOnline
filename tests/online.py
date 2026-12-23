@@ -17,4 +17,5 @@ with tempfile.TemporaryDirectory() as path:
             proc.wait(timeout=4)
     with sqlite3.connect(env['GAME_DB']) as db:
         assert db.execute("SELECT count(*) FROM audit WHERE op='gm'").fetchone()[0]==1
-        print('PASS audit')
+        assert db.execute("SELECT count(*) FROM audit WHERE op='sequence' AND result='denied'").fetchone()[0]==2
+        print('PASS audit, duplicate confirmation and stale connection rejected')

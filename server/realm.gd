@@ -61,7 +61,7 @@ func input_command(acc,x,is_gm):
 		var lobby={}
 		for p in g.chars.values():
 			if p.account==acc:lobby[p.id]=p
-		packets[acc]=packet({"lobby":lobby})
+		packets[acc]=packet({"lobby":lobby,"session":x.session})
 		return
 	if not uid:
 		if op=="create":

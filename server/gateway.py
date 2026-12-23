@@ -53,7 +53,9 @@ async def client(ws):
             await ws.close(1008,"บัญชีหรือรหัสไม่ถูกต้อง")
             return
         clients[name]=ws
-        pending.append([name,{"op":"lobby"},name==gm_name])
+        session=secrets.token_hex(16)
+        seq=0
+        pending.append([name,{"op":"lobby","session":session},name==gm_name])
         last=time.monotonic()
         credit=35.
         async for data in ws:
@@ -63,6 +65,14 @@ async def client(ws):
             if credit<0: await ws.close(1008,"ส่งคำสั่งถี่เกินไป");break
             msg=json.loads(data)
             if not isinstance(msg,dict) or not isinstance(msg.get("op"),str) or msg['op'] in ('lobby','disconnect'):continue
+            # WebSocket delivers frames in order. Never dispatch a stale frame,
+            # even after reconnect, and consume sequence numbers for denied ops.
+            if (msg.get("session")!=session or type(msg.get("seq")) is not int
+                    or msg["seq"]!=seq+1):
+                with db:
+                    db.execute("INSERT INTO audit(stamp,account,op,result) VALUES (unixepoch(),?,?,?)",(name,"sequence","denied"))
+                continue
+            seq+=1
             if msg["op"]=="gm" and not (test and name==gm_name):
                 with db:
                     db.execute("INSERT INTO audit(stamp,account,op,result) VALUES (unixepoch(),?,?,?)",(name,"gm","denied"))

@@ -1,5 +1,8 @@
 extends SceneTree
 var peers=[]
+var sessions=["",""]
+var sequence=[0,0]
+var last_packet=["",""]
 var seen=[{},{}]
 var until
 var failure=false
@@ -20,11 +23,18 @@ func pump(delay=.35):
 				return
 			while ws.get_available_packet_count():
 				var state=Marshalls.base64_to_variant(ws.get_packet().get_string_from_utf8(),false)
+				if "lobby" in state:sessions[i]=state.session
 				if "error" in state:fail(state.error);return
 				if state.get("board",{}):league_reply=state.board
 				seen[i]=state
 		await create_timer(.015).timeout
-func send(i,data):peers[i].send_text(JSON.stringify(data))
+func send(i,data):
+	if sessions[i]:
+		sequence[i]+=1
+		data.session=sessions[i]
+		data.seq=sequence[i]
+	last_packet[i]=JSON.stringify(data)
+	peers[i].send_text(last_packet[i])
 func me(i):return seen[i].chars[seen[i].id]
 func test():
 	var restart=OS.get_environment("RECONNECT")=="1"
@@ -46,6 +56,8 @@ func test():
 	await pump(.5)
 	if league_reply.get("total",0)!=101 or league_reply.rows.size()!=100 or league_reply.bots!=99:return fail("online ranks")
 	if restart:
+		peers[0].send_text(JSON.stringify({"op":"chat","session":"stale","seq":sequence[0]+1,"a":"expired"}))
+		await pump(.25)
 		if me(0).gold!=2150 or me(1).gold!=2250 or not me(1).party:return fail("restore")
 		print("PASS restart and persisted gold + party")
 		quit()
@@ -73,6 +85,7 @@ func test():
 			await pump(.35)
 			if me(0).gold!=2200:return fail("premature transfer")
 		for i in 2:send(i,{"op":"confirm","b":stage,"c":rev})
+		if stage==2:peers[1].send_text(last_packet[1])
 		await pump(.35)
 	if me(0).gold!=2150 or me(1).gold!=2250:return fail("transaction")
 	send(1,{"op":"chat","a":"สวัสดี","b":2})
