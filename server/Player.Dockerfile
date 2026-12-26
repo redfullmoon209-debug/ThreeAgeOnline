@@ -14,7 +14,8 @@ COPY loot loot
 COPY data data
 COPY scripts scripts
 COPY tools/player_project.py tools/
-RUN python tools/player_project.py /client --disposable && mkdir /web && mkdir -p /root/.local/share/godot/export_templates/${VERSION}.stable \
+ARG PLAYER_MODE=--disposable
+RUN python tools/player_project.py /client ${PLAYER_MODE} && mkdir /web && mkdir -p /root/.local/share/godot/export_templates/${VERSION}.stable \
  && curl -fLsS --retry 3 https://github.com/godotengine/godot-builds/releases/download/${VERSION}-stable/Godot_v${VERSION}-stable_export_templates.tpz -o /tmp/export.tpz \
  && unzip -qj /tmp/export.tpz 'templates/web*release.zip' -d /root/.local/share/godot/export_templates/${VERSION}.stable && rm /tmp/export.tpz \
  && godot --headless --path /client --editor --import \

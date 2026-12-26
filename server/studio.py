@@ -1,5 +1,5 @@
 """One signed request per preview socket. No owner secret on the player host."""
-import asyncio, base64, json, os, re, secrets, time
+import asyncio, ipaddress, base64, json, os, re, secrets, time
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from cryptography.exceptions import InvalidSignature
 
@@ -37,9 +37,22 @@ def verify_patch(rows):
             node=node[part]
         if type(node) not in (int,float) or (field=="xp" and path[1]==0):raise ValueError()
 
+def preview_host():
+    # No trust in Host or forwarded headers. A VPS must opt in by address,
+    # with a matching HTTPS player origin supplied by its administrator.
+    if not os.getenv("PLAYER_WEB"):return ""
+    ip=os.getenv("DEX_GAME_IP","")
+    if ip:
+        addr=ipaddress.IPv4Address(ip)
+        if str(addr)!=ip or os.getenv("ALLOWED_ORIGIN")!="https://"+ip:
+            raise ValueError("expected the configured HTTPS game origin")
+        return ip
+    host=os.getenv("RENDER_EXTERNAL_HOSTNAME","")
+    return host if re.fullmatch(r'[a-z0-9-]+\.onrender\.com',host) else ""
+
 class Studio:
     def __init__(self,db):
-        self.host=os.getenv("RENDER_EXTERNAL_HOSTNAME","") if os.getenv("PLAYER_WEB") else ""
+        self.host=preview_host()
         self.lock=asyncio.Lock()
         self.todo=None
         db.execute("CREATE TABLE IF NOT EXISTS tuning(id INTEGER PRIMARY KEY CHECK(id=1), state TEXT)")
@@ -53,7 +66,7 @@ class Studio:
                 "previous":s["previous"]["rev"] if s["previous"] else None}
 
     async def socket(self,ws):
-        if ws.request.headers.get('Origin')!=ORIGIN or not re.fullmatch(r'[a-z0-9-]+\.onrender\.com',self.host):
+        if ws.request.headers.get('Origin')!=ORIGIN or not self.host:
             return await ws.close(1008,"preview only")
         nonce=secrets.token_hex(24)
         await ws.send(json.dumps({"nonce":nonce,"host":self.host}))
