@@ -118,10 +118,6 @@ func build_hud():
 	hud_button("แผนที่",14,312,78,44,open_panel.bind("แผนที่"),2)
 	hud_button("ภารกิจ",99,312,78,44,open_panel.bind("เควสต์"))
 	hud_button("เมนู",184,312,78,44,open_panel.bind("เมนู"))
-	if g.gm.get(p.id,false):
-		hud_button("GM",270,312,74,44,open_panel.bind("GM"),1)
-	elif not online:
-		hud_button("GM ทดลอง",270,312,116,44,test_gm,1)
 	joy=place(Panel.new(),40,-196,160,160)
 	joy.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	joy.add_theme_stylebox_override("panel",skin("1c1c1c76","dcf6dca3",80))
@@ -411,8 +407,6 @@ func refresh_panel():
 	draw_panel(panel_kind)
 
 func draw_panel(key):
-	var number_pad=key in ["ปรับเวลตัวละคร","กรอกจำนวน GM"]
-	if (number_pad or key in ["GM","ผู้ดูแล"]) and not g.gm.get(p.id,false):return
 	if is_instance_valid(holder) and holder.has_method("rebuild") and key==panel_kind:
 		holder.rebuild()
 		return
@@ -429,20 +423,17 @@ func draw_panel(key):
 		holder.setup(self,key)
 		if is_instance_valid(notice):ui.move_child(notice,-1)
 		return
-	if key in ["กระเป๋า","คลัง","สกิล","คอมโบ","GM"]:
+	if key in ["กระเป๋า","คลัง","สกิล","คอมโบ"]:
 		current_scroll=null
-		holder=preload("res://scripts/ui/gm_catalog.gd").new() if key=="GM" else preload("res://scripts/ui/loadout.gd").new()
+		holder=preload("res://scripts/ui/loadout.gd").new()
 		ui.add_child(holder)
 		holder.setup(self,key)
 		if is_instance_valid(notice):ui.move_child(notice,-1)
 		return
 	var size_view=get_viewport().get_visible_rect().size
-	var width=548 if number_pad else 814
+	var width=814
 	var scale_factor=minf(1.55,(size_view.x-32)/814.0) if size_view.y>size_view.x else 1.0
 	var max_height=680 if key in ["เควสต์","ตั้งค่า","คำสั่งผู้เล่น","เมนู"] else 1024
-	if number_pad:
-		max_height=576
-		scale_factor=minf(1.95,minf((size_view.x-48)/width,(size_view.y-56)/max_height))
 	var height=minf(max_height,(size_view.y-56)/scale_factor)
 	holder=panel((size_view.x-width*scale_factor)/2,(size_view.y-height*scale_factor)/2,width,height,"101010fc")
 	holder.scale=Vector2.ONE*scale_factor
@@ -450,12 +441,9 @@ func draw_panel(key):
 	var h=row(v)
 	var title=label_ui(h,key,26,GOLD)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	if number_pad:
-		button(h,"ยกเลิก",open_panel.bind("ผู้ดูแล"),98,3)
-	else:
-		label_ui(h,"%s เหรียญ"%p.gold,19,TEAL)
-		button(h,"เมนู",open_panel.bind("เมนู"),68)
-		button(h,"ปิด",close_panel,65,3)
+	label_ui(h,"%s เหรียญ"%p.gold,19,TEAL)
+	button(h,"เมนู",open_panel.bind("เมนู"),68)
+	button(h,"ปิด",close_panel,65,3)
 	list=scroller(v)
 	draw_page(key)
 	current_scroll.set_deferred("scroll_vertical",page_scroll)
@@ -573,6 +561,8 @@ func navigate(interval=.25):
 	var reach=d.skills[planned_skill].reach if planned_skill else g.stats(p).reach
 	var mindist=1.2 if goal==g.npc_key(p.map,14) and p.map in [1,2,3] else 2.35 if npc_target else max(1.8,reach-1) if auto_fight else 2.0
 	if p.pos.distance_to(dest)<mindist and (not auto_fight or not g.safe(p) or t.get("rank",0)<0):
+		if auto_fight and t and not planned_skill and p.cd.get("action",0)>g.now:
+			return Vector2.ZERO
 		var old=goal
 		goal=""
 		if old=="exit" or old.begins_with("portal"): talk()
@@ -582,7 +572,7 @@ func navigate(interval=.25):
 			if planned_skill:
 				action("skill",planned_skill)
 				planned_skill=""
-			else: action("auto_hit" if hunt_enabled else "attack")
+			elif p.target!=old or not p.attack: action("auto_hit" if hunt_enabled else "attack")
 		return Vector2.ZERO
 	if not route or route.back().distance_to(dest)>2.5:
 		route=Array(terrain.route(p.pos,dest))

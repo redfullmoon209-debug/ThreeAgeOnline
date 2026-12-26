@@ -42,8 +42,9 @@ func _process(_delta):
 
 func packet(obj): return Marshalls.variant_to_base64(obj,false)
 
-func input_command(acc,x,is_gm):
+func input_command(acc,x):
 	var op=x.op
+	if op=="gm":return
 	var a=x.get("a","")
 	var uid=sessions.get(acc,"")
 	if op=="disconnect":
@@ -51,7 +52,7 @@ func input_command(acc,x,is_gm):
 			g.close_trade(uid)
 			g.stalls.erase(uid)
 			g.active.erase(uid)
-			g.gm.erase(uid)
+			last_move.erase(uid)
 			g.chars[uid].move=Vector2.ZERO
 			g.chars[uid].attack=false
 			sessions.erase(acc)
@@ -74,9 +75,6 @@ func input_command(acc,x,is_gm):
 		else:return
 		sessions[acc]=uid
 		g.active[uid]=true
-		if is_gm:
-			g.gm[uid]=true
-			g.chars[uid].staff=true
 		last_move[uid]=g.now
 		audit.append([acc,op,uid])
 		return
@@ -137,14 +135,14 @@ func view(p):
 	var board=g.board_reply.get(p.id,{})
 	g.board_reply.erase(p.id)
 	var war={"results":g.league.results,"holder":g.league.get("holder",""),"day":g.league.day}
-	return packet({"board":board,"war":war,"chars":users,"id":p.id,"active":on,"mobs":monsters,"loot":items,"groups":groups,"guilds":guilds,"trades":trades,"stalls":stalls,"events":fx,"chat":chat,"now":g.now,"gm":g.gm,"fort":g.fort,"msg":messages.get(p.account,""),"ack":p.account in acks})
+	return packet({"board":board,"war":war,"chars":users,"id":p.id,"active":on,"mobs":monsters,"loot":items,"groups":groups,"guilds":guilds,"trades":trades,"stalls":stalls,"events":fx,"chat":chat,"now":g.now,"fort":g.fort,"msg":messages.get(p.account,""),"ack":p.account in acks})
 
 func run_batch(batch):
 	packets.clear()
 	audit.clear()
 	messages.clear()
 	acks.clear()
-	for row in batch:input_command(row[0],row[1],row[2])
+	for row in batch:input_command(row[0],row[1])
 	for uid in g.active:
 		if g.chars[uid].get("bot",false):continue
 		if g.now-last_move.get(uid,0)>.4: g.chars[uid].move=Vector2.ZERO

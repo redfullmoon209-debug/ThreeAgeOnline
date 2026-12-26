@@ -45,11 +45,6 @@ func draw_page(key):
 		"เมนู":
 			button(list,"จัดอันดับและวอ  •  ทุกวัน 20.00 น.",open_panel.bind("จัดอันดับและวอ"),0,1)
 			links(commands+["บริการ","คอมโบ","สังคม","ร้านส่วนตัว","ประวัติเทรด","บันทึก"])
-			if g.gm.get(p.id,false):
-				button(list,"GM • ตารางไอเทม",open_panel.bind("GM"),0,1)
-				button(list,"GM • คำสั่งผู้ดูแล",open_panel.bind("ผู้ดูแล"))
-				if local_source:button(list,"กลับตัวละครเดิม",exit_test)
-			elif not online:button(list,"GM ทดลอง • ใช้สำเนาชั่วคราว แยกเซฟหลัก",test_gm,0,1)
 			button(list,"ออกจากเกม",logout,0,3)
 		"บันทึก":
 			persist()
@@ -133,8 +128,6 @@ func draw_page(key):
 				for it in e.out:info("− "+g.label(it)+" ×"+str(it.n))
 				for it in e["in"]:info("+ "+g.label(it)+" ×"+str(it.n))
 			if not p.get("history",[]):info("ยังไม่มีประวัติเทรด")
-		"ผู้ดูแล":draw_gm()
-		"ปรับเวลตัวละคร","กรอกจำนวน GM":draw_gm_pad(key=="ปรับเวลตัวละคร")
 		"ยืนยันทิ้ง":pass
 		_:draw_social(key)
 
@@ -219,103 +212,6 @@ func draw_social(key):
 						for i in 3:cmd(h,"ยศ %d"%(i+1),"rank",u.id,i+1,k)
 		for id in g.active:
 			if id!=p.id and not g.chars[id].get("bot",false):button(list,g.chars[id].name+(" • เพื่อน" if id in p.friends else ""),func():selected_user=id;refresh_panel())
-
-# Keep the draft separate from the last accepted value across viewport rebuilds.
-var gm_draft=""
-var gm_replace=false
-
-func open_gm_pad(level:bool):
-	gm_draft=str(gm_n) if not level or (gm_n>=1 and gm_n<=100) else ""
-	gm_replace=true
-	open_panel("ปรับเวลตัวละคร" if level else "กรอกจำนวน GM")
-
-func draw_gm_pad(level:bool):
-	var hint="เวลปัจจุบัน %d   •   เลือกได้ 1–100"%p.level if level else "กรอกตัวเลขแล้วเลือกคำสั่งในหน้า GM"
-	var status=info(hint,GOLD)
-	var line=row(list)
-	var field=entry(line,"1–100" if level else "จำนวน",gm_draft)
-	field.virtual_keyboard_enabled=false
-	field.alignment=HORIZONTAL_ALIGNMENT_CENTER
-	field.add_theme_font_size_override("font_size",31)
-	field.custom_minimum_size.y=62
-	field.text_changed.connect(func(value):
-		gm_draft=value
-		gm_replace=false
-		status.text=hint)
-	field.grab_focus()
-	if gm_replace:field.select_all()
-	else:field.caret_column=field.text.length()
-	var press=func(key):
-		if not field.is_inside_tree():return
-		match key:
-			"ล้าง":gm_draft=""
-			"ลบ":gm_draft=gm_draft.left(-1)
-			"±":gm_draft=gm_draft.trim_prefix("-") if gm_draft.begins_with("-") else "-"+gm_draft
-			_:
-				if gm_replace:gm_draft=""
-				gm_draft+=key
-		gm_replace=false
-		field.text=gm_draft
-		field.caret_column=gm_draft.length()
-		status.text=hint
-	if not level:button(line,"±",press.bind("±"),80)
-	for keys in [["1","2","3"],["4","5","6"],["7","8","9"],["ล้าง","0","ลบ"]]:
-		var r=row(list)
-		for key in keys:
-			var b=button(r,key,press.bind(key),0,0 if key.is_valid_int() else 2)
-			b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-			b.custom_minimum_size.y=63
-			b.add_theme_font_size_override("font_size",25)
-	if level:info("การปรับเวลจะรีเซ็ตค่าฝึกและแต้มที่ลงไว้",TEAL)
-	var accept=func():
-		if not field.is_inside_tree() or not g.gm.get(p.id,false):return
-		var value=gm_draft.to_int()
-		if not gm_draft.is_valid_int() or (level and (value<1 or value>100)):
-			status.text="กรอกเวล 1–100" if level else "กรอกจำนวนเต็ม"
-			gm_replace=true
-			field.select_all()
-			return
-		gm_n=value
-		open_panel("ผู้ดูแล")
-		if level:action("gm","level",value)
-	field.text_submitted.connect(func(_value):accept.call(),CONNECT_DEFERRED)
-	var ok=button(list,"ยืนยัน" if level else "ใช้จำนวนนี้",accept,0,1)
-	ok.custom_minimum_size.y=61
-	ok.add_theme_font_size_override("font_size",22)
-
-func draw_gm():
-	if not g.gm.get(p.id,false):return
-	button(list,"GM • เปิดตารางไอเทม",open_panel.bind("GM"),0,1)
-	var trial=g.required_trial(p)
-	if trial:
-		cmd(list,"ข้ามเควสต์หลัก • "+d.quests[trial].name,"gm","skip_trial",0,"",1)
-		if g.trial_ready(p,trial):button(list,"เลือกฝ่าย" if trial=="side" else "เลือกอาชีพ",visit.bind(1 if trial=="side" else 0))
-	var touch=DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
-	info("เวลปัจจุบัน %d   •   แตะ «เวล» เพื่อกรอก 1–100"%p.level if touch else "กำหนดจำนวนหรือเวล แล้วเลือกคำสั่งด้านล่าง",GOLD)
-	var h=row(list)
-	var n
-	if touch:
-		n=button(h,"จำนวน   "+str(gm_n),open_gm_pad.bind(false))
-		n.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	else:
-		n=entry(h,"จำนวน",str(gm_n))
-	var arg=entry(h,"รหัส หรือพิกัดแกนที่สอง",gm_arg)
-	arg.text_changed.connect(func(value):gm_arg=value)
-	var grid=GridContainer.new()
-	grid.columns=4
-	list.add_child(grid)
-	var ops="level gold xp stats clearstats sp skills reskill job side sex age food heal god reset item materials clear gear element plus holes card map pos spawn respawn dummyhp dummydef dummyelement sim rate".split(" ")
-	var labels="เวล เงิน ประสบการณ์ แต้ม คืนแต้ม แต้มสกิล ปรับสกิล คืนสกิล อาชีพ ฝ่าย เพศ วัย เติบโต ฟื้นฟู อมตะ เริ่มใหม่ เรียกของ วัตถุดิบ ล้างกระเป๋า ชุด ธาตุ ระดับบวก รู การ์ด แผนที่ พิกัด เรียกอสูร รอบเกิด เลือดหุ่น ป้องกันหุ่น ธาตุหุ่น จำลองดรอป จำลองตีบวก".split(" ")
-	for i in ops.size():
-		if touch and ops[i]=="level":
-			button(grid,labels[i],open_gm_pad.bind(true),176,1)
-			continue
-		button(grid,labels[i],func():
-			if not touch:gm_n=n.text.to_int()
-			gm_arg=arg.text
-			action("gm",ops[i],gm_n,gm_arg),176)
-	if p.log:info(str(p.log))
-	info("รายรับสุทธิต่อชั่วโมง %d • ค่าฝึกต่อชั่วโมง %d"%[(p.gold-start_gold)*3600/max(1,g.now-started),(p.xp-start_xp)*3600/max(1,g.now-started)])
 
 func player_commands():
 	var u=g.chars.get(selected_user,{})

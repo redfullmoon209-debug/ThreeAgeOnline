@@ -1,4 +1,4 @@
-extends "res://scripts/gm/console.gd"
+extends "res://scripts/social/community.gd"
 # The realm owns the clock, training encounters, score and payouts. The local
 # sandbox uses a separate copy. No score or bot identity is accepted over the wire.
 const TITLES=["เวล","พลังรบ","อาชีพฉัน","นักล่า","บอส","PvP","กิลด์","ฝ่าย","ซีซัน","เวล 100","ตีบวก"]

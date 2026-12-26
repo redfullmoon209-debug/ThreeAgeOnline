@@ -1,5 +1,5 @@
 extends SceneTree
-var g=preload("res://scripts/core/game.gd").new()
+var g=preload("res://scripts/gm/console.gd").new()
 var d=g.d
 var count=0
 var failures=0

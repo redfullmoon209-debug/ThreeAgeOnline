@@ -7,6 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 WORKDIR /game
 COPY project.godot .
 COPY scripts scripts
+RUN rm -rf scripts/gm scripts/ui/gm_catalog.gd
 COPY data data
 COPY server server
 USER game

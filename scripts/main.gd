@@ -1,10 +1,30 @@
 extends "res://scripts/ui/panels.gd"
+var tap_destination=Vector2.ZERO
+var tap_region=-1
+var tap_loot=""
+var tap_mark=MeshInstance3D.new()
+var tap_allowed=false
+var tap_last=Vector2.ZERO
+var tap_stuck=0.
 var last_axis=Vector2.ZERO
 var refresh_time=0.0
 var screenshot_timer=0.0
 
 func _ready():
 	setup_scene()
+	var ring=TorusMesh.new()
+	ring.inner_radius=.31
+	ring.outer_radius=.39
+	ring.rings=24
+	ring.ring_segments=6
+	var ink=StandardMaterial3D.new()
+	ink.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	ink.albedo_color=Color("ffda89")
+	tap_mark.mesh=ring
+	tap_mark.material_override=ink
+	tap_mark.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tap_mark.hide()
+	add_child(tap_mark)
 	init_shell()
 	get_viewport().size_changed.connect(resize)
 	if OS.has_feature("web"):
@@ -21,6 +41,11 @@ func resize():
 func _notification(what):
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_CLOSE_REQUEST]:
 		if p:
+			tap_allowed=false
+			touch_start.clear()
+			touch_pos.clear()
+			drag=-2
+			joy_id=-2
 			p.move=Vector2.ZERO
 			axis=Vector2.ZERO
 			persist()
@@ -74,11 +99,85 @@ func _process(dt):
 			hud_refresh()
 			refresh_time=.13
 		knob.position=Vector2.ONE*49+axis*48
+	if goal=="#ground" and (not p or p.hp<=0 or tap_region!=p.map or p.id in g.trades):
+		goal=""
+		route.clear()
+	tap_mark.visible=goal=="#ground"
 	render_field(dt)
 	if qa: observe(dt)
 
+# Cast against the procedural walking surface, including the pier and hills.
+# Sample only on a deliberate tap, then refine the first crossing.
+func ground_at(at):
+	var origin=cam.project_ray_origin(at)
+	var ray=cam.project_ray_normal(at)
+	var low=0.
+	for i in range(1,161):
+		var high=i*.4
+		var hit=origin+ray*high
+		if hit.y>terrain.height(hit.x,hit.z):
+			low=high
+			continue
+		for j in 8:
+			var mid=(low+high)*.5
+			hit=origin+ray*mid
+			if hit.y>terrain.height(hit.x,hit.z):low=mid
+			else:high=mid
+		return Vector2(hit.x,hit.z)
+	return null
+
+func walk_to(point,drop=""):
+	if point==null or not g.land.open(p.map,point):
+		toast("เดินไปจุดนี้ไม่ได้")
+		return
+	var path=Array(terrain.route(p.pos,point))
+	var prev=p.pos
+	for waypoint in path:
+		if not g.land.clear(p.map,prev,waypoint,.38):
+			toast("ไม่พบทางเดิน")
+			return
+		prev=waypoint
+	if hunt_enabled:stop_hunt()
+	if p.target or p.attack:action("clear_target")
+	goal="#ground"
+	auto_fight=false
+	planned_skill=""
+	route=path
+	tap_region=p.map
+	tap_destination=point
+	tap_last=p.pos
+	tap_stuck=0.
+	tap_loot=drop
+	tap_mark.position=terrain.point(point)+Vector3.UP*.075
+
+func navigate(interval=.25):
+	if goal!="#ground":return super.navigate(interval)
+	if tap_region!=p.map or (tap_loot and not tap_loot in g.loot):
+		goal=""
+		route.clear()
+		return Vector2.ZERO
+	if p.pos.distance_to(tap_destination)<(4.3 if tap_loot else .20):
+		goal=""
+		route.clear()
+		if tap_loot:action("pickup")
+		return Vector2.ZERO
+	if p.pos.distance_to(tap_last)>.08:
+		tap_last=p.pos
+		tap_stuck=0.
+	else:
+		tap_stuck+=minf(.25,get_process_delta_time())
+		if tap_stuck>2.5:
+			goal=""
+			route.clear()
+			toast("ทางถูกปิด")
+			return Vector2.ZERO
+	while route and p.pos.distance_to(route.front())<.18:route.pop_front()
+	var delta=(route.front() if route else tap_destination)-p.pos
+	return (delta/(maxf(.05,interval)*g.movement_speed(p))).limit_length()
+
 func pick(at):
-	var best=62.0
+	if panel_kind or p.hp<=0 or p.id in g.trades or p.id in g.stalls:return
+	var best=39.0
 	var id=""
 	if p.map<6:
 		var pad=terrain.point(npc_pos(14))+Vector3.UP
@@ -89,19 +188,45 @@ func pick(at):
 				id=g.npc_key(p.map,14)
 	for k in actors:
 		if k==p.id or k.begins_with("spar_"):continue
+		if k!="exit" and not k.begins_with("n") and not g.entity(k):continue
 		var a=actors[k]
 		var pos=a.position+Vector3.UP*a.size_factor*.89
 		if cam.is_position_behind(pos):continue
 		var dist=cam.unproject_position(pos).distance_to(at)
 		if dist<best: best=dist;id=k
-	if not id:return
-	if id.begins_with("n"): visit(int(id.get_slice("_",1)))
+	for key in loot_icons:
+		if not key in g.loot:continue
+		var icon=loot_icons[key]
+		var pos=icon.position+cam.global_basis.y*(.93*icon.stack_index+.15)
+		if cam.is_position_behind(pos):continue
+		var dist=cam.unproject_position(pos).distance_to(at)
+		if dist<minf(best,28.):
+			best=dist
+			id=key
+	if not id:
+		walk_to(ground_at(at))
+		return
+	if id in loot_icons:
+		if g.loot[id].pos.distance_to(p.pos)<=5:action("pickup")
+		else:walk_to(g.loot[id].pos,id)
+		return
+	if hunt_enabled:stop_hunt()
+	if id.begins_with("n"):visit(int(id.get_slice("_",1)))
 	elif id=="exit":guide("exit")
-	elif id.begins_with("l"):action("pickup")
 	elif g.entity(id):
+		var t=g.entity(id)
+		if t.map!=p.map or t.pos.distance_to(p.pos)>40:
+			toast("เป้าหมายอยู่ไกลเกินไป")
+			return
+		if id in g.mobs and (t.hp<=0 or not g.owner_can_hit(p,t)):return
 		goal=""
+		route.clear()
 		selected_user=id if id in g.chars else ""
+		if id==p.target and p.attack:return
 		action("target",id)
+		# A manual tap never starts PvP or picks a second monster.
+		if id in g.mobs and not p.mount and (t.rank<0 or not g.safe(t)):
+			guide(id,true)
 
 func adjust_zoom(diff):
 	if p: zoom=clampf(zoom+diff,3.8,16)
@@ -114,17 +239,19 @@ func pointer(id,at,down):
 		if p and at.distance_to(joy.global_position+Vector2.ONE*80)<104 and joy_id==-2:
 			joy_id=id
 			axis=((at-joy.global_position-Vector2.ONE*80)/58).limit_length()
-		elif drag==-2:drag=id
+		elif drag==-2:drag=id;tap_allowed=true
+		else:tap_allowed=false
 	else:
 		if id==joy_id:joy_id=-2;axis=Vector2.ZERO
 		elif id==drag:
-			if p and touch_start.get(id,at).distance_to(at)<9:pick(at)
+			if p and tap_allowed and touch_start.get(id,at).distance_to(at)<9:pick(at)
 			drag=-2
 		touch_start.erase(id)
 		touch_pos.erase(id)
 
 func motion(id,at):
 	if not touch_pos.has(id): return
+	if id==drag and touch_start[id].distance_to(at)>=9:tap_allowed=false
 	var diff=at-touch_pos[id]
 	if id==joy_id: axis=((at-joy.global_position-Vector2.ONE*80)/58).limit_length()
 	else:
@@ -132,6 +259,7 @@ func motion(id,at):
 		for k in touch_pos:
 			if k!=id and k!=joy_id: other_id=k
 		if other_id!=-2:
+			tap_allowed=false
 			adjust_zoom((touch_pos[id].distance_to(touch_pos[other_id])-at.distance_to(touch_pos[other_id]))*.018)
 		elif id==drag:
 			if p:
@@ -145,7 +273,9 @@ func _input(event):
 	if page=="graphics" and event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE:
 		leave_settings()
 		return
-	if event is InputEventScreenTouch and not event.pressed and event.index in touch_pos: pointer(event.index,event.position,false)
+	if event is InputEventScreenTouch and not event.pressed and event.index in touch_pos:
+		if event.canceled:tap_allowed=false
+		pointer(event.index,event.position,false)
 	if event is InputEventScreenDrag:motion(event.index,event.position)
 	if event is InputEventMouseMotion and -1 in touch_pos: motion(-1,event.position)
 	if event is InputEventMouseButton and not event.pressed and -1 in touch_pos: pointer(-1,event.position,false)
@@ -161,6 +291,11 @@ func _input(event):
 			refresh_panel()
 			return
 		if code==KEY_ESCAPE:
+			if not panel_kind:
+				if hunt_enabled:stop_hunt()
+				goal=""
+				route.clear()
+				action("clear_target")
 			if p.id in g.trades:action("cancel")
 			close_panel()
 			return
@@ -206,7 +341,7 @@ func observe(dt):
 	var v={"page":page,"buttons":buttons_at,"fps":Engine.get_frames_per_second(),"memory":OS.get_static_memory_usage(),"yaw":yaw,"zoom":zoom,"panel":panel_kind}
 	if p:
 		v.level=p.level
-		v.merge({"gm_copy":local_source!=null,"trial_coat":p.gear.get("3",{}).get("trial",false),"trial_weapon":p.gear.get("0",{}).get("trial",false)})
+		v.merge({"trial_coat":p.gear.get("3",{}).get("trial",false),"trial_weapon":p.gear.get("0",{}).get("trial",false)})
 	if p and panel_kind=="สกิล":v.merge({"ninth":p.hot[8],"fifth":p.combo[4]})
 	if page in ["create","graphics","login"]:
 		v.merge({"look":look,"bones":preview.rig.get_bone_count(),"model":preview.source_model,"vertices":preview.model.mesh.surface_get_array_len(0),"sculpt":preview_base})

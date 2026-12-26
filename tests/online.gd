@@ -89,7 +89,9 @@ func test():
 		await pump(.35)
 	if me(0).gold!=2150 or me(1).gold!=2250:return fail("transaction")
 	send(1,{"op":"chat","a":"สวัสดี","b":2})
-	await pump(.25)
+	for attempt in 12:
+		await pump(.12)
+		if seen[0].chat:break
 	if not seen[0].chat:return fail("chat")
 	print("PASS two WebSockets • sign-up, authority, movement, party, trade and chat")
 	for ws in peers: ws.close()
