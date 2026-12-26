@@ -114,7 +114,7 @@ func avatar(id,kind,pos,style,color,scale_value,caption,animation={},role=-1):
 		actor.rotation.y=atan2(-pos.x,-pos.y) if kind=="npc" else float(abs(hash(id))%628)*.01 if kind=="beast" else 0.0
 	var a=actors[id]
 	var dist=pos.distance_to(p.pos)
-	var near_cut=[12.,16.,19.][graphics.tier]
+	var near_cut=[8.,14.,19.][graphics.tier]
 	var distant=dist>(near_cut-3. if a.lod else near_cut) and id!=p.target
 	if kind=="hero" and animation.get("bot",false) and id!=p.target and dist>[5.,8.,12.][graphics.tier]:distant=true
 	if kind=="hero": dress_hero(a,animation,1.0,distant)
@@ -229,7 +229,7 @@ func render_field(dt):
 		if unit.map!=p.map:continue
 		if not unit.get("bot",false) or id==p.target:visible_ids.append(id)
 		elif unit.pos.distance_squared_to(p.pos)<1296:nearby_bots.append(id)
-	var cap=[12,24,48][graphics.tier]
+	var cap=[6,16,48][graphics.tier]
 	if nearby_bots.size()>cap:
 		nearby_bots.sort_custom(func(a,b):return g.chars[a].pos.distance_squared_to(p.pos)<g.chars[b].pos.distance_squared_to(p.pos))
 	visible_ids.append_array(nearby_bots.slice(0,cap))
@@ -258,6 +258,11 @@ func render_field(dt):
 	var near_mobs=g.mobs.values() if get("online") else g.around(p.map,p.pos,44 if p.map==0 else 26)
 	for t in near_mobs:
 		if t.map!=p.map or t.pos.distance_to(p.pos)>(44 if p.map==0 else 26) or (t.hp<=0 and t.get("hit_at",0)+.65<g.now): continue
+		# Reduce distant ambient detail on phones. Keep hostile, rare and
+		# selected creatures visible, including attack telegraphs and hunts.
+		if t.rank in [0,1] and t.id!=p.target and not t.has("grade") and not t.warn and not t.threat and t.hp==t.maxhp:
+			var radius=[21.,32.,44.][graphics.tier]+(2. if t.id in actors else 0.)
+			if t.pos.distance_squared_to(p.pos)>radius*radius:continue
 		var scale_value=.65 if t.rank<0 else [.64,.87,1.15,2.76,3.4,2.96][t.rank]
 		if p.map==0 and t.rank in [0,1]:scale_value*=1.48 if t.rank==0 else 1.3
 		var color=["b79072","f29859","eddfc3","9777b8","686db3","d26153"][t.element]

@@ -2,6 +2,40 @@ extends SceneTree
 var g=preload("res://scripts/core/game.gd").new()
 var wire=StreamPeerTCP.new()
 var sessions={}
+const Catalog=preload("res://scripts/core/catalog.gd")
+var profile=[]
+var synced={}
+func tune(rows):
+	profile=Catalog.normalize(rows)
+	Catalog.tune(profile)
+	synced.clear()
+
+func apply_control(cmd):
+	if not cmd:return ""
+	if "rows" in cmd:
+		tune(cmd.rows)
+		for t in g.mobs.values():
+			if not t.has("base") or t.has("owner"):continue
+			var model=g.d.monsters.get(t.base,g.d.bosses.get(t.base))
+			if not model:continue
+			t.defense=model.defense
+			if model.hp!=t.maxhp:
+				t.hp=clampi(ceili(float(t.hp)*model.hp/maxi(1,t.maxhp)),0,model.hp)
+				t.maxhp=model.hp
+		dirty=true
+		return ""
+	for acc in sessions:
+		var p=g.chars[sessions[acc]]
+		if p.name!=cmd.target:continue
+		if p.id in g.trades or p.id in g.stalls or p.map==8 or p.hp<=0:return "ตัวละครยังไม่พร้อม กรุณาออกจากการค้า ลานวอ หรือเกิดใหม่ก่อน"
+		if cmd.action=="heal":g.refill(p)
+		elif cmd.action=="gold" and cmd.amount>=1 and cmd.amount<=1000000:p.gold+=int(cmd.amount)
+		else:return "ปฏิเสธคำสั่ง"
+		dirty=true
+		messages[acc]="ได้รับการช่วยเหลือจากผู้ดูแล"
+		return ""
+	return "ไม่พบชื่อตัวละครออนไลน์"
+
 var last_save=0.0
 var last_tick=0
 var sent_key=false
@@ -11,6 +45,7 @@ var packets={}
 var dirty=false
 var messages={}
 var acks={}
+var echoes={}
 var last_move={}
 
 func _init():
@@ -33,10 +68,11 @@ func _process(_delta):
 			var msg=JSON.parse_string(buffer.left(split))
 			buffer=buffer.substr(split+1)
 			if "load" in msg:
+				tune(msg.rows)
 				if msg.load: g.restore(Marshalls.base64_to_variant(msg.load,false))
 				else: g.populate()
 				g.start_league()
-			else: run_batch(msg.batch)
+			else: run_batch(msg.batch,msg.control)
 	OS.delay_msec(2)
 	return false
 
@@ -48,6 +84,7 @@ func input_command(acc,x):
 	var a=x.get("a","")
 	var uid=sessions.get(acc,"")
 	if op=="disconnect":
+		synced.erase(acc)
 		if uid:
 			g.close_trade(uid)
 			g.stalls.erase(uid)
@@ -70,6 +107,7 @@ func input_command(acc,x):
 			if not uid:
 				packets[acc]=packet({"error":"ชื่อนี้ซ้ำหรือช่องเต็ม"})
 				return
+			g.chars[uid].auto={"hp":g.d.balance.autoHP,"mp":g.d.balance.autoMP}
 			dirty=true
 		elif op=="enter" and a in g.chars and g.chars[a].account==acc: uid=a
 		else:return
@@ -80,6 +118,7 @@ func input_command(acc,x):
 		return
 	var p=g.chars[uid]
 	if op=="move":
+		if "b" in x:echoes[acc]=int(x.b)
 		if uid in g.trades:return
 		p.move=Vector2(x.x,x.z).limit_length()
 		last_move[uid]=g.now
@@ -135,14 +174,21 @@ func view(p):
 	var board=g.board_reply.get(p.id,{})
 	g.board_reply.erase(p.id)
 	var war={"results":g.league.results,"holder":g.league.get("holder",""),"day":g.league.day}
-	return packet({"board":board,"war":war,"chars":users,"id":p.id,"active":on,"mobs":monsters,"loot":items,"groups":groups,"guilds":guilds,"trades":trades,"stalls":stalls,"events":fx,"chat":chat,"now":g.now,"fort":g.fort,"msg":messages.get(p.account,""),"ack":p.account in acks})
+	var response={"board":board,"war":war,"chars":users,"id":p.id,"active":on,"mobs":monsters,"loot":items,"groups":groups,"guilds":guilds,"trades":trades,"stalls":stalls,"events":fx,"chat":chat,"now":g.now,"fort":g.fort,"msg":messages.get(p.account,""),"ack":p.account in acks}
+	if not synced.has(p.account):
+		response["tuning"]=profile
+		synced[p.account]=true
+	if p.account in echoes:response["echo"]=echoes[p.account]
+	return packet(response)
 
-func run_batch(batch):
+func run_batch(batch,control):
 	packets.clear()
 	audit.clear()
 	messages.clear()
 	acks.clear()
+	echoes.clear()
 	for row in batch:input_command(row[0],row[1])
+	var error=apply_control(control)
 	for uid in g.active:
 		if g.chars[uid].get("bot",false):continue
 		if g.now-last_move.get(uid,0)>.4: g.chars[uid].move=Vector2.ZERO
@@ -159,4 +205,4 @@ func run_batch(batch):
 		state=packet(g.save_state())
 		dirty=false
 		last_save=g.now
-	wire.put_data((JSON.stringify({"packets":packets,"audit":audit,"data":state})+"\n").to_utf8_buffer())
+	wire.put_data((JSON.stringify({"error":error,"packets":packets,"audit":audit,"data":state})+"\n").to_utf8_buffer())

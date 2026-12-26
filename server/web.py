@@ -19,7 +19,7 @@ async def route(connection,request):
     path=request.path.partition("?")[0]
     if path=="/healthz":
         return connection.respond(HTTPStatus.OK,"ready\n")
-    if request.headers.get("Upgrade","").lower()=="websocket" and path in ("/realm","/"):
+    if request.headers.get("Upgrade","").lower()=="websocket" and path in ("/realm","/","/studio"):
         return None
     name="index.html" if path=="/" else path.removeprefix("/")
     if root and name in MIME:

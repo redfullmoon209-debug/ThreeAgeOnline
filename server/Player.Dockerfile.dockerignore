@@ -19,3 +19,4 @@ scripts/ui/gm_catalog.gd
 !server/realm.gd
 !tools/
 !tools/player_project.py
+!server/studio.py

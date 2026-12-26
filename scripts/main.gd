@@ -78,8 +78,8 @@ func _process(dt):
 				yaw=lerp_angle(yaw,atan2(-dir.x,-dir.z),minf(dt*7,1))
 		if online:
 			last_send+=dt
-			if last_send>.09 or (move==Vector2.ZERO and last_axis!=move):
-				send({"op":"move","x":move.x,"z":move.y})
+			if (move!=Vector2.ZERO and last_send>.09) or (move==Vector2.ZERO)!=(last_axis==Vector2.ZERO) or last_send>1.5:
+				send({"op":"move","x":move.x,"z":move.y,"b":Time.get_ticks_msec()%100000000})
 				last_send=0
 				last_axis=move
 		else:

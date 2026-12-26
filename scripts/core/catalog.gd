@@ -18,6 +18,7 @@ static func load_all():
 		for name in TABLES.split(" "):
 			db[name] = normalize(JSON.parse_string(FileAccess.get_file_as_string(source.path_join(name+".json"))))
 		services()
+		db.balance.merge({"autoHP":0,"autoMP":0})
 	return db
 
 # Extend the static catalog in one place for the web client and the realm.
@@ -68,3 +69,19 @@ static func add_item(id,title,kind,price,shop,icon):
 	var item=db.items["seed"].duplicate()
 	item.merge({"id":id,"name":title,"kind":kind,"price":price,"sell":maxi(1,int(price/4.0)),"shop":shop,"level":1,"icon_path":"res://assets/icons/"+icon+".svg","source":"ร้านยา" if shop>=0 else "ล่าและคราฟต์"},true)
 	db.items[id]=item
+
+# A preview update replaces the entire set of numeric overrides. Restore
+# defaults first, including fields omitted when a draft reverts a change.
+static var originals=[]
+static func tune(rows):
+	for row in originals:
+		var node=db
+		for key in row[0].slice(0,-1):node=node[key]
+		node[row[0].back()]=row[1]
+	originals.clear()
+	for row in rows:
+		var node=db
+		for key in row[0].slice(0,-1):node=node[key]
+		var field=row[0].back()
+		originals.append([row[0],node[field]])
+		node[field]=row[1]

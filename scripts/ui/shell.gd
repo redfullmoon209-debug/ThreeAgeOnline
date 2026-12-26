@@ -41,6 +41,7 @@ var socket
 var online=false
 var remote_active=false
 var last_send=0.0
+var reply_ms=-1
 var pending_ui=false
 var toast_until=0.0
 var screen_size=Vector2.ZERO
@@ -279,6 +280,7 @@ func leave_settings():
 
 func graphics_status():
 	var px=Vector2(get_window().size)*graphics.scale_3d
+	if online and reply_ms>=0:return "%d FPS  •  %d%%  •  ตอบกลับ %d ms"%[Engine.get_frames_per_second(),roundi(graphics.scale_3d*100),reply_ms]
 	return "%d FPS    •    %d × %d    •    %d%%"%[Engine.get_frames_per_second(),roundi(px.x),roundi(px.y),roundi(graphics.scale_3d*100)]
 
 func choose_graphics(mode,cap):
@@ -499,6 +501,7 @@ func connect_online(register):
 	if not check_name.search(form_login.text.strip_edges()) or secret.text.length()<10:
 		toast("ตรวจชื่อบัญชีและรหัสผ่านอีกครั้ง")
 		return
+	reply_ms=-1
 	connect_at=Time.get_ticks_msec()
 	socket=WebSocketPeer.new()
 	socket.inbound_buffer_size=2097152
@@ -557,6 +560,8 @@ func net_poll():
 			g.chars=packet.lobby
 			show_page("world")
 			continue
+		if "echo" in packet:reply_ms=(Time.get_ticks_msec()-packet.echo+100000000)%100000000
+		if "tuning" in packet:preload("res://scripts/core/catalog.gd").tune(packet.tuning)
 		for k in ["chars","active","mobs","loot","events","groups","guilds","trades","stalls","chat","fort","now"]:
 			g.set(k,packet[k])
 		p=g.chars[packet.id]
