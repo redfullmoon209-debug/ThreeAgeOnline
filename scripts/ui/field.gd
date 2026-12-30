@@ -28,6 +28,8 @@ var effects=[]
 var fx_pool=[]
 var sunlight
 var frame_keys={}
+var tick_fraction=-1.
+var render_delta=0.
 var active_map=-1
 var mounted=false
 var warp_label=Label3D.new()
@@ -130,30 +132,33 @@ func avatar(id,kind,pos,style,color,scale_value,caption,animation={},role=-1):
 	a.marker.visible=p.target==id or id==p.get("guide","")
 	var old=Vector2(a.position.x,a.position.z)
 	var moving=pos.distance_to(old)>.018
-	var dt=minf(get_process_delta_time(),.1)
+	var dt=render_delta
 	var before=a.rotation.y
 	var casting=animation.get("anim_end",0)>g.now
 	var target=animation.get("anim_target","") if casting else animation.get("target","")
 	var aim=g.entity(target)
 	if aim and target!=id and (casting or not moving):
 		var delta=aim.pos-pos
-		if delta.length_squared()>.001: a.rotation.y=atan2(delta.x,delta.y)
-	elif moving: a.rotation.y=lerp_angle(a.rotation.y,atan2(pos.x-old.x,pos.y-old.y),minf(1,dt*14))
-	var turn=clampf(angle_difference(before,a.rotation.y)*4,-1,1)
+		if delta.length_squared()>.001: a.rotation.y=lerp_angle(before,atan2(delta.x,delta.y),1.-exp(-dt*(22. if casting else 12.)))
+	elif moving: a.rotation.y=lerp_angle(a.rotation.y,atan2(pos.x-old.x,pos.y-old.y),1.-exp(-dt*14.))
+	var turn=clampf(angle_difference(before,a.rotation.y)/maxf(.001,dt*15.),-1,1)
 	var point=terrain.point(pos)
 	var ride=kind=="hero" and animation.get("mount","")!=""
 	if ride: point.y+=maxf(.045,1.06-a.rig.get_bone_rest(0).origin.y)
-	a.position=a.position.lerp(point,1 if old.distance_to(pos)>4 else 1.-exp(-dt*22.))
+	a.place(point,g.now,tick_fraction if kind=="hero" and not distant else -1.,dt)
 	if kind=="beast" and str(style[0]).begins_with("mount"):
-		a.rotation.y=actors[animation.id].rotation.y
+		var rider=actors[animation.id]
+		a.rotation.y=rider.rotation.y
+		a.position.x=rider.position.x
+		a.position.z=rider.position.z
 	var fx={}
 	if casting:
 		var start=animation.get("anim_start",g.now-.09)
-		fx={"name":animation.get("anim","bite"),"time":g.now-start,"impact":animation.get("anim_hit",start+.12)-start,"hits":animation.get("anim_hits",1)}
+		fx={"stamp":start,"name":animation.get("anim","bite"),"time":g.now-start,"impact":animation.get("anim_hit",start+.12)-start,"hits":animation.get("anim_hits",1)}
 	elif animation.get("warn",0)>g.now:
 		fx={"name":"warn","time":0,"impact":1.65,"hits":1}
 	a.idle_interval=.15 if distant and dist>27 and not moving else .08 if distant else 0.
-	a.animate(dt,moving,fx,animation.get("hit_at",0)+.15>g.now,animation.get("hp",1)<=0,animation.get("buff",{}).get("stun",0)>g.now,animation.get("walk",false),turn,ride)
+	fx=a.animate(dt,moving,fx,animation.get("hit_at",0)+.15>g.now,animation.get("hp",1)<=0,animation.get("buff",{}).get("stun",0)>g.now,animation.get("walk",false),turn,ride)
 	if kind=="hero" and fx and aim and target!=id and not animation.get("buff",{}).get("stun",0)>g.now:
 		launch(a,aim,fx,animation.get("anim_start",0))
 	elif is_instance_valid(a.projectile): a.projectile.queue_free()
@@ -180,7 +185,9 @@ func update_loot_icons():
 			loot_icons[k].queue_free()
 			loot_icons.erase(k)
 
-func render_field(dt):
+func render_field(dt,fraction=-1.):
+	tick_fraction=fraction
+	render_delta=minf(dt,.1)
 	if not p:
 		for icon in loot_icons.values(): icon.queue_free()
 		loot_icons.clear()

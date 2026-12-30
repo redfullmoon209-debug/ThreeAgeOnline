@@ -3,6 +3,8 @@ extends RefCounted
 const People=preload("res://scripts/character/people.gd")
 const TYPES={"ดาบใหญ่":"greatsword","ดาบคู่":"twin","คทา":"staff","ไม้เท้า":"staff","ธนู":"bow"}
 const SLOTS={"Boots":3,"Knee_L":3,"Knee_R":3,"Arm_R":2,"Arm_L":2,"Glove_R":2,"Glove_L":2}
+var driver=preload("res://scripts/character/cross_grip.gd").new()
+var trail=0.
 var parts={}
 var grips={}
 var nodes=[]
@@ -75,6 +77,11 @@ func equip(rig,kit,look,gear,wp,off,plus,job,dye):
 		item.name=style if style else "OriginalTool"
 		item.mesh=kit.shapes[style].mesh if style else original_tool(look,gear,weapon,sign_x,plus,job,dye)
 		item.position=Vector3(sign_x*reach*.99,-.435*reach,0)
+		if style:
+			item.basis=Basis(Vector3.RIGHT,PI/2)*Basis(Vector3.UP,PI if style=="bow" else PI/2)
+		elif wp=="ดาบ" and weapon in ["ดาบ","โล่"]:
+			item.name="sword" if side=="R" else "shield"
+			if side=="L":item.basis=Basis(Vector3.BACK,PI/2)
 		item.visibility_range_end=57
 		joint.add_child(item)
 		grips[side]=item
@@ -100,17 +107,11 @@ func original_tool(look,gear,weapon,side,plus,job,dye):
 
 # Motion writes angles in the old arms-down axes. Convert the entire arm
 # chain into T-pose space exactly once, after gait and combat have blended.
-func follow(motion,fx,dead,stun):
+func follow(motion,fx,dead,stun,dt=0.):
 	var rig=motion.rig
 	var ids=motion.index
-	var active=fx and not dead and not stun
-	var weight=motion.beat(fx)[0] if active else 0.
-	var draw=weight if bow and active and motion.family(fx.name,"ธนู")=="shot" else 0.
-	if draw>0:
-		motion.blend_pose("armL",draw,-1.5,-.23,.015)
-		motion.blend_pose("elbowL",draw,-.06)
-		motion.blend_pose("armR",draw,-.94,.47,-.16)
-		motion.blend_pose("elbowR",draw,-1.32)
+	var action=fx if not dead and not stun else {}
+	var weight=motion.beat(action)[0] if action else 0.
 	for side in ["R","L"]:
 		var k=-1 if side=="R" else 1
 		var corr=Quaternion(Vector3.BACK,-k*PI/2)
@@ -119,57 +120,15 @@ func follow(motion,fx,dead,stun):
 		for key in ["elbow","hand"]:
 			var i=ids[key+side]
 			rig.set_bone_pose_rotation(i,corr.inverse()*rig.get_bone_pose_rotation(i)*corr)
-		if not grips.has(side):continue
-		var item=grips[side]
-		var grip=rig.get_bone_pose_rotation(ids.gripR)
-		if side=="L":
-			grip=Quaternion(Vector3.RIGHT,-.60) if item.name=="twin" else Quaternion.IDENTITY
-		var palm=ids["hand"+side]
-		var wrist=rig.get_bone_pose_rotation(palm)
-		var desired=wrist*corr.inverse()*grip*corr
-		if item.name=="OriginalTool":
-			item.quaternion=corr.inverse()*grip
-			continue
-		item.basis=Basis(Vector3.RIGHT,PI/2)*Basis(Vector3.UP,PI/2)
-		if item.name=="bow":
-			# The bow string faces the archer. Keep its axis upright with wrist roll.
-			item.basis=Basis(Vector3.RIGHT,PI/2)*Basis(Vector3.UP,PI)
-			var bow_basis=Basis(Vector3.UP,PI/2)*Basis(Vector3.BACK,.14*(1-draw))
-			var forearm=rig.get_bone_global_pose(ids.elbowL).basis
-			desired=(forearm.inverse()*bow_basis*item.basis.inverse()).get_rotation_quaternion()
-		elif item.name=="staff":
-			var forearm=rig.get_bone_global_pose(ids.elbowR).basis
-			var staff_basis=Basis(Vector3.BACK,.30)*Basis(Vector3.RIGHT,.26)
-			var idle=(forearm.inverse()*staff_basis*item.basis.inverse()).get_rotation_quaternion()
-			desired=idle.slerp(desired,minf(.82,weight))
-		rig.set_bone_pose_rotation(palm,desired)
-	if draw>.01:
-		var bow_pose=rig.get_bone_global_pose(ids.handL)*grips.L.transform
-		var nock=bow_pose*Vector3(.124*height,0.,0.)
-		var fingertips=rig.get_bone_global_pose(ids.handR).basis*Vector3(-reach*1.78,0.,0.)
-		motion.support_hand(nock-fingertips,draw,"R")
-	if heavy and weight>.01:
-		# Reach a shared handle with both hands. Targets are the hand joints,
-		# offset from the centre of the two fists and scaled to the model.
-		var strike=motion.beat(fx)[1]
-		var slash=clampf(fx.time/maxf(.05,fx.impact),0,1.18)
-		var pitch=lerpf(-1.22,.03,smoothstep(.46,1.06,slash))
-		var line=Basis(Vector3.UP,lerpf(-.35,.24,slash))*Basis(Vector3.RIGHT,pitch)
-		var centre=Vector3(-.03,.832-.105*strike,.132+.053*strike)*height
-		for side in ["R","L"]:
-			var k=-1 if side=="R" else 1
-			var target_basis=line*Basis(Vector3.BACK,-k*PI/2)
-			var target=centre-line.z*(.055*height if k>0 else 0.)
-			var where=target-target_basis*Vector3(k*.99*reach,-.435*reach,0)
-			motion.support_hand(where,weight,side)
-			var parent=rig.get_bone_global_pose(ids["elbow"+side]).basis
-			var palm=ids["hand"+side]
-			var desired=(parent.inverse()*target_basis).get_rotation_quaternion()
-			rig.set_bone_pose_rotation(palm,rig.get_bone_pose_rotation(palm).slerp(desired,weight))
+		if grips.has(side) and grips[side].name=="OriginalTool":
+			var grip=rig.get_bone_pose_rotation(ids.gripR) if side=="R" else Quaternion.IDENTITY
+			grips[side].quaternion=corr.inverse()*grip
+	if grips:driver.update(motion,self,action,dt)
+	trail=lerpf(trail,weight,1.-exp(-dt*12.))
 	if hair:
-		var swing=sin(motion.clock*1.35)*(.08+.32*motion.stride)+motion.recoil*.22
-		motion.pose("hairTip",swing*.25,.04*sin(motion.clock),swing*.17)
+		var swing=sin(motion.clock*1.35-.45)*(.08+.29*motion.stride)+motion.recoil*.19+.15*trail
+		motion.pose("hairTip",swing*.25,.04*sin(motion.clock),swing*.17-.11*motion.heading)
 		if hair.get_blend_shape_count():hair.set_blend_shape_value(0,clampf(.12+swing,-.4,.75))
 	for key in ["Arm_L","Arm_R"]:
 		if key in parts and parts[key].get_blend_shape_count():
-			parts[key].set_blend_shape_value(0,clampf(.15+.33*motion.stride+.14*sin(motion.clock*1.15)+.3*weight,0.,1.))
+			parts[key].set_blend_shape_value(0,clampf(.15+.33*motion.stride+.14*sin(motion.clock*1.15)+.3*trail,0.,1.))

@@ -74,7 +74,7 @@ func _process(dt):
 			hud_refresh()
 			refresh_time=.13
 		knob.position=Vector2.ONE*49+axis*48
-	render_field(dt)
+	render_field(dt,-1. if online else clampf(step_timer/.05,0.,1.))
 	if qa: observe(dt)
 
 func pick(at):

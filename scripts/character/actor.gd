@@ -22,6 +22,9 @@ var beast=false
 var last_signature=""
 var elapsed=0.0
 var step_hold=0.0
+var sample_time=-INF
+var sample_from=Vector3.ZERO
+var sample_to=Vector3.ZERO
 var idle_interval=.08
 var style_tag=[]
 var owner_id=""
@@ -82,6 +85,7 @@ func dress(id,kind,look,dye,wp,factor,font,age=0,job=0,gear=[0,0,0,0],off="",plu
 	if spawn:
 		elapsed=0.
 		step_hold=0.0
+		sample_time=-INF
 		last_cast=-1.0
 		if is_instance_valid(projectile): projectile.queue_free()
 		motion.clock=float(abs(hash(id))%211)/36
@@ -131,14 +135,33 @@ func projectile_origin():
 		return rig.to_global(hand*(prop.transform*point))
 	return rig.to_global(hand.origin)
 
+# Locally simulated characters use the two latest physics samples. No
+# prediction past walls or through teleports. Network updates are irregular.
+func place(point,stamp,fraction,dt):
+	if fraction==-1.:
+		sample_time=-INF
+		position=point if position.distance_to(point)>4. else position.lerp(point,1.-exp(-dt*22.))
+		return
+	if stamp!=sample_time or point!=sample_to:
+		var reset=stamp<sample_time or stamp-sample_time>.101 or sample_to.distance_to(point)>4.
+		sample_from=point if reset else sample_to
+		if not reset and stamp-sample_time>.051:
+			sample_from=sample_to.lerp(point,1.-.05/(stamp-sample_time))
+		sample_to=point
+		sample_time=stamp
+	position=sample_from.lerp(sample_to,clampf(fraction,0.,1.))
+
 func animate(dt,moving,fx,hit,dead=false,stun=false,walk=false,turn=0.0,mounted=false):
 	# Bridge the gaps between the 20 Hz world ticks and network position updates.
-	step_hold=.105 if moving and not dead and not stun else maxf(0,step_hold-dt)
+	step_hold=.066 if moving and not dead and not stun else maxf(0,step_hold-dt)
 	elapsed+=dt
-	if lod and elapsed<idle_interval and not (fx or hit or stun or dead):return
+	if lod and elapsed<idle_interval and not (fx or hit or stun or dead):return fx
+	if not beast:fx=motion.visual_fx(fx,elapsed)
 	motion.step(elapsed,moving or step_hold>0,fx,hit,dead,stun,walk,turn,mounted,beast,weapon)
-	if wear:wear.follow(motion,fx,dead,stun)
+	if not beast and not lod and motion.index.has("mantle"):motion.soften(elapsed)
+	if wear:wear.follow(motion,fx,dead,stun,elapsed)
 	elapsed=0.0
+	return fx
 
 var aura
 var aura_grade=-1

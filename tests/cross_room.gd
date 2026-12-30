@@ -16,6 +16,7 @@ var age=2
 var cut=0
 var item=0
 var step=0
+var queued=false
 var outfit=true
 var boots=true
 var attack=-1.0
@@ -101,7 +102,10 @@ func select(i):
 		2:cut=(cut+1)%3
 		3:item=(item+1)%TOOLS.size()
 		4:step=(step+1)%3
-		5:attack=0.
+		5:
+			if attack<0. or attack>=.67:attack=0.
+			else:queued=true
+			return
 		6:outfit=not outfit
 		7:boots=not boots
 		8:auto_rotate=not auto_rotate
@@ -115,7 +119,9 @@ func select(i):
 		11:
 			get_tree().change_scene_to_file("res://scenes/main.tscn")
 			return
-	if i<4:attack=-1.
+	if i<4 or i==10:
+		queued=false
+		attack=-1.
 	refresh()
 
 func refresh():
@@ -136,11 +142,15 @@ func _unhandled_input(event):
 		yaw+=event.relative.x*.011
 
 func _process(delta):
+	delta=minf(delta,.1)
 	if auto_rotate:yaw+=delta*.62
 	actor.rotation.y=yaw
 	var fx={}
 	if attack>=0.:
 		attack+=delta
+		if queued and attack>=.67:
+			attack-=.67
+			queued=false
 		fx={"time":attack,"impact":.37,"name":HIT[item],"hits":2 if item==1 else 1}
 		if attack>.8:attack=-1.
-	actor.animate(minf(delta,.05),step!=0,fx,false,false,false,step==1)
+	actor.animate(delta,step!=0,fx,false,false,false,step==1)
