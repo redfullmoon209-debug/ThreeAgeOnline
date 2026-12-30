@@ -2,6 +2,7 @@ extends SceneTree
 func _initialize(): inspect.call_deferred()
 func inspect():
 	var scene=load("res://scenes/main.tscn").instantiate()
+	scene.g=preload("res://scripts/gm/console.gd").new()
 	root.add_child(scene)
 	for i in 4: await process_frame
 	scene.form_login.text="tour"+str(randi())

@@ -41,6 +41,7 @@ var socket
 var online=false
 var remote_active=false
 var last_send=0.0
+var reply_ms=-1
 var pending_ui=false
 var toast_until=0.0
 var screen_size=Vector2.ZERO
@@ -67,14 +68,28 @@ var aim_label
 var stat_step=1
 var quantity=1
 var protect=false
-var gm_n=100
-var gm_arg=""
-var gm_book={}
-var local_source=null
 var msg_channel=0
 var form_login
 var secret
-var server_url
+# The exported player never accepts an endpoint from a text field or a deep link.
+func studio_preview():
+	return ProjectSettings.get_setting("cross/studio_preview",false) or (OS.has_feature("editor") and DisplayServer.get_name()=="headless" and not ProjectSettings.get_setting("cross/player_only",false))
+
+func realm_url():
+	if OS.has_feature("web"):
+		return JavaScriptBridge.eval("location.protocol==='https:' ? 'wss://'+location.host+'/realm' : ''")
+	var endpoint=str(ProjectSettings.get_setting("cross/realm_url",""))
+	if OS.has_feature("editor") and DisplayServer.get_name()=="headless" and endpoint.begins_with("ws://127.0.0.1:"):return endpoint
+	return endpoint if endpoint.begins_with("wss://") else ""
+
+var connect_at=0
+var login_controls=[]
+func busy_login(value):
+	for control in login_controls:
+		if is_instance_valid(control):control.disabled=value
+	if is_instance_valid(form_login):form_login.editable=not value
+	if is_instance_valid(secret):secret.editable=not value
+
 var saved_profiles=[]
 var muted=false
 var controls={"กระเป๋า":KEY_I,"ค่าพลัง":KEY_C,"สกิล":KEY_K,"เควสต์":KEY_Q,"แผนที่":KEY_M,"คอมโบ":KEY_H,"ปาร์ตี้":KEY_P,"กิล":KEY_G}
@@ -210,7 +225,7 @@ func init_shell():
 	var l=label_ui(null,"กำลังเปิดประตูสู่ผืนไพร…",30,GOLD)
 	place(l,55,275,680,68)
 	await get_tree().process_frame
-	load_local()
+	if studio_preview():load_local()
 	show_page("login")
 
 func load_local():
@@ -234,40 +249,8 @@ func load_local():
 	if not g.mobs: g.populate()
 	if saved_profiles: account=saved_profiles.back()
 
-func test_gm():
-	if local_source or online or not p or p.hp<=0 or p.id in g.trades or p.id in g.stalls:return
-	var uid=p.id
-	p.move=Vector2.ZERO
-	p.attack=false
-	persist()
-	local_source=g
-	g=preload("res://scripts/core/game.gd").new()
-	g.restore(local_source.save_state().duplicate(true))
-	g.gm[uid]=true
-	g.start_league()
-	g.active[uid]=true
-	p=g.chars[uid]
-	p.god=true
-	goal=""
-	route.clear()
-	gm_book.clear()
-	show_page("play")
-	call("open_panel","GM")
-
-func exit_test():
-	if not local_source:return
-	var uid=p.id
-	g=local_source
-	local_source=null
-	p=g.chars[uid]
-	gm_book.clear()
-	goal=""
-	route.clear()
-	show_page("play")
-	toast("กลับตัวละครเดิมแล้ว")
-
 func persist():
-	if online or local_source: return
+	if online or not studio_preview(): return
 	var data=g.save_state()
 	data.profiles=saved_profiles
 	if OS.has_feature("web"):
@@ -297,6 +280,7 @@ func leave_settings():
 
 func graphics_status():
 	var px=Vector2(get_window().size)*graphics.scale_3d
+	if online and reply_ms>=0:return "%d FPS  •  %d%%  •  ตอบกลับ %d ms"%[Engine.get_frames_per_second(),roundi(graphics.scale_3d*100),reply_ms]
 	return "%d FPS    •    %d × %d    •    %d%%"%[Engine.get_frames_per_second(),roundi(px.x),roundi(px.y),roundi(graphics.scale_3d*100)]
 
 func choose_graphics(mode,cap):
@@ -326,6 +310,7 @@ func display_options(box):
 	label_ui(box,"มีผลทันทีและจำค่าในเครื่องนี้  •  ตัวหนังสือคมชัดเท่าเดิม",16,"bdd6db",true)
 
 func show_page(key):
+	if key=="login" and not studio_preview():key="auth"
 	if key!=page and not (key in ["login","graphics"] and page in ["login","graphics"]):
 		preview_age=0
 		preview_base=false
@@ -353,15 +338,20 @@ func show_page(key):
 			display_options(box)
 			button(box,"กลับหน้าเข้าเกม",leave_settings,0,2)
 		"auth":
-			label_ui(box,"เชื่อมต่อเซิร์ฟเวอร์ส่วนตัว",21)
-			server_url=entry(box,"ที่อยู่เซิร์ฟเวอร์ wss://")
-			form_login=entry(box,"บัญชีผู้เล่น")
+			label_ui(box,"ป่าศักดิ์สิทธิ์  •  โลกออนไลน์",22)
+			if ProjectSettings.get_setting("cross/disposable",false):
+				label_ui(box,"เซิร์ฟเวอร์ทดลอง • บัญชีและเซฟจะหายเมื่อระบบพักหรือรีสตาร์ต ใช้รหัสทดลองเท่านั้น",17,GOLD,true)
+			form_login=entry(box,"บัญชีผู้เล่น",account)
+			form_login.max_length=28
 			secret=entry(box,"รหัสผ่านอย่างน้อย 10 ตัว")
 			secret.secret=true
+			secret.max_length=128
+			secret.text_submitted.connect(func(_text):connect_online(false))
 			var h=row(box)
-			button(h,"เข้าสู่ระบบ",connect_online.bind(false),148,1)
-			button(h,"สมัครสมาชิก",connect_online.bind(true),142,2)
-			button(h,"กลับ",show_page.bind("login"))
+			login_controls=[button(h,"เข้าสู่ระบบ",connect_online.bind(false),160,1),button(h,"สมัครสมาชิก",connect_online.bind(true),155,2)]
+			login_controls.append(button(box,"ตั้งค่าภาพ",login_settings))
+			if studio_preview():login_controls.append(button(box,"กลับ",show_page.bind("login")))
+			label_ui(box,"ชื่อบัญชีใช้ A–Z, a–z, 0–9 หรือ _  จำนวน 3–28 ตัว\nใช้บัญชีเดียวกันบนมือถือและเว็บ",17,"b5cece",true)
 		"world":
 			label_ui(box,"เลือกเซิร์ฟเวอร์",25)
 			button(box,"ป่าศักดิ์สิทธิ์ • ออนไลน์" if online else "ป่าศักดิ์สิทธิ์ • ทดสอบในเครื่อง",show_page.bind("select"),0,1)
@@ -405,7 +395,7 @@ func show_page(key):
 			var h=row(box)
 			button(h,"ยืนยันสร้าง",create_hero.bind(txt),220,1)
 			button(h,"ย้อนกลับ",show_page.bind("select"),135)
-	if key in ["login","graphics","create"]: model_controls()
+	if key in ["login","auth","graphics","create"]: model_controls()
 	else:
 		var hint=label_ui(null,"ลากเพื่อหมุน  •  เลื่อนเพื่อซูม",18)
 		hint.add_theme_stylebox_override("normal",skin("1c1c1ccc"))
@@ -454,6 +444,7 @@ func choose_look(i,j):
 	show_page("create")
 
 func local_login():
+	if not studio_preview():return
 	account=form_login.text.strip_edges().left(28)
 	if not account: toast("กรอกชื่อโปรไฟล์");return
 	if not account in saved_profiles: saved_profiles.append(account)
@@ -479,15 +470,17 @@ func enter(id):
 	show_page("play")
 
 func logout():
-	if local_source:exit_test()
-	gm_book.clear()
 	if online:
 		if socket: socket.close()
 		socket=null
 		online=false
 		remote_active=false
 		p={}
-		load_local()
+		command_session=""
+		command_sequence=0
+		pending_ui=false
+		if studio_preview():load_local()
+		else:g=preload("res://scripts/core/game.gd").new()
 	else:
 		if p:
 			g.close_trade(p.id)
@@ -501,24 +494,48 @@ func logout():
 	show_page("login")
 
 func connect_online(register):
-	var url=server_url.text.strip_edges()
-	if not (url.begins_with("wss://") or url.begins_with("ws://127.0.0.1:")): toast("ต้องใช้ wss://");return
+	if socket or page!="auth":return
+	var url=realm_url()
+	if not url:toast("ยังไม่ได้เชื่อมเซิร์ฟเวอร์เกม");return
+	var check_name=RegEx.create_from_string("^[A-Za-z0-9_]{3,28}$")
+	if not check_name.search(form_login.text.strip_edges()) or secret.text.length()<10:
+		toast("ตรวจชื่อบัญชีและรหัสผ่านอีกครั้ง")
+		return
+	reply_ms=-1
+	connect_at=Time.get_ticks_msec()
 	socket=WebSocketPeer.new()
 	socket.inbound_buffer_size=2097152
 	socket.outbound_buffer_size=65536
 	if socket.connect_to_url(url)!=OK: socket=null;toast("เชื่อมต่อไม่ได้");return
 	account=form_login.text.strip_edges()
+	busy_login(true)
 	remote_active=false
 	online=true
 	set_meta("register",register)
 	toast("กำลังเชื่อมต่อ…")
 
+var command_session=""
+var command_sequence=0
 func send(data):
-	if socket and socket.get_ready_state()==WebSocketPeer.STATE_OPEN: socket.send_text(JSON.stringify(data))
+	if not socket or socket.get_ready_state()!=WebSocketPeer.STATE_OPEN:return
+	if data.op in ["register","login"]:
+		command_session=""
+		command_sequence=0
+		socket.send_text(JSON.stringify(data))
+		return
+	if not command_session:return
+	var frame=data.duplicate()
+	frame.session=command_session
+	frame.seq=command_sequence+1
+	if socket.send_text(JSON.stringify(frame))==OK:command_sequence+=1
 
 func net_poll():
 	if not socket: return
 	socket.poll()
+	if not command_session and Time.get_ticks_msec()-connect_at>18000:
+		logout()
+		toast("เชื่อมต่อเกินเวลา ลองอีกครั้ง")
+		return
 	if socket.get_ready_state()==WebSocketPeer.STATE_CLOSED:
 		var why=socket.get_close_reason()
 		logout()
@@ -534,11 +551,18 @@ func net_poll():
 		if not packet is Dictionary: continue
 		if "error" in packet: toast(packet.error);continue
 		if "lobby" in packet:
+			command_session=packet.get("session","")
+			if not command_session:
+				logout()
+				toast("โปรดอัปเดตเซิร์ฟเวอร์เกม")
+				return
 			g=preload("res://scripts/core/game.gd").new()
 			g.chars=packet.lobby
 			show_page("world")
 			continue
-		for k in ["chars","active","mobs","loot","events","groups","guilds","trades","stalls","chat","fort","gm","now"]:
+		if "echo" in packet:reply_ms=(Time.get_ticks_msec()-packet.echo+100000000)%100000000
+		if "tuning" in packet:preload("res://scripts/core/catalog.gd").tune(packet.tuning)
+		for k in ["chars","active","mobs","loot","events","groups","guilds","trades","stalls","chat","fort","now"]:
 			g.set(k,packet[k])
 		p=g.chars[packet.id]
 		if packet.get("board",{}):g.standings=packet.board
@@ -557,10 +581,6 @@ func action(op,a="",b=0,c=""):
 	var result=g.command(p,op,str(a),int(b),str(c))
 	if op=="league" and a=="board" and result==g.OK:g.standings=g.board_reply[p.id]
 	if result!=g.OK: toast(result)
-	elif op=="gm":
-		if a=="reset":p=g.chars[p.id]
-		if a=="item":toast("รับ "+d.items[c].name+" ×"+str(b))
-		elif a in ["try","try_set"]:toast("ทดลอง "+d.items[c].name+" แล้ว")
 	if op not in ["target","attack","skill","combo","walk","dash","auto_hit"]:
 		if op!="league" or a!="board":persist()
 		refresh_panel()

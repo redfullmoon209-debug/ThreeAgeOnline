@@ -1,4 +1,11 @@
-extends "res://scripts/social/community.gd"
+extends "res://scripts/core/game.gd"
+# Loaded only by the isolated Studio adapter and its regression tests.
+func command(p,op,a="",b=0,c=""):
+	if op!="gm":return super.command(p,op,a,b,c)
+	if not p.id in active or p.id in trades or p.id in stalls or not gm.get(p.id,false):return BAD
+	var result=admin(p,a,b,c)
+	chars[p.id].staff=true
+	return result
 
 func outfit(p,rare,plus,mode):
 	p.gear.clear()

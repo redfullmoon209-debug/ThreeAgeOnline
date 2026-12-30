@@ -28,6 +28,8 @@ var effects=[]
 var fx_pool=[]
 var sunlight
 var frame_keys={}
+var tick_fraction=-1.
+var render_delta=0.
 var active_map=-1
 var mounted=false
 var warp_label=Label3D.new()
@@ -101,7 +103,7 @@ func dress_hero(a,u,h,distant):
 	var style_job=u.job
 	var coat=u.gear.get("3",{})
 	if coat.get("trial",false) and d.items[coat.id].job>=0:style_job=d.items[coat.id].job
-	a.dress(u.id,"hero",u.look,palettes[style_job] if not u.gear.has("11") else "b44972",d.items[it.id].weapon if it else "",h,font,g.age(u),style_job,equipment(u),d.items[left.id].weapon if left else "",it.get("plus",0),-1,distant)
+	a.dress(u.id,"hero",u.look,palettes[style_job] if not u.gear.has("11") else "b44972",d.items[it.id].weapon if it else "",h,font,g.age(u),style_job,equipment(u),d.items[left.id].weapon if left else "",it.get("plus",0),-1,distant,u.gear.get("11",coat).get("id",""))
 
 func avatar(id,kind,pos,style,color,scale_value,caption,animation={},role=-1):
 	frame_keys[id]=true
@@ -114,7 +116,7 @@ func avatar(id,kind,pos,style,color,scale_value,caption,animation={},role=-1):
 		actor.rotation.y=atan2(-pos.x,-pos.y) if kind=="npc" else float(abs(hash(id))%628)*.01 if kind=="beast" else 0.0
 	var a=actors[id]
 	var dist=pos.distance_to(p.pos)
-	var near_cut=[12.,16.,19.][graphics.tier]
+	var near_cut=[8.,14.,19.][graphics.tier]
 	var distant=dist>(near_cut-3. if a.lod else near_cut) and id!=p.target
 	if kind=="hero" and animation.get("bot",false) and id!=p.target and dist>[5.,8.,12.][graphics.tier]:distant=true
 	if kind=="hero": dress_hero(a,animation,1.0,distant)
@@ -130,30 +132,38 @@ func avatar(id,kind,pos,style,color,scale_value,caption,animation={},role=-1):
 	a.marker.visible=p.target==id or id==p.get("guide","")
 	var old=Vector2(a.position.x,a.position.z)
 	var moving=pos.distance_to(old)>.018
-	var dt=minf(get_process_delta_time(),.1)
+	var dt=render_delta
 	var before=a.rotation.y
 	var casting=animation.get("anim_end",0)>g.now
 	var target=animation.get("anim_target","") if casting else animation.get("target","")
 	var aim=g.entity(target)
 	if aim and target!=id and (casting or not moving):
 		var delta=aim.pos-pos
-		if delta.length_squared()>.001: a.rotation.y=atan2(delta.x,delta.y)
-	elif moving: a.rotation.y=lerp_angle(a.rotation.y,atan2(pos.x-old.x,pos.y-old.y),minf(1,dt*14))
-	var turn=clampf(angle_difference(before,a.rotation.y)*4,-1,1)
+		if delta.length_squared()>.001: a.rotation.y=lerp_angle(before,atan2(delta.x,delta.y),1.-exp(-dt*(22. if casting else 12.)))
+	elif moving: a.rotation.y=lerp_angle(a.rotation.y,atan2(pos.x-old.x,pos.y-old.y),1.-exp(-dt*14.))
+	var turn=clampf(angle_difference(before,a.rotation.y)/maxf(.001,dt*15.),-1,1)
 	var point=terrain.point(pos)
 	var ride=kind=="hero" and animation.get("mount","")!=""
 	if ride: point.y+=maxf(.045,1.06-a.rig.get_bone_rest(0).origin.y)
-	a.position=a.position.lerp(point,1 if old.distance_to(pos)>4 else 1.-exp(-dt*22.))
+	a.place(point,g.now,tick_fraction if kind=="hero" and not distant else -1.,dt)
 	if kind=="beast" and str(style[0]).begins_with("mount"):
-		a.rotation.y=actors[animation.id].rotation.y
+		var rider=actors[animation.id]
+		a.rotation.y=rider.rotation.y
+		a.position.x=rider.position.x
+		a.position.z=rider.position.z
 	var fx={}
 	if casting:
 		var start=animation.get("anim_start",g.now-.09)
-		fx={"name":animation.get("anim","bite"),"time":g.now-start,"impact":animation.get("anim_hit",start+.12)-start,"hits":animation.get("anim_hits",1)}
+		fx={"stamp":start,"name":animation.get("anim","bite"),"time":g.now-start,"impact":animation.get("anim_hit",start+.12)-start,"hits":animation.get("anim_hits",1)}
+		# The local battle resolves a pending attack at the first 50 ms
+		# tick on or after anim_hit. Anticipate that tick before the swing
+		# instead of rewinding the sword when resolve() updates anim_hit.
+		if tick_fraction>=0. and a.wear:
+			fx.cut_at=fx.time+.05*ceilf((fx.impact-fx.time-.00001)/.05)
 	elif animation.get("warn",0)>g.now:
 		fx={"name":"warn","time":0,"impact":1.65,"hits":1}
 	a.idle_interval=.15 if distant and dist>27 and not moving else .08 if distant else 0.
-	a.animate(dt,moving,fx,animation.get("hit_at",0)+.15>g.now,animation.get("hp",1)<=0,animation.get("buff",{}).get("stun",0)>g.now,animation.get("walk",false),turn,ride)
+	fx=a.animate(dt,moving,fx,animation.get("hit_at",0)+.15>g.now,animation.get("hp",1)<=0,animation.get("buff",{}).get("stun",0)>g.now,animation.get("walk",false),turn,ride)
 	if kind=="hero" and fx and aim and target!=id and not animation.get("buff",{}).get("stun",0)>g.now:
 		launch(a,aim,fx,animation.get("anim_start",0))
 	elif is_instance_valid(a.projectile): a.projectile.queue_free()
@@ -180,7 +190,9 @@ func update_loot_icons():
 			loot_icons[k].queue_free()
 			loot_icons.erase(k)
 
-func render_field(dt):
+func render_field(dt,fraction=-1.):
+	tick_fraction=fraction
+	render_delta=minf(dt,.1)
 	if not p:
 		for icon in loot_icons.values(): icon.queue_free()
 		loot_icons.clear()
@@ -229,7 +241,7 @@ func render_field(dt):
 		if unit.map!=p.map:continue
 		if not unit.get("bot",false) or id==p.target:visible_ids.append(id)
 		elif unit.pos.distance_squared_to(p.pos)<1296:nearby_bots.append(id)
-	var cap=[12,24,48][graphics.tier]
+	var cap=[6,16,48][graphics.tier]
 	if nearby_bots.size()>cap:
 		nearby_bots.sort_custom(func(a,b):return g.chars[a].pos.distance_squared_to(p.pos)<g.chars[b].pos.distance_squared_to(p.pos))
 	visible_ids.append_array(nearby_bots.slice(0,cap))
@@ -258,6 +270,11 @@ func render_field(dt):
 	var near_mobs=g.mobs.values() if get("online") else g.around(p.map,p.pos,44 if p.map==0 else 26)
 	for t in near_mobs:
 		if t.map!=p.map or t.pos.distance_to(p.pos)>(44 if p.map==0 else 26) or (t.hp<=0 and t.get("hit_at",0)+.65<g.now): continue
+		# Reduce distant ambient detail on phones. Keep hostile, rare and
+		# selected creatures visible, including attack telegraphs and hunts.
+		if t.rank in [0,1] and t.id!=p.target and not t.has("grade") and not t.warn and not t.threat and t.hp==t.maxhp:
+			var radius=[21.,32.,44.][graphics.tier]+(2. if t.id in actors else 0.)
+			if t.pos.distance_squared_to(p.pos)>radius*radius:continue
 		var scale_value=.65 if t.rank<0 else [.64,.87,1.15,2.76,3.4,2.96][t.rank]
 		if p.map==0 and t.rank in [0,1]:scale_value*=1.48 if t.rank==0 else 1.3
 		var color=["b79072","f29859","eddfc3","9777b8","686db3","d26153"][t.element]
@@ -345,7 +362,7 @@ func launch(a,aim,fx,stamp):
 	if t>=1:
 		a.projectile.queue_free()
 		return
-	var origin=a.rig.to_global(a.rig.get_bone_global_pose(a.rig.find_bone("handR")).origin)
+	var origin=a.projectile_origin()
 	var end=terrain.point(aim.pos)+Vector3.UP*.84
 	a.projectile.position=origin.lerp(end,t)
 	if fx.name=="rain": a.projectile.position.y+=sin(PI*t)*2.6

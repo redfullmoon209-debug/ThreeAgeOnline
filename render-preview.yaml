@@ -1,0 +1,11 @@
+# Disposable playtest. No paid instance, disk, or database.
+services:
+  - type: web
+    name: threeage-players-preview
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: work/threeage-player-20261226
+    dockerfilePath: ./server/Player.Dockerfile
+    autoDeployTrigger: "off"
+    healthCheckPath: /healthz

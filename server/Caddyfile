@@ -1,3 +1,15 @@
 {$GAME_HOST} {
-  reverse_proxy realm:8765
+  handle /realm {
+    reverse_proxy realm:8765 {
+      header_up X-Game-Client {remote_host}
+    }
+  }
+  handle {
+    root * /srv
+    header X-Content-Type-Options nosniff
+    header Referrer-Policy no-referrer
+    header /index.html Cache-Control no-cache
+    encode zstd gzip
+    file_server
+  }
 }

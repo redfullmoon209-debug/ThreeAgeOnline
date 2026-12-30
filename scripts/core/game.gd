@@ -7,10 +7,7 @@ func command(p,op,a="",b=0,c=""):
 	if op=="league":return league_action(p,a,b,c)
 	if p.map==8 and op=="revive":return "ลานวอเกิดใหม่อัตโนมัติ"
 	if p.map==8 and op in ["guild","leave","accept","invite","kick","leader","side","job","warp","use"]:return "ออกจากลานวอก่อน"
-	if op=="gm":
-		var result=admin(p,a,b,c)
-		if gm.get(p.id,false):chars[p.id].staff=true
-		return result
+	if op=="gm": return BAD
 	if p.hp<=0:
 		if op!="revive": return BAD
 		warp(p,p.map if p.map<6 else 3)

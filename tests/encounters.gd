@@ -1,5 +1,5 @@
 extends SceneTree
-var g=preload("res://scripts/core/game.gd").new()
+var g=preload("res://scripts/gm/console.gd").new()
 var d=g.d
 var failures=0
 var cases=0
@@ -50,7 +50,7 @@ func _init():
 	g.defeated(p,boss)
 	check(p.gold>coins and u.gold>coins and p.gold>u.gold,"boss share")
 	check(abs(boss.ready-(bangkok_day*86400+46800+86400))<.1,"next day")
-	var copy=preload("res://scripts/core/game.gd").new()
+	var copy=preload("res://scripts/gm/console.gd").new()
 	copy.restore(bytes_to_var(var_to_bytes(g.snapshot())))
 	check(copy.mobs.world_0.hp==0 and copy.mobs.world_0.ready==boss.ready,"no replay on save")
 	var t=g.mobs.x00_0

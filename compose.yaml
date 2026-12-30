@@ -4,10 +4,9 @@ services:
       context: .
       dockerfile: server/Dockerfile
     environment:
-      ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:-https://redfullmoon209-debug.github.io}
-      GAME_REALM: ${GAME_REALM:-public}
-      GM_ACCOUNT: ${GM_ACCOUNT:-}
-      GAME_DB: /state/${GAME_REALM:-public}.sqlite
+      ALLOWED_ORIGIN: https://${GAME_HOST:?Provide the domain pointing to this host}
+      TRUST_CADDY: "1"
+      GAME_DB: /state/public.sqlite
     restart: unless-stopped
     volumes:
       - world:/state
@@ -16,6 +15,7 @@ services:
     environment:
       GAME_HOST: ${GAME_HOST:?Provide the domain pointing to this host}
     volumes:
+      - ./build/web:/srv:ro
       - ./server/Caddyfile:/etc/caddy/Caddyfile:ro
       - tls:/data
     ports:

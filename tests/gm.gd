@@ -1,5 +1,5 @@
 extends SceneTree
-var g=preload("res://scripts/core/game.gd").new()
+var g=preload("res://scripts/gm/console.gd").new()
 var p
 var bad=0
 var total=0

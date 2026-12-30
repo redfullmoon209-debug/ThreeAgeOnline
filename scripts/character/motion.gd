@@ -11,13 +11,35 @@ var phase=0.0
 var sprint=0.0
 var breath=0.0
 var recoil=0.0
+var pace=0.
+var heading=0.
+var cast_stamp=-INF
+var cast_time=0.
+var filtered=[]
+var smoothing_groups=[]
+var root_position=Vector3.ZERO
+var stroke
 
 func bind(skeleton,spawn):
 	rig=skeleton
 	index.clear()
-	for i in rig.get_bone_count(): index[rig.get_bone_name(i)]=i
+	filtered.clear()
+	smoothing_groups.clear()
+	for i in rig.get_bone_count():
+		var bone=rig.get_bone_name(i)
+		index[bone]=i
+		var group=0
+		if bone.begins_with("leg") or bone.begins_with("knee") or bone.begins_with("foot"):
+			group=1
+		elif bone.begins_with("arm") or bone.begins_with("elbow") or bone.begins_with("grip"):
+			group=2
+		smoothing_groups.append(group)
+	stroke=preload("res://scripts/character/sword_stroke.gd").new() if index.has("hairTip") else null
 	if spawn:
 		phase=0
+		pace=0.
+		heading=0.
+		cast_stamp=-INF
 		breath=clock
 		stride=0
 		sprint=0
@@ -25,6 +47,40 @@ func bind(skeleton,spawn):
 		entering=1.0
 		fall=0.0
 		ride=0.0
+
+# Advance continuously between replicated samples. The simulation still
+# owns impact times, damage, cooldowns and the start/end of each action.
+func visual_fx(fx,dt):
+	if not fx.has("stamp"):
+		cast_stamp=-INF
+		return fx
+	if cast_stamp!=fx.stamp:
+		cast_stamp=fx.stamp
+		cast_time=maxf(0.,fx.time)
+	else:
+		var predicted=cast_time+dt
+		cast_time=clampf(predicted,fx.time,fx.time+.05)
+	var result=fx.duplicate()
+	result.time=cast_time
+	return result
+
+# Filter local FK before retargeting, never lag the weapon mesh behind
+# the hand. A small amount of leg damping preserves heel strikes.
+func soften(dt):
+	var count=rig.get_bone_count()
+	var first=filtered.size()!=count
+	if first:filtered.resize(count)
+	var blend=[1.-exp(-dt*29.),1.-exp(-dt*47.),1.-exp(-dt*22.)]
+	for i in count:
+		var q=rig.get_bone_pose_rotation(i)
+		if not first:
+			var alpha=blend[smoothing_groups[i]]
+			q=filtered[i].slerp(q,alpha).normalized()
+			rig.set_bone_pose_rotation(i,q)
+		filtered[i]=q
+	var target=rig.get_bone_pose_position(0)
+	root_position=target if first else root_position.lerp(target,blend[0])
+	rig.set_bone_pose_position(0,root_position)
 
 func pose(key,x,y=0.0,z=0.0):
 	if index.has(key): rig.set_bone_pose_rotation(index[key],Quaternion.from_euler(Vector3(x,y,z)))
@@ -71,21 +127,21 @@ func locomotion(dt,hit,dead,stun,walk,turn,wp):
 	var height=rig.get_bone_rest(0).origin.y
 	var speed=clampf(1.02/height,.9,1.19)
 	var weight=stride*(1-ride)
-	sprint=move_toward(sprint,float(not walk),dt*5)
+	sprint=lerpf(sprint,float(not walk),1.-exp(-dt*10.))
 	phase=fposmod(phase+dt*speed*lerpf(.99,1.59,sprint)*maxf(.4,stride),1.0)
 	breath+=dt*(2.3+weight*1.14)
-	recoil=1.0 if hit else maxf(0,recoil-dt*6.1)
+	recoil=lerpf(recoil,float(hit),1.-exp(-dt*(30. if hit else 13.)))
 	var wind=sin(breath)
 	var swing=cos(TAU*phase)
 	var down=smoothstep(0,1,fall)
 	var recovering=sin(PI*down) if not dead else 0.0
 	var dizzy=sin(breath*4)*.17 if stun else 0.0
-	var lean=weight*lerpf(.052,.235,sprint)
+	var lean=weight*lerpf(.052,.174,sprint)
 	var twist=swing*weight*(.08+.09*sprint)
 	var swivel=turn*.21
 	var idle=(1-weight)*(1-ride)
 	var guard=.22 if wp else 0.0
-	var side=sin(phase*TAU)*.035*weight+idle*.013*sin(breath*.55)
+	var side=sin(phase*TAU)*.024*weight+idle*.013*sin(breath*.55)
 	var origin=Vector3(side,lerpf(height,.17,down),0)
 	rig.set_bone_pose_position(0,origin)
 	pose("hips",down*1.56,twist*.56,dizzy-weight*.052*turn)
@@ -125,7 +181,11 @@ func step(dt,move,fx,hit,dead,stun,walk,turn,mounted,beast,wp):
 	ride=move_toward(ride,float(mounted),dt*4.3)
 	fall=move_toward(fall,float(dead),dt*2.9)
 	entering=maxf(0,entering-4*dt)
-	stride=move_toward(stride,float(move and not stun and not dead),dt*8)
+	var moving=move and not stun and not dead
+	pace=move_toward(pace,float(moving),dt*(5.8 if moving else 6.0))
+	stride=smoothstep(0.,1.,pace)
+	heading=lerpf(heading,turn,1.-exp(-dt*13.))
+	turn=heading
 	clock+=dt*(2.4+stride*(4.1 if walk else 8.1))
 	var wave=sin(clock)
 	var cycle=wave*stride*(.39 if walk else .76)
@@ -156,11 +216,18 @@ func step(dt,move,fx,hit,dead,stun,walk,turn,mounted,beast,wp):
 			pose("elbow"+e,-.29-.35*stride-.42*ride)
 			pose("hand"+e,0,0)
 			pose("grip"+e,-.53,-.16 if k<0 else .16)
+	if stroke:
+		var blade=wp in ["ดาบใหญ่","ดาบคู่","ดาบ"]
+		var cancel=dead or stun or not blade or (fx and family(fx.name,wp) not in ["swing","heavy","combo","punch"])
+		stroke.advance(dt,fx,wp,cancel)
+		if stroke.active:
+			stroke.body(self)
+			return
 	if not fx or dead or stun: return
 	var b=beat(fx)
 	var a=b[0]
 	var t=b[1]
-	var alt=1 if b[2]%2==0 else -1
+	var alt=cos(PI*clampf((fx.time-fx.impact)/.1,0.,fx.hits-1.))
 	var mode=family(fx.name,wp)
 	var lift=-.67-1.01*t
 	var lean=.22*t
@@ -201,7 +268,7 @@ func step(dt,move,fx,hit,dead,stun,walk,turn,mounted,beast,wp):
 			twist=alt*(t*1.47-.83)
 			other=-1.54+.51*t
 			spread=.94
-			if mode=="spin": pose("hips",0,TAU*clampf(fx.time/maxf(.01,fx.impact),0,1))
+			if mode=="spin": pose("hips",0,TAU*smoothstep(0.,maxf(.01,fx.impact),fx.time))
 		"heavy":
 			lift=-2.97+t*1.85
 			other=lift+.14
@@ -238,6 +305,22 @@ func step(dt,move,fx,hit,dead,stun,walk,turn,mounted,beast,wp):
 		other=.76-.98*slash
 		reach=-.84+.74*t
 		wrist=1.29+.38*t
+	# Keep the shoulders within the reach of the two-handed and ranged
+	# poses. Lead the blade with the chest and counter-rotate the head.
+	if index.has("hairTip"):
+		var pass_through=smoothstep(.33*fx.impact,fx.impact+.066,fx.time)
+		if wp=="ดาบคู่":
+			twist=lerpf(-.31,.33,pass_through)-.43*smoothstep(fx.impact,fx.impact+.15,fx.time)*float(fx.hits>1)
+			lean=.14*t
+		elif wp=="ดาบใหญ่":
+			lean=lerpf(-.09,.17,pass_through)
+			twist=lerpf(-.28,.27,pass_through)
+		elif wp=="ธนู":
+			lean=.03
+			twist=-.43
+		elif wp in ["คทา","ไม้เท้า","ดาบ"]:
+			twist*=.55
+			lean*=.74
 	# Visual-only weight transfer; preserve skill impact timing.
 	if mode in ["swing","heavy","combo","punch","cast","heal","buff","shot"] and not mounted and not move:
 		var brace=clampf(a*(.55+.45*t),0.0,1.0)
@@ -260,7 +343,7 @@ func step(dt,move,fx,hit,dead,stun,walk,turn,mounted,beast,wp):
 	if mode=="shield":
 		pose("gripL",1.3*a,-1.11*a)
 		pose("elbowL",(-1.24+t*1.12)*a)
-	if wp in ["ธนู","หน้าไม้","ดาบใหญ่"] and not index.has("gripL") and a>.01:
+	if wp in ["ธนู","หน้าไม้","ดาบใหญ่"] and not index.has("gripL") and not index.has("hairTip") and a>.01:
 		var scale_body=.81 if height<.8 else .94 if height<1 else 1.02
 		var offset=-.239 if wp=="ธนู" else -.109
 		var anchor=rig.get_bone_global_pose(index.gripR)*Vector3(0,0,offset*scale_body)
@@ -272,10 +355,10 @@ func blend_pose(key,amount,x,y=0.0,z=0.0):
 	rig.set_bone_pose_rotation(i,rig.get_bone_pose_rotation(i).slerp(Quaternion.from_euler(Vector3(x,y,z)),amount))
 
 # Two-link solution in skeleton space keeps the second hand on a moving grip.
-func support_hand(anchor,blend):
-	var upper=index.armL
-	var lower=index.elbowL
-	var palm=index.handL
+func support_hand(anchor,blend,side="L"):
+	var upper=index["arm"+side]
+	var lower=index["elbow"+side]
+	var palm=index["hand"+side]
 	var start=rig.get_bone_global_pose(upper).origin
 	var end=rig.get_bone_global_pose(palm).origin.lerp(anchor,blend)
 	var dir=(end-start).normalized()
@@ -283,7 +366,7 @@ func support_hand(anchor,blend):
 	var v=rig.get_bone_rest(palm).origin
 	var length=clampf(start.distance_to(end),absf(u.length()-v.length())+.001,u.length()+v.length()-.001)
 	var mid=(length*length+u.length_squared()-v.length_squared())/(2*length)
-	var bend=Vector3(1,-1,0).slide(dir).normalized()
+	var bend=Vector3(1 if side=="L" else -1,-1,0).slide(dir).normalized()
 	var elbow=start+dir*mid+bend*sqrt(maxf(0,u.length_squared()-mid*mid))
 	var parent=rig.get_bone_global_pose(index.spine).basis
 	var rot=Quaternion(u.normalized(),(parent.inverse()*(elbow-start)).normalized())
