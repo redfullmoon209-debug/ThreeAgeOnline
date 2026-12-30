@@ -250,7 +250,7 @@ func step(dt,move,fx,hit,dead,stun,walk,turn,mounted,beast,wp):
 	if mode=="shield":
 		pose("gripL",1.3*a,-1.11*a)
 		pose("elbowL",(-1.24+t*1.12)*a)
-	if wp in ["ธนู","หน้าไม้","ดาบใหญ่"] and not index.has("gripL") and a>.01:
+	if wp in ["ธนู","หน้าไม้","ดาบใหญ่"] and not index.has("gripL") and not index.has("hairTip") and a>.01:
 		var scale_body=.81 if height<.8 else .94 if height<1 else 1.02
 		var offset=-.239 if wp=="ธนู" else -.109
 		var anchor=rig.get_bone_global_pose(index.gripR)*Vector3(0,0,offset*scale_body)
@@ -262,10 +262,10 @@ func blend_pose(key,amount,x,y=0.0,z=0.0):
 	rig.set_bone_pose_rotation(i,rig.get_bone_pose_rotation(i).slerp(Quaternion.from_euler(Vector3(x,y,z)),amount))
 
 # Two-link solution in skeleton space keeps the second hand on a moving grip.
-func support_hand(anchor,blend):
-	var upper=index.armL
-	var lower=index.elbowL
-	var palm=index.handL
+func support_hand(anchor,blend,side="L"):
+	var upper=index["arm"+side]
+	var lower=index["elbow"+side]
+	var palm=index["hand"+side]
 	var start=rig.get_bone_global_pose(upper).origin
 	var end=rig.get_bone_global_pose(palm).origin.lerp(anchor,blend)
 	var dir=(end-start).normalized()
@@ -273,7 +273,7 @@ func support_hand(anchor,blend):
 	var v=rig.get_bone_rest(palm).origin
 	var length=clampf(start.distance_to(end),absf(u.length()-v.length())+.001,u.length()+v.length()-.001)
 	var mid=(length*length+u.length_squared()-v.length_squared())/(2*length)
-	var bend=Vector3(1,-1,0).slide(dir).normalized()
+	var bend=Vector3(1 if side=="L" else -1,-1,0).slide(dir).normalized()
 	var elbow=start+dir*mid+bend*sqrt(maxf(0,u.length_squared()-mid*mid))
 	var parent=rig.get_bone_global_pose(index.spine).basis
 	var rot=Quaternion(u.normalized(),(parent.inverse()*(elbow-start)).normalized())

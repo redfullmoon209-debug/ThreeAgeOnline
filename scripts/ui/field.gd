@@ -101,7 +101,7 @@ func dress_hero(a,u,h,distant):
 	var style_job=u.job
 	var coat=u.gear.get("3",{})
 	if coat.get("trial",false) and d.items[coat.id].job>=0:style_job=d.items[coat.id].job
-	a.dress(u.id,"hero",u.look,palettes[style_job] if not u.gear.has("11") else "b44972",d.items[it.id].weapon if it else "",h,font,g.age(u),style_job,equipment(u),d.items[left.id].weapon if left else "",it.get("plus",0),-1,distant)
+	a.dress(u.id,"hero",u.look,palettes[style_job] if not u.gear.has("11") else "b44972",d.items[it.id].weapon if it else "",h,font,g.age(u),style_job,equipment(u),d.items[left.id].weapon if left else "",it.get("plus",0),-1,distant,u.gear.get("11",coat).get("id",""))
 
 func avatar(id,kind,pos,style,color,scale_value,caption,animation={},role=-1):
 	frame_keys[id]=true
@@ -345,7 +345,7 @@ func launch(a,aim,fx,stamp):
 	if t>=1:
 		a.projectile.queue_free()
 		return
-	var origin=a.rig.to_global(a.rig.get_bone_global_pose(a.rig.find_bone("handR")).origin)
+	var origin=a.projectile_origin()
 	var end=terrain.point(aim.pos)+Vector3.UP*.84
 	a.projectile.position=origin.lerp(end,t)
 	if fx.name=="rain": a.projectile.position.y+=sin(PI*t)*2.6
