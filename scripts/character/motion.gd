@@ -238,6 +238,16 @@ func step(dt,move,fx,hit,dead,stun,walk,turn,mounted,beast,wp):
 		other=.76-.98*slash
 		reach=-.84+.74*t
 		wrist=1.29+.38*t
+	# Visual-only weight transfer; preserve skill impact timing.
+	if mode in ["swing","heavy","combo","punch","cast","heal","buff","shot"] and not mounted and not move:
+		var brace=clampf(a*(.55+.45*t),0.0,1.0)
+		blend_pose("hips",brace,.06+.12*t,twist*.32)
+		blend_pose("legL",brace,-.19-.12*t,0,.07)
+		blend_pose("kneeL",brace,.28+.14*t)
+		blend_pose("footL",brace,-.15-.02*t)
+		blend_pose("legR",brace,-.09+.13*t,0,-.07)
+		blend_pose("kneeR",brace,.19+.09*t)
+		blend_pose("footR",brace,-.16-.18*t)
 	blend_pose("spine",a,lean,twist)
 	blend_pose("head",a,-lean*.47,-twist*.77)
 	blend_pose("armR",a,lift,angle,-spread)
