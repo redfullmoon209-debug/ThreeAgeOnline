@@ -23,6 +23,8 @@ var release=0.
 var poles={}
 var pole_alpha
 var shared
+var swing
+var lag
 
 func update(m,wear,fx,dt):
 	rig=m.rig
@@ -47,6 +49,16 @@ func update(m,wear,fx,dt):
 	alpha=1.-exp(-dt*(21.+11.*weight))
 	pole_alpha=1.-exp(-dt*23.)
 	shared=wear.heavy
+	swing=m.stroke if m.stroke and m.stroke.active else null
+	if swing:
+		# Compensate for the handle filter so the edge crosses the centre
+		# on the hit, not several frames later.
+		var rate=34.+19.*swing.reach
+		alpha=1.-exp(-dt*rate)
+		lag=dt*(1.-alpha)/maxf(alpha,.0001)
+		weight=swing.weight
+	elif fx and m.family(fx.name,"") in ["buff","heal"]:
+		weight=0.
 	if wear.heavy:
 		greatsword()
 	elif wear.bow:
@@ -68,17 +80,36 @@ func frame(key,centre,pitch,yaw,roll):
 func wrist(k):
 	return Vector3(.99*k,-.435,0.)*reach
 
-func limit(side,point):
+func limit(side,point,soft=0.):
 	var start=rig.get_bone_global_pose(ids["arm"+side]).origin
 	var radius=rig.get_bone_rest(ids["elbow"+side]).origin.length()+rig.get_bone_rest(ids["hand"+side]).origin.length()
-	return start+(point-start).limit_length(radius-.006*height)
+	var edge=radius-.006*height
+	var size=start.distance_to(point)
+	if size>edge-soft and soft>0.:
+		edge-=soft*exp(-(size-edge+soft)/soft)
+	return start+(point-start).limit_length(edge)
 
 func greatsword():
 	var guard=Vector3(-.033+.012*sway,.654+.008*breath+.009*bounce,.188+lean+.011*sway)
 	var arc=Vector3(lerpf(-.064,.045,cut),lerpf(.83,.66,cut),.171+.073*power+lean)
 	var pitch=lerpf(.91-.19*gait+.054*sway+.026*breath,lerpf(1.41,-.26,cut),weight)
 	var yaw=lerpf(-.74+.09*sway-.19*turn,lerpf(-.84,.44,cut),weight)
-	var line=frame("hilt",guard.lerp(arc,weight),pitch,yaw,.08-.18*cut*weight)
+	var roll=.08-.18*cut*weight
+	if swing:
+		var t=swing.age+lag-swing.impact
+		var span=clampf(swing.impact*.68,.139,.216)
+		var v=smoothstep(-span,span,t)
+		var lift=1.-smoothstep(.012,.168,absf(t))
+		var clear=smoothstep(.103,.307,t)
+		# High right chamber, extended centre, low left finish. Fold the
+		# grip in before raising it back into guard, clear of the target.
+		arc=Vector3(lerpf(-.145,.137,v),lerpf(.847,.59,v),.138+.119*lift+lean)
+		arc.y-=.027*lift
+		arc.z+=.055*clear
+		pitch=lerpf(.91-.19*gait+.054*sway+.026*breath,lerpf(.884,-.677,v)-.183*lift+.99*clear,weight)
+		yaw=lerpf(-.74+.09*sway-.19*turn,lerpf(-1.444,1.34,v)-root.basis.get_euler().y,weight)
+		roll=lerpf(.08,lerpf(.46,-.29,v),weight)
+	var line=frame("hilt",guard.lerp(arc,weight),pitch,yaw,roll)
 	var right=line.basis*Basis(Vector3.BACK,PI/2+.9)
 	var left=line.basis*Basis(Vector3.BACK,-PI/2-.56)
 	var r=right*wrist(-1)
@@ -87,8 +118,8 @@ func greatsword():
 	# separately. This preserves the gap between fists on a moving hilt.
 	var p=line.origin
 	for i in 4:
-		p=limit("R",p-r)+r
-		p=limit("L",p-l)+l
+		p=limit("R",p-r,.063 if i==0 else 0.)+r
+		p=limit("L",p-l,.063 if i==0 else 0.)+l
 	solve("R",p-r,right)
 	solve("L",p-l,left)
 
@@ -97,7 +128,7 @@ func blades(wear,fx,t,impact):
 		if not wear.grips.has(side):continue
 		var k=-1 if side=="R" else 1
 		if wear.grips[side].name=="shield":
-			var shield=frame("shield",Vector3(.17,.657+.012*bounce+.04*weight,.15+lean+.04*weight),.05,-.34-.35*weight,.04)
+			var shield=frame("shield",Vector3(.17+.059*weight,.657+.012*bounce+.051*weight,.15+lean-.079*weight),.05,-.34-.76*weight,.04)
 			var palm=shield.basis*Basis(Vector3.BACK,-PI/2)
 			solve("L",shield.origin-palm*wrist(1),palm)
 			continue
@@ -113,6 +144,34 @@ func blades(wear,fx,t,impact):
 		var arc=Vector3(k*lerpf(.197,.057,slash),lerpf(.767,.651,slash)+.026*hit,.166+.1*hit+lean)
 		var pitch=lerpf(.83-.28*gait+.16*pump+.03*breath,lerpf(1.08,-.22,slash),action)
 		var yaw=lerpf(k*(.37+.12*pump)-.14*turn,k*lerpf(1.03,-.48,slash),action)
+		if swing:
+			var stroke_time=swing.age+lag-swing.impact-delay
+			var span=clampf(swing.impact*.70,.128,.164)
+			var v=smoothstep(-span,span,stroke_time)
+			var clear=smoothstep(.104,.257,stroke_time)
+			var cross=1.-smoothstep(.01,.138,absf(stroke_time))
+			# The trailing hand stays high to clear the first cut. Single
+			# attacks keep it guarding. Two hits drive opposite diagonals.
+			action=swing.weight
+			if k>0:
+				action*=smoothstep(.015,swing.impact*.56+.102,swing.age)
+				if swing.hits==1:action*=.31
+			if swing.hits>2:
+				var reverse=smoothstep(.107,.293,stroke_time)
+				v-=reverse
+				clear*=1.-reverse
+				cross+=1.-smoothstep(.0,.084,absf(stroke_time-.2))
+			arc=Vector3(k*lerpf(.225,-.037,v),lerpf(.783,.55,v)+.066*float(k>0),.185+.117*cross+lean)
+			arc.x-=k*.069*cross
+			if k<0 and swing.twin and swing.hits>1:
+				var tuck=smoothstep(.011,.112,stroke_time)
+				arc+=Vector3(-.062,-.025,-.046)*tuck
+			arc.z+=.041*clear
+			pitch=lerpf(.83-.28*gait+.16*pump+.03*breath,lerpf(.66,-.62,v)-.12*cross+1.04*clear,action)
+			yaw=lerpf(k*(.37+.12*pump)-.14*turn,k*lerpf(1.508,-1.24,v)-root.basis.get_euler().y,action)
+			# The second diagonal starts across the lead shoulder. Turn the
+			# edge in so it intersects the same centre despite the step.
+			if k>0:yaw-=.243*action
 		var line=frame(side,idle.lerp(arc,action),pitch,yaw,k*(.04+.2*action))
 		var palm=line.basis*Basis(Vector3.BACK,-k*(PI/2+.83))
 		solve(side,line.origin-palm*wrist(k),palm)

@@ -18,6 +18,7 @@ var cast_time=0.
 var filtered=[]
 var smoothing_groups=[]
 var root_position=Vector3.ZERO
+var stroke
 
 func bind(skeleton,spawn):
 	rig=skeleton
@@ -33,6 +34,7 @@ func bind(skeleton,spawn):
 		elif bone.begins_with("arm") or bone.begins_with("elbow") or bone.begins_with("grip"):
 			group=2
 		smoothing_groups.append(group)
+	stroke=preload("res://scripts/character/sword_stroke.gd").new() if index.has("hairTip") else null
 	if spawn:
 		phase=0
 		pace=0.
@@ -213,6 +215,13 @@ func step(dt,move,fx,hit,dead,stun,walk,turn,mounted,beast,wp):
 			pose("elbow"+e,-.29-.35*stride-.42*ride)
 			pose("hand"+e,0,0)
 			pose("grip"+e,-.53,-.16 if k<0 else .16)
+	if stroke:
+		var blade=wp in ["ดาบใหญ่","ดาบคู่","ดาบ"]
+		var cancel=dead or stun or not blade or (fx and family(fx.name,wp) not in ["swing","heavy","combo","punch"])
+		stroke.advance(dt,fx,wp,cancel)
+		if stroke.active:
+			stroke.body(self)
+			return
 	if not fx or dead or stun: return
 	var b=beat(fx)
 	var a=b[0]

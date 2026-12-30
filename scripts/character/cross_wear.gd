@@ -5,6 +5,7 @@ const TYPES={"ดาบใหญ่":"greatsword","ดาบคู่":"twin","�
 const SLOTS={"Boots":3,"Knee_L":3,"Knee_R":3,"Arm_R":2,"Arm_L":2,"Glove_R":2,"Glove_L":2}
 var driver=preload("res://scripts/character/cross_grip.gd").new()
 var trail=0.
+var ribbons={}
 var parts={}
 var grips={}
 var nodes=[]
@@ -18,6 +19,7 @@ func clear():
 	for n in nodes:
 		n.free()
 	nodes.clear()
+	ribbons.clear()
 	parts.clear()
 	grips.clear()
 	hair=null
@@ -124,6 +126,20 @@ func follow(motion,fx,dead,stun,dt=0.):
 			var grip=rig.get_bone_pose_rotation(ids.gripR) if side=="R" else Quaternion.IDENTITY
 			grips[side].quaternion=corr.inverse()*grip
 	if grips:driver.update(motion,self,action,dt)
+	if motion.stroke and motion.stroke.active:
+		for side in grips:
+			if side in ribbons or grips[side].name not in ["greatsword","twin","sword"]:continue
+			var ribbon=preload("res://scripts/character/blade_trail.gd").new()
+			ribbon.setup(grips[side],side)
+			rig.add_child(ribbon)
+			nodes.append(ribbon)
+			ribbons[side]=ribbon
+	for side in ribbons:
+		if not motion.stroke or not motion.stroke.active:
+			ribbons[side].reset()
+			continue
+		var held=rig.get_bone_global_pose(ids["hand"+side])*grips[side].transform
+		ribbons[side].follow(motion.stroke,held,dt)
 	trail=lerpf(trail,weight,1.-exp(-dt*12.))
 	if hair:
 		var swing=sin(motion.clock*1.35-.45)*(.08+.29*motion.stride)+motion.recoil*.19+.15*trail

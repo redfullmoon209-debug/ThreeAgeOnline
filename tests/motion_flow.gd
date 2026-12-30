@@ -55,6 +55,57 @@ func sample(sex,row,fps):
 	a.free()
 	return track
 
+# Speed limits alone can reward a short poke. Check both sides of the
+# target, impact height, the lead foot and the complete recovery as well.
+func check_cut(sex,row,impact):
+	var a=Actor.new()
+	root.add_child(a)
+	a.dress("sweep","hero",[sex,0,0,0,0,0],"645976",row[0],1.,null,2,0,[3,3,3,3],"โล่" if row[0]=="ดาบ" else "")
+	var sk=a.rig
+	var low=INF
+	var high=-INF
+	var point
+	var next_point
+	var step=0.
+	var turn_min=INF
+	var turn_max=-INF
+	var drawn=false
+	var fps=120.
+	for i in 60:a.animate(1./fps,false,{},false)
+	for i in 130:
+		var t=i/fps
+		var gap=t-impact
+		var fx={}
+		if gap<.22+.1*(row[2]-1):
+			fx={"time":t,"impact":impact,"name":row[1],"hits":row[2]}
+		a.animate(1./fps,false,fx,false)
+		var prop=a.wear.grips.R
+		var hand=sk.get_bone_global_pose(sk.find_bone("handR"))
+		var end=prop.mesh.get_aabb().end
+		var tip=hand*prop.transform*(Vector3(0,0,end.z) if row[0]=="ดาบ" else Vector3(0,end.y,0))
+		var turn=sk.get_bone_global_pose(sk.find_bone("spine")).basis.get_euler().y
+		if gap<0.:
+			low=minf(low,tip.x)
+			turn_min=minf(turn_min,turn)
+		elif gap<.155:
+			high=maxf(high,tip.x)
+			turn_max=maxf(turn_max,turn)
+		if absf(gap)<.5/fps:
+			point=tip
+			step=sk.get_bone_global_pose(sk.find_bone("footL")).origin.z
+			drawn=a.wear.ribbons.R.visible
+		if row[0]=="ดาบคู่" and absf(gap-.1)<.5/fps:
+			var left=sk.get_bone_global_pose(sk.find_bone("handL"))
+			next_point=left*a.wear.grips.L.transform*Vector3(0,end.y,0)
+	var label=str(sex," ",row[0]," ",impact)
+	print("Stroke ",label," cross=",snappedf(high-low,.01)," contact=",point," second=",next_point," lead=",snappedf(step,.01))
+	expect(low<-.65 and high>.43 and high-low>1.45,label+" sweep")
+	expect(absf(point.x)<.16 and point.y>.72 and point.y<1.36 and point.z>1.1,label+" centre")
+	if row[0]=="ดาบคู่":expect(absf(next_point.x)<.20 and next_point.z>1.,label+" second hit")
+	expect(step>.27 and turn_max-turn_min>.74,label+" footwork and shoulder turn")
+	expect(drawn and not a.wear.ribbons.R.visible and not a.motion.stroke.active,label+" edge trail and recovery")
+	a.free()
+
 func check_interpolation(a):
 	for rate in [30,60,120]:
 		a.sample_time=-INF
@@ -103,6 +154,8 @@ func run():
 		if Actor.CrossKit.for_actor("hero",2,false,sex).is_empty():continue
 		packs+=1
 		for row in CASES:
+			if row[0] in ["ดาบใหญ่","ดาบคู่","ดาบ"]:
+				for impact in [.21,.37]:check_cut(sex,row,impact)
 			var path=sample(sex,row,60)
 			for rate in [30,120]:
 				var track=sample(sex,row,rate)

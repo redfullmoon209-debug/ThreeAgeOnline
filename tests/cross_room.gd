@@ -17,15 +17,23 @@ var cut=0
 var item=0
 var step=0
 var queued=false
+var repeat_cut=false
+var wait_for_cut=.55
 var outfit=true
 var boots=true
 var attack=-1.0
+const REPEAT=.775
 var auto_rotate=false
 var close_up=false
 var yaw=-.42
 var drag=false
 
 func _ready():
+	var demo_args=OS.get_cmdline_user_args()
+	if "--cut-loop" in demo_args and not get_tree().has_meta("kit_state"):
+		repeat_cut=true
+		item=1 if "--twin" in demo_args else 0
+		yaw=-.65
 	add_child(actor)
 	add_child(camera)
 	add_child(ui)
@@ -91,11 +99,20 @@ func layout():
 	var area=Vector2(grid.position.x,sz.y) if wide else Vector2(sz.x,grid.position.y-65)
 	var center=area*.5+Vector2(0,0 if wide else 65)
 	var height=actor.model.mesh.get_aabb().end.y
-	var view=maxf((height+.67 if not close_up else .92)/maxf(1,area.y),(.99 if close_up else 2.2)/maxf(1,area.x))
+	# Fit the full diagonal, including the blade at its widest point.
+	var sword=actor.wear and item in [0,1,4]
+	var span=3.55 if sword and item==0 else 3.05 if sword else 2.2
+	var view=maxf((height+(.88 if sword else .67) if not close_up else .92)/maxf(1,area.y),(.99 if close_up else span)/maxf(1,area.x))
 	camera.size=view*sz.y
-	camera.position=Vector3((sz.x*.5-center.x)*view,height*(.82 if close_up else .54)+(center.y-sz.y*.5)*view,5)
+	camera.position=Vector3((sz.x*.5-center.x)*view,height*(.82 if close_up else .632 if sword else .54)+(center.y-sz.y*.5)*view,5)
 
 func select(i):
+	if repeat_cut:
+		repeat_cut=false
+		buttons[5].text="โจมตี"
+		if i==5:
+			refresh()
+			return
 	match i:
 		0:sex=1-sex
 		1:age=(age+1)%3
@@ -103,7 +120,7 @@ func select(i):
 		3:item=(item+1)%TOOLS.size()
 		4:step=(step+1)%3
 		5:
-			if attack<0. or attack>=.67:attack=0.
+			if attack<0. or attack>=REPEAT:attack=0.
 			else:queued=true
 			return
 		6:outfit=not outfit
@@ -116,6 +133,7 @@ func select(i):
 			close_up=false
 			step=0
 			attack=-1.
+			if actor.motion.stroke:actor.motion.stroke.active=false
 		11:
 			get_tree().change_scene_to_file("res://scenes/main.tscn")
 			return
@@ -132,6 +150,9 @@ func refresh():
 	if actor.wear and actor.wear.hair:name_hair="มัดสูง" if actor.wear.hair.name=="ponytail" else "ปัดข้าง"
 	if not actor.wear:name_hair=str(look[1]+1)
 	var labels=[["ชาย","หญิง"][sex],["เด็ก","เด็กโต","ผู้ใหญ่"][age],"ผม · "+name_hair,["ดาบใหญ่","ดาบคู่","ธนู","คทา","ดาบกับโล่","มือเปล่า"][item],["ยืน","เดิน","วิ่ง"][step],"โจมตี","ถอดชุด" if outfit else "ใส่ชุด","ถอดรองเท้า" if boots else "ใส่รองเท้า","หยุดหมุน" if auto_rotate else "หมุนรอบตัว","เต็มตัว" if close_up else "ดูใกล้","คืนมุมกล้อง","หน้าเกม"]
+	if repeat_cut:
+		labels[5]="หยุดเล่นวน"
+		info.text="เล่นท่าฟันวน  ·  ลากเพื่อหมุนมุมกล้อง"
 	for i in buttons.size():buttons[i].text=labels[i]
 	info.text=("Cross Form 2" if actor.wear else "ร่างเดิม")+"   ·   แตะเพื่อเปลี่ยน   ·   ลากเพื่อหมุน"
 	layout()
@@ -146,10 +167,15 @@ func _process(delta):
 	if auto_rotate:yaw+=delta*.62
 	actor.rotation.y=yaw
 	var fx={}
+	if repeat_cut:
+		wait_for_cut-=delta
+		if wait_for_cut<=0.:
+			attack=0.
+			wait_for_cut=1.37
 	if attack>=0.:
 		attack+=delta
-		if queued and attack>=.67:
-			attack-=.67
+		if queued and attack>=REPEAT:
+			attack-=REPEAT
 			queued=false
 		fx={"time":attack,"impact":.37,"name":HIT[item],"hits":2 if item==1 else 1}
 		if attack>.8:attack=-1.

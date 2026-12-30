@@ -155,6 +155,11 @@ func avatar(id,kind,pos,style,color,scale_value,caption,animation={},role=-1):
 	if casting:
 		var start=animation.get("anim_start",g.now-.09)
 		fx={"stamp":start,"name":animation.get("anim","bite"),"time":g.now-start,"impact":animation.get("anim_hit",start+.12)-start,"hits":animation.get("anim_hits",1)}
+		# The local battle resolves a pending attack at the first 50 ms
+		# tick on or after anim_hit. Anticipate that tick before the swing
+		# instead of rewinding the sword when resolve() updates anim_hit.
+		if tick_fraction>=0. and a.wear:
+			fx.cut_at=fx.time+.05*ceilf((fx.impact-fx.time-.00001)/.05)
 	elif animation.get("warn",0)>g.now:
 		fx={"name":"warn","time":0,"impact":1.65,"hits":1}
 	a.idle_interval=.15 if distant and dist>27 and not moving else .08 if distant else 0.
