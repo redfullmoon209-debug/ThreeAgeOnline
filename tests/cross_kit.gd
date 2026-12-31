@@ -45,7 +45,7 @@ func run():
 		if kit.is_empty():continue
 		expect(kit.id.ends_with(FileAccess.get_sha256(path)),"full kit identity")
 		print("Active kit ",shape," ",kit.first," ",kit.id)
-		expect(a.model.mesh==kit.mesh and a.rig.get_bone_count()==18,"one body")
+		expect(a.model.mesh==kit.mesh and a.rig.get_bone_count()==(39 if kit.fitted else 18),"one body")
 		var original=a.rig.get_child_count()
 		expect(Kit.for_actor("hero",2,false,sex,"../other").mesh==kit.mesh,"reject path")
 		if "--variant" in OS.get_cmdline_user_args():
@@ -55,6 +55,21 @@ func run():
 			hero.gear.erase("11")
 			field.dress_hero(a,hero,1.,false)
 			expect(a.model.mesh==kit.mesh,"fallback after fashion")
+		if kit.fitted and FileAccess.file_exists(path.replace(".bin","_a6_60_n1.bin")):
+			var iron=Kit.for_actor("hero",2,false,sex,"a6_60_n1")
+			expect(iron.id!=kit.id,"distinct IronMane set")
+			hero.gear["3"]={"id":"a6_60_n1"}
+			field.dress_hero(a,hero,1.,false)
+			expect(a.model.mesh==kit.mesh and a.wear.parts.Chest.mesh==iron.shapes.Chest.mesh and a.wear.parts.has("Shoulder_R"),"IronMane chest")
+			expect(a.wear.parts.Glove_R.mesh==kit.shapes.Glove_R.mesh,"independent gloves")
+			hero.gear["4"]={"id":"a6_60_n2"}
+			hero.gear["5"]={"id":"a6_60_n3"}
+			hero.gear["3"]={"id":"a0_1_n1"}
+			field.dress_hero(a,hero,1.,false)
+			expect(a.wear.parts.Glove_R.mesh==iron.shapes.Glove_R.mesh and a.wear.parts.Boots.mesh==iron.shapes.Boots.mesh and not a.wear.parts.has("Shoulder_R"),"arm and leg swap")
+			hero.gear["4"]={"id":"a0_1_n2"}
+			hero.gear["5"]={"id":"a0_1_n3"}
+			field.dress_hero(a,hero,1.,false)
 		var seen={}
 		for cut in 4:
 			hero.look[1]=cut
@@ -100,7 +115,8 @@ func run():
 		expect(a.wear.grips.is_empty() and a.model.mesh==kit.mesh and a.rig.get_child_count()==original,"clear and reuse")
 		hero.gear.erase("3")
 		field.dress_hero(a,hero,1.,false)
-		expect(not a.wear.parts.has("Chest") and not a.wear.parts.has("Bottom"),"suit hidden")
+		if kit.fitted:expect(a.wear.parts.Chest.mesh==kit.shapes.Chest.mesh and a.wear.parts.has("Bottom"),"no gaps")
+		else:expect(not a.wear.parts.has("Chest") and not a.wear.parts.has("Bottom"),"suit hidden")
 		hero.gear["3"]={"id":"a0_1_n1"}
 		a.dress("beast","beast",["hare",0],"ffffff","",1.,null)
 		expect(a.wear==null and a.rig.get_child_count()==1,"pool reset")

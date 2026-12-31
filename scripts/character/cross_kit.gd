@@ -4,6 +4,8 @@ extends RefCounted
 const DEFAULT_HAIR=["swept","ponytail"]
 const SLOTS=["body","swept","ponytail","greatsword","twin","staff","bow"]
 const BONES=["hips","spine","head","armR","elbowR","handR","armL","elbowL","handL","legR","kneeR","footR","legL","kneeL","footL","mantle","gripR","hairTip"]
+const FINGERS=["gripL","Index1R","Index2R","Middle1R","Middle2R","Ring1R","Ring2R","Little1R","Little2R","Thumb1R","Thumb2R","Index1L","Index2L","Middle1L","Middle2L","Ring1L","Ring2L","Little1L","Little2L","Thumb1L","Thumb2L"]
+const GROUPS=[["Chest","Bottom","Collar","Shoulder_R","Shoulder_L"],["Arm_R","Arm_L","Glove_R","Glove_L"],["Boots","Knee_R","Knee_L"]]
 const PARTS=["Body","Chest","Bottom","Boots","Shoulder_R","Shoulder_L","Glove_R","Glove_L","Collar","Arm_R","Arm_L","Knee_R","Knee_L"]
 const MAX_FILE=48*1024*1024
 static var packs={}
@@ -24,6 +26,11 @@ static func read_kit(key,shape):
 static func for_actor(kind,age,distant,sex,suit=""):
 	if kind!="hero" or age!=2 or distant or not sex in [0,1]:return {}
 	var shape="female" if sex==1 else "male"
+	if suit is Array and suit.size()==3:
+		var base=for_actor(kind,age,distant,sex)
+		if not base.get("fitted",false):
+			return for_actor(kind,age,distant,sex,suit[0])
+		return compose(base,sex,suit)
 	if suit is String and not suit.is_empty() and suit.length()<=64 and suit.replace("-","_").is_valid_ascii_identifier():
 		var key=shape+"_"+suit
 		if variants.has(key):
@@ -41,6 +48,33 @@ static func for_actor(kind,age,distant,sex,suit=""):
 			absent[key]=true
 	if not packs.has(shape):packs[shape]=read_kit(shape,shape)
 	return packs[shape]
+
+# Keep the original body, rig, hair and weapons. A fitted set covers
+# otherwise open spans, so a removed item restores only its starter group.
+static func compose(base,sex,ids):
+	var result=base
+	for group in GROUPS.size():
+		var id=ids[group]
+		if not id is String or id.is_empty() or id.begins_with("a0_1_n"):continue
+		var pieces=id.split("_")
+		if pieces.size()>=3 and pieces[0].begins_with("a") and pieces[2]=="n"+str(group+1):
+			id=pieces[0]+"_"+pieces[1]+"_n1"
+		var alt=for_actor("hero",2,false,sex,id)
+		if not alt.get("fitted",false) or alt.id==base.id or alt.names!=base.names or alt.parents!=base.parents:continue
+		var matches=true
+		for j in base.rest.size():
+			if not base.rest[j].is_equal_approx(alt.rest[j]):matches=false
+		if not matches:continue
+		if result.id==base.id:
+			if not base.has("fists"):base.fists={}
+			result=base.duplicate()
+			result.shapes=base.shapes.duplicate()
+		for part in GROUPS[group]:
+			if alt.shapes.has(part):result.shapes[part]=alt.shapes[part]
+			else:result.shapes.erase(part)
+		result.id+="/"+str(group)+":"+alt.id.right(64)
+		result.source_model=result.id
+	return result
 
 static func is_custom_hair(slot):
 	return slot is String and slot.begins_with("hair-") and slot.length()<=32 and slot.trim_prefix("hair-").replace("-","_").is_valid_ascii_identifier()
@@ -90,6 +124,7 @@ static func decode(buf,shape):
 		if meta.get("provider")!="cross-form-v2" or meta.get("low")!=info.get("low"):return {}
 		if slot=="body":
 			if meta.get("role")!="main" or meta.get("shape")!=shape:return {}
+			pack.fitted=meta.get("fitVersion",0)==1
 		else:
 			var style=slot.trim_prefix("hair-") if is_custom_hair(slot) else slot
 			if meta.get("master")!=master or meta.get("style")!=style or meta.get("role")!=("hair" if is_hair(slot) else "weapon"):return {}
@@ -105,6 +140,9 @@ static func decode(buf,shape):
 		var valid=extract(scene,slot,pack)
 		scene.free()
 		if not valid:return {}
+	if pack.fitted:
+		for part in PARTS:
+			if not part.begins_with("Shoulder_") and not pack.shapes.has(part):return {}
 	return pack
 
 # Godot sorts glTF bones depth-first. Keep its bind indices and verify every
@@ -114,8 +152,9 @@ static func extract(scene,slot,pack):
 	var meshes=scene.find_children("*","MeshInstance3D",true,false)
 	var skinned=slot=="body" or is_hair(slot)
 	if meshes.is_empty() or (slot!="body" and meshes.size()!=1):return false
+	var allowed=BONES+FINGERS if slot=="body" and pack.fitted else BONES
 	if skinned:
-		if skins.size()!=1 or skins[0].get_bone_count()!=BONES.size():return false
+		if skins.size()!=1 or skins[0].get_bone_count()!=allowed.size():return false
 		var sk=skins[0]
 		var names=[]
 		var parents=[]
@@ -123,7 +162,7 @@ static func extract(scene,slot,pack):
 		for i in sk.get_bone_count():
 			var key=String(sk.get_bone_name(i))
 			var t=sk.get_bone_global_rest(i)
-			if not key in BONES or not t.basis.is_equal_approx(Basis.IDENTITY) or not t.origin.is_finite():return false
+			if not key in allowed or key in names or not t.basis.is_equal_approx(Basis.IDENTITY) or not t.origin.is_finite():return false
 			names.append(key)
 			parents.append(sk.get_bone_parent(i))
 			rest.append(t.origin)
@@ -133,13 +172,25 @@ static func extract(scene,slot,pack):
 			pack.parents=parents
 			pack.rest=rest
 		else:
-			if names!=pack.names or parents!=pack.parents:return false
+			# glTF bind order differs when the body also has finger bones.
 			for i in names.size():
-				if not rest[i].is_equal_approx(pack.rest[i]):return false
+				var target=pack.names.find(names[i])
+				if target<0 or not rest[i].is_equal_approx(pack.rest[target]):return false
+				var parent=pack.names.find(names[parents[i]]) if parents[i]>=0 else -1
+				if pack.parents[target]!=parent:return false
 	elif not skins.is_empty():return false
 	for m in meshes:
 		if not m.mesh or m.mesh.get_surface_count()!=1 or not m.transform.is_equal_approx(Transform3D.IDENTITY):return false
-		if skinned and (not m.skin or m.skin.get_bind_count()!=BONES.size()):return false
+		if skinned and (not m.skin or m.skin.get_bind_count()!=allowed.size()):return false
+		if skinned and slot!="body":
+			for i in m.skin.get_bind_count():
+				var index=m.skin.get_bind_bone(i)
+				var name=String(m.skin.get_bind_name(i))
+				if name.is_empty():
+					if index<0 or index>=allowed.size():return false
+					name=String(skins[0].get_bone_name(index))
+				if not name in BONES:return false
+				m.skin.set_bind_bone(i,pack.names.find(name))
 		var key=String(m.name) if slot=="body" else slot
 		if slot=="body" and not key in PARTS:return false
 		if slot!="body" and String(m.name)!=("hair" if skinned else "weapon"):return false

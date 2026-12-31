@@ -77,9 +77,9 @@ func equip(rig,kit,look,gear,wp,off,plus,job,dye):
 		if key in ["Body","greatsword","twin","staff","bow"] or Kit.is_hair(key):continue
 		# Current game item 3 is a suit. Its chest and lower meshes stay separate.
 		var state=gear[SLOTS.get(key,1)]
-		if state==0:continue
+		if state==0 and not kit.get("fitted",false):continue
 		var mesh=piece(rig,key,kit.shapes[key])
-		if state in [1,2]:
+		if state in [1,2] and not kit.get("fitted",false):
 			tint(mesh,Color.WHITE.lerp(Color(dye),.25 if state==1 else .49))
 	var cut=int(look[1])
 	if cut!=3:

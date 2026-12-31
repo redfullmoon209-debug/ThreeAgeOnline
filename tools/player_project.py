@@ -15,7 +15,9 @@ TYPES={
     "data": {".json"},
 }
 
-def assemble(output,endpoint="",disposable=False):
+def assemble(output,endpoint="",disposable=False,studio_preview=False):
+    if studio_preview and (endpoint or disposable):
+        raise ValueError("A local Studio preview cannot target a realm")
     if endpoint and not re.fullmatch(r"wss://[A-Za-z0-9.-]+(?::[0-9]{1,5})?/realm",endpoint):
         raise ValueError("Expected wss://host/realm")
     output=Path(output).resolve()
@@ -46,6 +48,17 @@ def assemble(output,endpoint="",disposable=False):
                     body=re.sub(r"(?m)^\s*(?:qa=JavaScriptBridge|if qa: observe).*?$","",body)
                 if rel.as_posix()=="scripts/ui/shell.gd":
                     body=body[:body.index('func studio_preview():')]+'func studio_preview():\n\treturn false\n\n'+body[body.index('func realm_url():'):]
+                    if studio_preview:
+                        # Exercise the existing offline profile on the private test site.
+                        # Never set an account's age, change its stats or connect to a realm.
+                        body=body.replace("func studio_preview():\n\treturn false","func studio_preview():\n\treturn true")
+                        body=body.replace('preview_age=0','preview_age=2')
+                        body=body.replace('\t\t\tbutton(box,"เข้าสู่ระบบออนไลน์",show_page.bind("auth"),0,2)',
+                                          '\t\t\tlabel_ui(box,"ทดสอบโมเดลผู้ใหญ่ • เล่นในเครื่อง",17)')
+                if studio_preview and rel.as_posix()=="scripts/ui/field.gd":
+                    body=body.replace("var preview_age=0","var preview_age=2")
+                    body=body.replace("h,font,g.age(u),style_job",
+                                      "h,font,2 if (p and u.id==p.id) or u==preview_user else g.age(u),style_job")
                 if re.search(r'test_gm|gm_catalog|GM_ACCOUNT|scripts/gm/|res://server/|func admin\(|threeAgeQA|CROSS_TICKET|BRIDGE_KEY',body):
                     raise ValueError(f"Development source in player {rel}")
                 target.write_text(body)
@@ -56,5 +69,6 @@ if __name__=="__main__":
     parser.add_argument("destination")
     parser.add_argument("--endpoint",default="",help="Native WSS endpoint. Web uses same-origin HTTPS.")
     parser.add_argument("--disposable",action="store_true")
+    parser.add_argument("--studio-preview",action="store_true",help="Private offline character acceptance build only")
     args=parser.parse_args()
-    assemble(args.destination,args.endpoint,args.disposable)
+    assemble(args.destination,args.endpoint,args.disposable,args.studio_preview)

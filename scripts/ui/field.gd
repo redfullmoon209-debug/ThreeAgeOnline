@@ -103,7 +103,10 @@ func dress_hero(a,u,h,distant):
 	var style_job=u.job
 	var coat=u.gear.get("3",{})
 	if coat.get("trial",false) and d.items[coat.id].job>=0:style_job=d.items[coat.id].job
-	a.dress(u.id,"hero",u.look,palettes[style_job] if not u.gear.has("11") else "b44972",d.items[it.id].weapon if it else "",h,font,g.age(u),style_job,equipment(u),d.items[left.id].weapon if left else "",it.get("plus",0),-1,distant,u.gear.get("11",coat).get("id",""))
+	var outfit=[]
+	for slot in [3,4,5]:
+		outfit.append(u.gear.get(str(slot+8),u.gear.get(str(slot),{})).get("id",""))
+	a.dress(u.id,"hero",u.look,palettes[style_job] if not u.gear.has("11") else "b44972",d.items[it.id].weapon if it else "",h,font,g.age(u),style_job,equipment(u),d.items[left.id].weapon if left else "",it.get("plus",0),-1,distant,outfit)
 
 func avatar(id,kind,pos,style,color,scale_value,caption,animation={},role=-1):
 	frame_keys[id]=true
