@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 const hash=b=>createHash('sha256').update(b).digest('hex')
 // Reviewed source revisions for the 24-table catalog. Keep the older
 // release available for verified rollback, never accept an arbitrary ref.
-const origins=new Set(['0071e758f88ef143295b380ba188f4ffc6b8799f','d62b6ef7e734b85a24e528f7831757206ce77399'])
+const origins=new Set(['0071e758f88ef143295b380ba188f4ffc6b8799f','d62b6ef7e734b85a24e528f7831757206ce77399','56e07305f67483c2988c22fb6a7ec39bd5b31c96'])
 export function activate(store,digest,pubkey,project,root){
  assert.match(digest,/^[a-f0-9]{64}$/)
  assert.match(project,/^[a-zA-Z0-9_-]{1,80}$/)

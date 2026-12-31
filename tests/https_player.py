@@ -59,6 +59,11 @@ async def verify_browser(url,db,disposable):
             name='qa'+secrets.token_hex(4)
             if os.getenv('QA_SCREENSHOTS'):
                 await p.screenshot(path=str(Path(os.environ['QA_SCREENSHOTS'])/'entry.png'))
+                if not disposable:
+                    # The login preview starts on the child, which does not wear adult CFK1.
+                    await action(590,22)
+                    await p.wait_for_timeout(1600)
+                    await p.screenshot(path=str(Path(os.environ['QA_SCREENSHOTS'])/('adult-touch.png' if mobile else 'adult-mouse.png')))
             offset=0 if disposable else 36
             for y,value in [(176,name),(209,secrets.token_hex(10))]:
                 await action(115,y-offset)
