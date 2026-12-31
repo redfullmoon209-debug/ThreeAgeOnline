@@ -1,0 +1,194 @@
+"""Operate the existing dedicated DEX test VPS. Use only the on-host Docker socket."""
+import argparse
+import contextlib
+import datetime
+import fcntl
+import ipaddress
+import json
+import os
+from pathlib import Path
+import re
+import sqlite3
+import subprocess
+import sys
+import time
+from probe import probe
+from state import validate
+
+SOURCE=Path(__file__).resolve().parent
+ROOT=SOURCE.parents[1]
+RUNTIME=Path('/opt/threeage-dex-runtime')
+IMAGE='threeage-local:preview'
+VOLUME='threeage-dex_world'
+ENV={'PATH':'/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin','HOME':'/root','LANG':'C.UTF-8'}
+
+
+def run(*args,output=True,**kwargs):
+    return subprocess.run(args,check=True,env=ENV,cwd=RUNTIME,stdout=subprocess.PIPE if output else kwargs.pop('stdout',None),
+                          **kwargs).stdout
+
+
+def docker(*args,**kwargs):
+    return run('docker','--host','unix:///var/run/docker.sock',*args,**kwargs)
+
+
+def compose(*args,**kwargs):
+    return docker('compose','--project-name','threeage-dex','--file','compose.yaml',*args,**kwargs)
+
+
+def require(test,reason):
+    if not test:raise RuntimeError(reason)
+
+
+def installed():
+    ip=(RUNTIME/'.env').read_text().strip()
+    require(re.fullmatch(r'GAME_IP=[0-9.]+',ip),'Expected the original single-address .env')
+    ip=ip.split('=')[1]
+    address=ipaddress.IPv4Address(ip)
+    require(address.is_global and not address.is_multicast and str(address)==ip,'Invalid DEX address')
+    addresses=json.loads(run('ip','-j','-4','addr','show'))
+    require(any(a.get('local')==ip for dev in addresses for a in dev.get('addr_info',[])),'VPS address mismatch')
+    cfg=json.loads(compose('config','--format','json'))
+    realm=cfg['services']['realm']
+    require(realm['image']==IMAGE and not realm.get('ports') and not realm.get('privileged'),'Unexpected realm service')
+    volumes=realm.get('volumes',[])
+    require(len(volumes)==1 and volumes[0].get('target')=='/state' and volumes[0].get('type')=='volume'
+            and cfg['volumes'][volumes[0]['source']]['name']==VOLUME,'Unexpected deployment volume')
+    env=realm['environment']
+    require(env['DEX_GAME_IP']==ip and env['ALLOWED_ORIGIN']=='https://'+ip and env['GAME_DB']=='/state/world.sqlite','Wrong game target')
+    cid=compose('ps','-q','realm').decode().strip()
+    require(bool(re.fullmatch(r'[a-f0-9]{12,64}',cid)),'Expected one running DEX realm')
+    info=json.loads(docker('inspect',cid))[0]
+    require(any(m.get('Name')==VOLUME and m.get('Destination')=='/state' for m in info['Mounts']),'Wrong SQLite volume')
+    require(info['Config']['Labels'].get('com.docker.compose.project')=='threeage-dex','Wrong Compose project')
+    return 'https://'+ip,info['Image']
+
+
+def stamp():
+    return datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d-%H%M%S-%f')
+
+
+def backup(folder,offline_image=None):
+    path=folder/('world-'+stamp()+'.sqlite')
+    tmp=path.with_suffix('.partial')
+    with tmp.open('xb') as f:
+        cmd=('exec','-T','realm','python','-','backup')
+        invoke=compose
+        if offline_image:
+            invoke=docker
+            cmd=('run','--rm','-i','--network','none','--entrypoint','python',
+                 '-v',VOLUME+':/state',offline_image,'-','backup')
+        invoke(*cmd,input=(SOURCE/'state.py').read_bytes(),output=False,stdout=f,timeout=240)
+        f.flush()
+        os.fsync(f.fileno())
+    with contextlib.closing(sqlite3.connect(tmp.as_uri()+'?mode=ro',uri=True)) as db:validate(db)
+    tmp.rename(path)
+    print('Verified backup',path.name,flush=True)
+    return path
+
+
+def preflight(image,ip):
+    # No external network, host ports, credentials or persistent volume.
+    cid=docker('run','-d','--network','none','--tmpfs','/state:rw,mode=1777',
+               '-e','DEX_GAME_IP='+ip,'-e','ALLOWED_ORIGIN=https://'+ip,
+               '-e','GAME_DB=/state/world.sqlite',image).decode().strip()
+    try:
+        for _ in range(40):
+            status=docker('inspect','--format','{{.State.Running}}',cid).strip()
+            require(status==b'true','Candidate did not boot')
+            try:
+                docker('exec',cid,'python','-c',
+                       "import urllib.request as u; get=lambda k:u.urlopen('http://127.0.0.1:8765/'+k,timeout=5); "
+                       "assert get('healthz').read().strip()==b'ready'; assert b'<canvas' in get('').read(); "
+                       "assert get('index.pck').read(4)==b'GDPC'; assert get('index.wasm').read(4)==bytes([0,97,115,109])",
+                       stderr=subprocess.DEVNULL)
+                return
+            except subprocess.CalledProcessError:time.sleep(1)
+        raise RuntimeError('Candidate health timeout')
+    finally:
+        docker('rm','-f',cid)
+
+
+def switch(image,origin):
+    docker('image','tag',image,IMAGE)
+    compose('up','-d','--no-build','--no-deps','--pull','never','--force-recreate',
+            '--wait','--wait-timeout','150','realm',output=False)
+    compose('exec','-T','edge','nginx','-t')
+    compose('exec','-T','edge','nginx','-s','reload')
+    for n in range(6):
+        try:
+            probe(origin)
+            return
+        except Exception:
+            if n==5:raise
+            time.sleep(3)
+
+
+def restore_offline(path,image):
+    # Supply the program separately from stdin. Only the verified snapshot
+    # travels over stdin. Do not mount any host path into the container.
+    with path.open('rb') as src:
+        docker('run','--rm','-i','--network','none','--entrypoint','python','-v',VOLUME+':/state',
+               image,'-c',(SOURCE/'state.py').read_text(),'restore-offline',stdin=src,timeout=240)
+
+
+def operate(action,name):
+    origin,old=installed()
+    if action=='status':
+        compose('ps',output=False)
+        probe(origin)
+        return
+    folder=RUNTIME/'snapshots'
+    folder.mkdir(mode=0o700,exist_ok=True)
+    require(not folder.is_symlink() and folder.stat().st_uid==0 and not folder.stat().st_mode&0o077,'Unsafe backup directory')
+    if action=='backup':
+        backup(folder)
+        return
+    target=old
+    if action=='update':
+        target='threeage-local:candidate-'+stamp()
+        docker('build','--build-arg','PLAYER_MODE=','-f',str(ROOT/'server/Player.Dockerfile'),
+               '-t',target,str(ROOT),output=False)
+    elif action=='rollback':
+        require(re.fullmatch(r'threeage-local:previous-[0-9-]+',name or ''),'Use the recorded previous image tag')
+        target=name
+    elif action=='restore':
+        require(re.fullmatch(r'world-[0-9-]+\.sqlite',name or ''),'Use a verified DEX snapshot filename')
+        chosen=folder/name
+        require(chosen.is_file() and not chosen.is_symlink(),'Missing backup')
+        with contextlib.closing(sqlite3.connect(chosen.as_uri()+'?mode=ro',uri=True)) as db:validate(db)
+    preflight(target,origin.split('//')[1])
+    require(installed()==(origin,old),'Realm changed while preparing')
+    previous='threeage-local:previous-'+stamp()
+    docker('image','tag',old,previous)
+    print('Rollback image',previous,flush=True)
+    backup(folder)
+    recovery=None
+    try:
+        if action=='restore':
+            compose('stop','realm',output=False)
+            # Preserve any writes made between the online backup and final shutdown.
+            recovery=backup(folder,old)
+            restore_offline(chosen,old)
+        switch(target,origin)
+    except BaseException:
+        print('Activation failed. Recovering previous DEX image.',file=sys.stderr)
+        if recovery is not None:
+            compose('stop','realm',output=False)
+            restore_offline(recovery,old)
+        switch(previous,origin)
+        raise
+    print('READY',origin+'/')
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser()
+    parser.add_argument('action',choices=['status','backup','update','rollback','restore'])
+    parser.add_argument('name',nargs='?')
+    args=parser.parse_args()
+    require(os.geteuid()==0 and RUNTIME.is_dir() and not RUNTIME.is_symlink(),'Run on the installed DEX VPS with sudo')
+    require((RUNTIME.stat().st_mode&0o077)==0 and RUNTIME.stat().st_uid==0,'Expected a private root runtime directory')
+    os.umask(0o077)
+    with (RUNTIME/'.update.lock').open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        operate(args.action,args.name)

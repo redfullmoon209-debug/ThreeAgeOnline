@@ -2,6 +2,7 @@
 # For a new dedicated Ubuntu VPS. No changes to Render or to the OS image.
 set -euo pipefail
 cd "$(dirname "$0")"
+source_dir=$PWD
 fail() { echo "$*" >&2; exit 1; }
 [ "$EUID" = 0 ] || fail "Run with sudo."
 . /etc/os-release
@@ -22,6 +23,9 @@ if ! docker compose version >/dev/null 2>&1; then
     apt-get install -y docker.io docker-compose-v2 ca-certificates curl
 fi
 systemctl enable --now docker
+if docker volume inspect threeage-dex_world >/dev/null 2>&1 || [[ -n "$(docker ps -aq --filter label=com.docker.compose.project=threeage-dex)" ]]; then
+    fail "Existing DEX data or containers detected. Inspect the installation before continuing."
+fi
 export GAME_IP="$ip"
 docker compose config --quiet
 docker build --build-arg PLAYER_MODE= -t threeage-local:preview -f ../../server/Player.Dockerfile ../..
@@ -38,7 +42,9 @@ trap - EXIT
 install -d -m 700 /opt/threeage-dex-runtime
 install -m 600 compose.yaml nginx.conf /opt/threeage-dex-runtime/
 cd /opt/threeage-dex-runtime
+umask 077
 printf 'GAME_IP=%s\n' "$ip" >.env
+umask 022
 docker compose up -d --no-build --wait --wait-timeout 150 realm edge
 cat > /etc/systemd/system/threeage-renew.service <<'UNIT'
 [Unit]
@@ -64,4 +70,5 @@ UNIT
 systemctl daemon-reload
 systemctl enable --now threeage-renew.timer
 curl --retry 4 --retry-connrefused --max-time 10 -fsS "https://$ip/healthz" | grep -Fx ready
+python3 "$source_dir/probe.py" "https://$ip"
 echo "READY https://$ip/"

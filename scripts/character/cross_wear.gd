@@ -6,6 +6,29 @@ const TYPES={"ดาบใหญ่":"greatsword","ดาบคู่":"twin","�
 const SLOTS={"Boots":3,"Knee_L":3,"Knee_R":3,"Arm_R":2,"Arm_L":2,"Glove_R":2,"Glove_L":2}
 var driver=preload("res://scripts/character/cross_grip.gd").new()
 var trail=0.
+var deflection=Vector2.ZERO
+var speed=Vector2.ZERO
+var last_turn=0.
+var last_stride=0.
+
+# Two damped oscillators in morph space. Drive each by a change in motion
+# so a sudden stop or turn still has follow-through when the gait freezes.
+func secondary(dt,stride,turn,impact):
+	if dt<=0.:return
+	var delta=clampf(dt,0.,.125)
+	var change=clampf(stride-last_stride,-1.,1.)
+	var yaw=clampf(turn-last_turn,-1.,1.)
+	last_turn=turn
+	last_stride=stride
+	speed+=Vector2(2.8*change-1.3*yaw,1.75*change+.42*yaw)
+	var steps=maxi(1,ceili(delta*120.))
+	var h=delta/steps
+	var force=Vector2(26.,14.)*clampf(impact,0.,1.)
+	for i in steps:
+		speed+=(force-Vector2(115.,72.)*deflection-Vector2(11.,9.)*speed)*h
+		deflection+=speed*h
+		deflection=deflection.clamp(Vector2(-.35,-.25),Vector2(.35,.25))
+
 var ribbons={}
 var parts={}
 var grips={}
@@ -142,10 +165,11 @@ func follow(motion,fx,dead,stun,dt=0.):
 		var held=rig.get_bone_global_pose(ids["hand"+side])*grips[side].transform
 		ribbons[side].follow(motion.stroke,held,dt)
 	trail=lerpf(trail,weight,1.-exp(-dt*12.))
+	secondary(dt,motion.stride,motion.heading,motion.recoil)
 	if hair:
-		var swing=sin(motion.clock*1.35-.45)*(.08+.29*motion.stride)+motion.recoil*.19+.15*trail
+		var swing=sin(motion.clock*1.35-.45)*(.08+.29*motion.stride)+motion.recoil*.19+.15*trail+deflection.x
 		motion.pose("hairTip",swing*.25,.04*sin(motion.clock),swing*.17-.11*motion.heading)
 		if hair.get_blend_shape_count():hair.set_blend_shape_value(0,clampf(.12+swing,-.4,.75))
 	for key in ["Arm_L","Arm_R"]:
 		if key in parts and parts[key].get_blend_shape_count():
-			parts[key].set_blend_shape_value(0,clampf(.15+.33*motion.stride+.14*sin(motion.clock*1.15)+.3*trail,0.,1.))
+			parts[key].set_blend_shape_value(0,clampf(.15+.33*motion.stride+.14*sin(motion.clock*1.15)+.3*trail+deflection.y,0.,1.))

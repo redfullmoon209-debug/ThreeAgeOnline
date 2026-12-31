@@ -39,10 +39,14 @@ func go():
 			scene.render_field(.02)
 			var model=["Child","Preteen","Adult"][age]+["_M","_F"][sex]
 			var before=scene.preview.model.mesh.surface_get_array_len(0)
+			var packed=scene.preview.source_model.begins_with("cross-form-v2/")
+			if packed and (age!=2 or scene.preview.wear==null or before<100):
+				printerr("FAILED packed preview ",model)
+				quit(1);return
 			scene.switch_base()
 			scene.render_field(.02)
 			var count=scene.preview.model.mesh.surface_get_array_len(0)
-			if scene.preview.source_model!=model or count<=9000 or count>=before:
+			if scene.preview.source_model!=model or count<=9000 or (not packed and count>=before):
 				printerr("FAILED source preview ",model)
 				quit(1);return
 			scene.switch_base()
@@ -230,6 +234,11 @@ func check_gm(scene):
 	var original=scene.p.duplicate(true)
 	scene.open_panel("GM")
 	if scene.panel_kind or parent.command(scene.p,"gm","try",1,"a12_90_n1_q5")!=parent.BAD:return false
+	if not scene.has_method("test_gm"):
+		scene.open_panel("ผู้ดูแล")
+		if scene.panel_kind or scene.p!=original or scene.g!=parent:return false
+		print("PASS player shell blocks both admin panels and rejects GM state changes")
+		return true
 	scene.test_gm()
 	await process_frame
 	if scene.panel_kind!="GM" or scene.local_source!=parent:return false

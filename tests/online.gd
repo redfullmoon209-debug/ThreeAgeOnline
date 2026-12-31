@@ -36,6 +36,16 @@ func send(i,data):
 	last_packet[i]=JSON.stringify(data)
 	peers[i].send_text(last_packet[i])
 func me(i):return seen[i].chars[seen[i].id]
+func expect_state(ready,reason):
+	var limit=Time.get_ticks_msec()+3500
+	while not ready.call():
+		if failure:return false
+		if Time.get_ticks_msec()>limit:
+			fail(reason)
+			return false
+		await pump(.08)
+	return true
+
 func test():
 	var restart=OS.get_environment("RECONNECT")=="1"
 	for i in 2:
@@ -43,17 +53,18 @@ func test():
 		ws.inbound_buffer_size=2097152
 		peers.append(ws)
 		ws.connect_to_url("ws://127.0.0.1:"+OS.get_environment("PORT"))
-	await pump(.45)
+	if not await expect_state(func():return peers.all(func(ws):return ws.get_ready_state()==WebSocketPeer.STATE_OPEN),"connect"):return
 	for i in 2:send(i,{"op":"login" if restart else "register","name":"tester"+str(i),"password":OS.get_environment("TEST_PASS")})
-	await pump(1.25)
+	if not await expect_state(func():return seen.all(func(v):return v.has("lobby")),"auth"):return
 	for i in 2:
 		if not seen[i].has("lobby"):return fail("auth")
 		if restart: send(i,{"op":"enter","a":seen[i].lobby.keys()[0]})
 		else: send(i,{"op":"create","a":["เทียน","หลง"][i],"look":[i,1,2,0,0,3] if i else [i,1,2,0,0]})
-	await pump()
-	if seen[0].active.size()!=2 or seen[1].active.size()!=2:return fail("visibility")
+	# The first world tick may arrive later than the lobby on a busy CPU.
+	# Require both complete views before inspecting either player's state.
+	if not await expect_state(func():return seen.all(func(v):return v.get("active",{}).size()==2),"visibility"):return
 	send(0,{"op":"league","a":"board","b":0})
-	await pump(.5)
+	if not await expect_state(func():return not league_reply.is_empty(),"league reply"):return
 	if league_reply.get("total",0)!=101 or league_reply.rows.size()!=100 or league_reply.bots!=99:return fail("online ranks")
 	if restart:
 		peers[0].send_text(JSON.stringify({"op":"chat","session":"stale","seq":sequence[0]+1,"a":"expired"}))
@@ -74,21 +85,25 @@ func test():
 	await pump(.2)
 	for kind in ["party","trade"]:
 		send(0,{"op":"invite","a":seen[1].id,"c":kind})
-		await pump(.25)
+		if not await expect_state(func():return me(1).invites.get(kind)==seen[0].id,"invite "+kind):return
 		send(1,{"op":"accept","a":kind})
-		await pump(.25)
+		if kind=="party":
+			if not await expect_state(func():return me(1).party!="" and me(0).party==me(1).party,"party acceptance"):return
+		elif not await expect_state(func():return seen.all(func(v):return v.trades.has(v.id)),"trade acceptance"):return
 	if not me(1).party or not seen[1].trades:return fail("invite")
 	send(0,{"op":"money","b":50,"c":seen[0].trades[seen[0].id].revision})
-	await pump(.35)
+	if not await expect_state(func():return seen.all(func(v):return v.trades.has(v.id) and v.trades[v.id].offers[seen[0].id].gold==50),"trade offer"):return
 	var rev=seen[0].trades[seen[0].id].revision
 	for stage in [1,2]:
 		if stage==2:
 			for i in 2:send(i,{"op":"review","c":rev})
-			await pump(.35)
+			if not await expect_state(func():return seen.all(func(v):return v.trades.has(v.id) and v.trades[v.id].review.size()==2),"trade review"):return
 			if me(0).gold!=2200:return fail("premature transfer")
 		for i in 2:send(i,{"op":"confirm","b":stage,"c":rev})
 		if stage==2:peers[1].send_text(last_packet[1])
-		await pump(.35)
+		if stage==1:
+			if not await expect_state(func():return seen.all(func(v):return v.trades.has(v.id) and v.trades[v.id].stage==2),"trade review stage"):return
+		elif not await expect_state(func():return seen.all(func(v):return v.trades.is_empty()),"trade completion"):return
 	if me(0).gold!=2150 or me(1).gold!=2250:return fail("transaction")
 	send(1,{"op":"chat","a":"สวัสดี","b":2})
 	for attempt in 12:

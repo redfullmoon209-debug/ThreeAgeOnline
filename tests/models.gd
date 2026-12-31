@@ -16,7 +16,13 @@ func inspect(label):
 	if actor.lod: far_max=maxi(far_max,tris)
 	else: maximum=maxi(maximum,tris)
 	var material=mesh.surface_get_material(0)
-	check.call(mesh.get_surface_count()==1 and (material==Actor.People.paint if actor.source_model.is_empty() else material.shader==Actor.Hero.MATERIAL),label+" material")
+	var packed=actor.source_model.begins_with("cross-form-v2/")
+	var correct=material==Actor.People.paint
+	if packed:
+		correct=material is StandardMaterial3D and material.albedo_texture!=null and actor.wear!=null
+	elif not actor.source_model.is_empty():
+		correct=material is ShaderMaterial and material.shader==Actor.Hero.MATERIAL
+	check.call(mesh.get_surface_count()==1 and correct,label+" material")
 	check.call(actor.model.skin.get_bind_count()==rig.get_bone_count(),label+" binds")
 	var ok=true
 	var v=data[Mesh.ARRAY_BONES]
@@ -38,7 +44,10 @@ func check_motion(sex,age):
 	var knee=rig.find_bone("kneeR")
 	var coat=rig.find_bone("mantle")
 	var before=rig.get_bone_global_pose(palm)
-	check.call(coat>=0 and actor.model.mesh.surface_get_array_len(0)>9000,label+"Blender body")
+	if actor.wear:
+		check.call(coat>=0 and rig.get_bone_count()==18 and rig.find_bone("hairTip")>=0 and actor.model.mesh.get_aabb().size.y>1.,label+"Cross Form body")
+	else:
+		check.call(coat>=0 and actor.model.mesh.surface_get_array_len(0)>9000,label+"Blender body")
 	for frame in 15:actor.animate(.03,false,{},false)
 	check.call(before.origin.distance_to(rig.get_bone_global_pose(palm).origin)>.001,label+"breathing")
 	for walk in [true,false]:

@@ -10,6 +10,7 @@ var rig
 var ids
 var alpha
 var weight
+var channel_lift=0.
 var cut
 var power
 var sway
@@ -49,6 +50,7 @@ func update(m,wear,fx,dt):
 	alpha=1.-exp(-dt*(21.+11.*weight))
 	pole_alpha=1.-exp(-dt*23.)
 	shared=wear.heavy
+	channel_lift=0.
 	swing=m.stroke if m.stroke and m.stroke.active else null
 	if swing:
 		# Compensate for the handle filter so the edge crosses the centre
@@ -58,6 +60,9 @@ func update(m,wear,fx,dt):
 		lag=dt*(1.-alpha)/maxf(alpha,.0001)
 		weight=swing.weight
 	elif fx and m.family(fx.name,"") in ["buff","heal"]:
+		# Keep a support cast out of the attack arc, but raise both grips
+		# together. The same target filter and reach limits apply during recovery.
+		channel_lift=weight
 		weight=0.
 	if wear.heavy:
 		greatsword()
@@ -71,6 +76,8 @@ func update(m,wear,fx,dt):
 
 func frame(key,centre,pitch,yaw,roll):
 	var b=Basis.from_euler(Vector3(-pitch,yaw,roll))
+	if key in ["hilt","staff","R","L","shield"]:
+		centre+=Vector3(0.,.078,.037)*channel_lift
 	var goal=Transform3D(b,centre*height)
 	if targets.has(key):
 		goal=targets[key].interpolate_with(goal,alpha)

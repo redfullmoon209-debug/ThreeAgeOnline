@@ -395,6 +395,8 @@ func close_panel():
 	axis=Vector2.ZERO
 
 func open_panel(key):
+	# Administrative tools live outside the exported player shell.
+	if key in ["GM","ผู้ดูแล"]:return
 	selected=""
 	page_scroll=0
 	draw_panel(key)
