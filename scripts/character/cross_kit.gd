@@ -28,7 +28,7 @@ static func for_actor(kind,age,distant,sex,suit=""):
 	var shape="female" if sex==1 else "male"
 	if suit is Array and suit.size()==3:
 		var base=for_actor(kind,age,distant,sex)
-		if not base.get("fitted",false):
+		if not base.get("fitted",false) or base.compact:
 			return for_actor(kind,age,distant,sex,suit[0])
 		return compose(base,sex,suit)
 	if suit is String and not suit.is_empty() and suit.length()<=64 and suit.replace("-","_").is_valid_ascii_identifier():
@@ -60,7 +60,7 @@ static func compose(base,sex,ids):
 		if pieces.size()>=3 and pieces[0].begins_with("a") and pieces[2]=="n"+str(group+1):
 			id=pieces[0]+"_"+pieces[1]+"_n1"
 		var alt=for_actor("hero",2,false,sex,id)
-		if not alt.get("fitted",false) or alt.id==base.id or alt.names!=base.names or alt.parents!=base.parents:continue
+		if not alt.get("fitted",false) or alt.compact or alt.id==base.id or alt.names!=base.names or alt.parents!=base.parents:continue
 		var matches=true
 		for j in base.rest.size():
 			if not base.rest[j].is_equal_approx(alt.rest[j]):matches=false
@@ -124,7 +124,10 @@ static func decode(buf,shape):
 		if meta.get("provider")!="cross-form-v2" or meta.get("low")!=info.get("low"):return {}
 		if slot=="body":
 			if meta.get("role")!="main" or meta.get("shape")!=shape:return {}
+			if not data.get("meshes") is Array or not data.get("skins") is Array or data.skins.size()!=1 or not data.skins[0] is Dictionary or not data.skins[0].get("joints") is Array:return {}
 			pack.fitted=meta.get("fitVersion",0)==1
+			pack.compact=pack.fitted and not data.meshes.any(func(m):return m is Dictionary and m.get("name")=="Collar")
+			pack.fingers=pack.fitted and data.skins[0].joints.size()==39
 		else:
 			var style=slot.trim_prefix("hair-") if is_custom_hair(slot) else slot
 			if meta.get("master")!=master or meta.get("style")!=style or meta.get("role")!=("hair" if is_hair(slot) else "weapon"):return {}
@@ -141,7 +144,7 @@ static func decode(buf,shape):
 		scene.free()
 		if not valid:return {}
 	if pack.fitted:
-		for part in PARTS:
+		for part in (["Chest","Bottom","Boots"] if pack.compact else PARTS):
 			if not part.begins_with("Shoulder_") and not pack.shapes.has(part):return {}
 	return pack
 
@@ -152,7 +155,7 @@ static func extract(scene,slot,pack):
 	var meshes=scene.find_children("*","MeshInstance3D",true,false)
 	var skinned=slot=="body" or is_hair(slot)
 	if meshes.is_empty() or (slot!="body" and meshes.size()!=1):return false
-	var allowed=BONES+FINGERS if slot=="body" and pack.fitted else BONES
+	var allowed=BONES+FINGERS if slot=="body" and pack.fingers else BONES
 	if skinned:
 		if skins.size()!=1 or skins[0].get_bone_count()!=allowed.size():return false
 		var sk=skins[0]

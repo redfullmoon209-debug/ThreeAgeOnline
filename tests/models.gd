@@ -45,7 +45,12 @@ func check_motion(sex,age):
 	var coat=rig.find_bone("mantle")
 	var before=rig.get_bone_global_pose(palm)
 	if actor.wear:
-		check.call(coat>=0 and rig.get_bone_count()==18 and rig.find_bone("hairTip")>=0 and actor.model.mesh.get_aabb().size.y>1.,label+"Cross Form body")
+		var fingers=rig.find_bone("gripL")>=0
+		if fingers:
+			for name in Actor.CrossKit.FINGERS:check.call(rig.find_bone(name)>=0,label+name)
+		var height=actor.model.mesh.get_aabb().end.y
+		if actor.wear.parts.has("Boots"):height-=actor.wear.parts.Boots.mesh.get_aabb().position.y
+		check.call(coat>=0 and rig.get_bone_count()==(39 if fingers else 18) and rig.find_bone("hairTip")>=0 and height>1.,label+"Cross Form body")
 	else:
 		check.call(coat>=0 and actor.model.mesh.surface_get_array_len(0)>9000,label+"Blender body")
 	for frame in 15:actor.animate(.03,false,{},false)

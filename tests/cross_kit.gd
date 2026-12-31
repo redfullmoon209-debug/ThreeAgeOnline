@@ -45,7 +45,7 @@ func run():
 		if kit.is_empty():continue
 		expect(kit.id.ends_with(FileAccess.get_sha256(path)),"full kit identity")
 		print("Active kit ",shape," ",kit.first," ",kit.id)
-		expect(a.model.mesh==kit.mesh and a.rig.get_bone_count()==(39 if kit.fitted else 18),"one body")
+		expect(a.model.mesh==kit.mesh and a.rig.get_bone_count()==(39 if kit.fingers else 18),"one body")
 		var original=a.rig.get_child_count()
 		expect(Kit.for_actor("hero",2,false,sex,"../other").mesh==kit.mesh,"reject path")
 		if "--variant" in OS.get_cmdline_user_args():
