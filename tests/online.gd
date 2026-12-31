@@ -52,7 +52,15 @@ func test():
 		var ws=WebSocketPeer.new()
 		ws.inbound_buffer_size=2097152
 		peers.append(ws)
-		ws.connect_to_url("ws://127.0.0.1:"+OS.get_environment("PORT"))
+		var port=OS.get_environment("PORT")
+		var ca=OS.get_environment("DEX_TEST_CA")
+		if ca:
+			var cert=X509Certificate.new()
+			if cert.load(ca)!=OK:return fail("test authority")
+			ws.handshake_headers=PackedStringArray(["Origin: https://127.0.0.1:"+port])
+			if ws.connect_to_url("wss://127.0.0.1:"+port+"/realm",TLSOptions.client(cert,"localhost"))!=OK:return fail("TLS connect")
+		else:
+			ws.connect_to_url("ws://127.0.0.1:"+port)
 	if not await expect_state(func():return peers.all(func(ws):return ws.get_ready_state()==WebSocketPeer.STATE_OPEN),"connect"):return
 	for i in 2:send(i,{"op":"login" if restart else "register","name":"tester"+str(i),"password":OS.get_environment("TEST_PASS")})
 	if not await expect_state(func():return seen.all(func(v):return v.has("lobby")),"auth"):return

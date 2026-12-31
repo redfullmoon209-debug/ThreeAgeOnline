@@ -43,7 +43,7 @@ sudo docker compose -f /opt/threeage-dex-runtime/compose.yaml logs --tail 40 rea
 
 ## การทดสอบแบบแยกในเครื่อง
 
-ใช้ Godot 4.5.1 ใน PATH, Python 3.10 ขึ้นไป, websockets 16, cryptography, Nginx, OpenSSL และชุดเว็บ player แบบถาวร คำสั่งที่สองใช้ Playwright พร้อม Chromium ตรวจแบบสัมผัสและเมาส์ ทั้งสองคำสั่งสร้างใบรับรองและฐานชั่วคราวเฉพาะ loopback
+ใช้ Godot 4.5.1 ใน PATH, Python 3.10 ขึ้นไป, websockets 16, cryptography, Nginx, OpenSSL และชุดเว็บ player แบบถาวร ทั้งสองคำสั่งใช้โครงสร้างไฟล์เซิร์ฟเวอร์เหมือนขั้นสุดท้ายของ Player.Dockerfile และทดสอบผู้เล่น Godot สองรายผ่าน WSS ก่อนและหลังกู้คืน คำสั่งที่สองใช้ Playwright พร้อม Chromium ตรวจแบบสัมผัสและเมาส์ ทั้งสองคำสั่งสร้างใบรับรองและฐานชั่วคราวเฉพาะ loopback
 
 ```sh
 PLAYER_WEB=/path/to/web python3 tests/dex.py
