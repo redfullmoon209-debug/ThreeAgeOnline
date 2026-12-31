@@ -14,11 +14,32 @@ def check(ok,reason):
         raise RuntimeError(reason)
 
 
-def probe(origin,ca=None):
+def target(origin,ca):
     url=urlsplit(origin)
-    check(url.scheme=='https' and url.hostname and not url.username and not url.password
+    check(url.scheme=='https' and url.hostname and url.username is None and url.password is None
           and url.path in ('','/') and not url.query and not url.fragment,'Use the exact HTTPS game origin')
     context=ssl.create_default_context(cafile=ca)
+    check(url.port != 0,'Invalid HTTPS port')
+    return url,context
+
+
+def verify_endpoint(origin,ca=None):
+    """Verify the actual listener before stopping a realm. Never send auth or HTTP."""
+    url,context=target(origin,ca)
+    try:
+        with socket.create_connection((url.hostname,url.port or 443),timeout=10) as raw:
+            with context.wrap_socket(raw,server_hostname=url.hostname) as tls:
+                return tls.version()
+    except ssl.SSLCertVerificationError as e:
+        if e.verify_code in (62,64):
+            raise RuntimeError('TLS name/IP mismatch. Check GAME_IP, the edge certificate SAN and the HTTPS listener.') from e
+        if e.verify_code in (9,10):
+            raise RuntimeError('TLS certificate outside validity period. Check VPS time and threeage-renew.timer.') from e
+        raise RuntimeError('TLS chain verification failed. Check the edge full chain and issuer.') from e
+
+
+def probe(origin,ca=None):
+    url,context=target(origin,ca)
     host,port=url.hostname,url.port or 443
     def get(path,kind,prefix):
         c=http.client.HTTPSConnection(host,port,context=context,timeout=30)
@@ -63,5 +84,10 @@ if __name__=='__main__':
     args=argparse.ArgumentParser()
     args.add_argument('origin')
     args.add_argument('--ca',help='Local test CA file. Always verify the TLS hostname.')
+    args.add_argument('--tls-only',action='store_true',help='Verify the TLS handshake without downloading the game')
     options=args.parse_args()
-    probe(options.origin,options.ca)
+    try:
+        print('PASS TLS endpoint',verify_endpoint(options.origin,options.ca))
+        if not options.tls_only:probe(options.origin,options.ca)
+    except (OSError,RuntimeError,ValueError) as exc:
+        args.exit(1,str(exc)+'\n')

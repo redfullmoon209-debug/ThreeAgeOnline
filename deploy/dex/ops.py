@@ -12,7 +12,7 @@ import sqlite3
 import subprocess
 import sys
 import time
-from probe import probe
+from probe import probe,verify_endpoint
 from state import validate
 
 SOURCE=Path(__file__).resolve().parent
@@ -132,15 +132,25 @@ def restore_offline(path,image):
                image,'-c',(SOURCE/'state.py').read_text(),'restore-offline',stdin=src,timeout=240)
 
 
+def snapshot_dir():
+    folder=RUNTIME/'snapshots'
+    folder.mkdir(mode=0o700,exist_ok=True)
+    require(not folder.is_symlink() and folder.stat().st_uid==0 and not folder.stat().st_mode&0o077,'Unsafe backup directory')
+    return folder
+
+
 def operate(action,name):
     origin,old=installed()
+    if action in ('status','update','tls'):
+        # A TLS failure would also break the automatic post-switch rollback probe.
+        # Keep backups, explicit rollback and recovery available during an outage.
+        print('PASS TLS endpoint',verify_endpoint(origin),flush=True)
+        if action=='tls':return
     if action=='status':
         compose('ps',output=False)
         probe(origin)
         return
-    folder=RUNTIME/'snapshots'
-    folder.mkdir(mode=0o700,exist_ok=True)
-    require(not folder.is_symlink() and folder.stat().st_uid==0 and not folder.stat().st_mode&0o077,'Unsafe backup directory')
+    folder=snapshot_dir()
     if action=='backup':
         backup(folder)
         return
@@ -159,6 +169,7 @@ def operate(action,name):
         with contextlib.closing(sqlite3.connect(chosen.as_uri()+'?mode=ro',uri=True)) as db:validate(db)
     preflight(target,origin.split('//')[1])
     require(installed()==(origin,old),'Realm changed while preparing')
+    if action=='update':verify_endpoint(origin)
     previous='threeage-local:previous-'+stamp()
     docker('image','tag',old,previous)
     print('Rollback image',previous,flush=True)
@@ -183,7 +194,7 @@ def operate(action,name):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
-    parser.add_argument('action',choices=['status','backup','update','rollback','restore'])
+    parser.add_argument('action',choices=['status','tls','backup','update','rollback','restore'])
     parser.add_argument('name',nargs='?')
     args=parser.parse_args()
     require(os.geteuid()==0 and RUNTIME.is_dir() and not RUNTIME.is_symlink(),'Run on the installed DEX VPS with sudo')
@@ -191,4 +202,5 @@ if __name__=='__main__':
     os.umask(0o077)
     with (RUNTIME/'.update.lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        operate(args.action,args.name)
+        try:operate(args.action,args.name)
+        except (RuntimeError,OSError,ValueError) as e:parser.exit(1,str(e)+'\n')
