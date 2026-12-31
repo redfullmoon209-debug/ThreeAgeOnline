@@ -6,7 +6,9 @@ import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import assert from 'node:assert/strict'
 const hash=b=>createHash('sha256').update(b).digest('hex')
-const origin='0071e758f88ef143295b380ba188f4ffc6b8799f'
+// Reviewed source revisions for the 24-table catalog. Keep the older
+// release available for verified rollback, never accept an arbitrary ref.
+const origins=new Set(['0071e758f88ef143295b380ba188f4ffc6b8799f','d62b6ef7e734b85a24e528f7831757206ce77399'])
 export function activate(store,digest,pubkey,project,root){
  assert.match(digest,/^[a-f0-9]{64}$/)
  assert.match(project,/^[a-zA-Z0-9_-]{1,80}$/)
@@ -15,7 +17,7 @@ export function activate(store,digest,pubkey,project,root){
  assert.equal(hash(doc),digest)
  assert(verify(null,doc,pubkey,readFileSync(join(store,digest+'.sig'))),'Owner signature required')
  const m=JSON.parse(doc)
- assert(m.project===project&&m.schema===1&&Number.isSafeInteger(m.rev)&&m.rev>0&&m.ref===origin)
+ assert(m.project===project&&m.schema===1&&Number.isSafeInteger(m.rev)&&m.rev>0&&origins.has(m.ref))
  const names=readdirSync(new URL('../data/',import.meta.url)).filter(n=>/^[a-z_]+\.json$/.test(n)).map(n=>'data/'+n)
  assert.equal(names.length,24)
  names.push('player.zip')
@@ -56,7 +58,7 @@ export function verifiedEnvironment(project,root,store,key){
  assert.equal(key.asymmetricKeyType,'ed25519')
  assert(verify(null,doc,key,readFileSync(join(store,digest+'.sig'))))
  const m=JSON.parse(doc)
- assert(m.ref===origin&&m.schema===1&&m.project===project&&m.rev===current.rev)
+ assert(origins.has(m.ref)&&m.schema===1&&m.project===project&&m.rev===current.rev)
  const names=readdirSync(new URL('../data/',import.meta.url)).filter(n=>/^[a-z_]+\.json$/.test(n))
  assert.equal(names.length,24)
  for(const name of names)assert.equal(hash(readFileSync(join(dir,'data',name))),m.files['data/'+name].sha)
