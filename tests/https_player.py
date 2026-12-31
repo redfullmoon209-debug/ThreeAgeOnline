@@ -45,6 +45,15 @@ async def verify_browser(url,db,disposable):
             await p.wait_for_function("!document.querySelector('#status') && document.querySelector('canvas')?.width>0",timeout=90000)
             await p.wait_for_timeout(3000)
             assert loaded.get('index.wasm')==200 and loaded.get('index.pck')==200,loaded
+            if (ROOT/'studio-build.json').exists():
+                import json
+                expected=json.loads((ROOT/'studio-build.json').read_text())
+                stamp=await p.locator('#test-build summary').inner_text()
+                assert stamp=='TEST r'+str(expected['revision'])+' / '+expected['buildId'][:10],stamp
+                await p.locator('#test-build summary').click()
+                assert expected['source'] in await p.locator('#test-build').inner_text()
+                await p.locator('#test-build summary').click()
+                print('PASS visible player identity',stamp)
             print('Web ready',mobile,round(time.monotonic()-start,2),flush=True)
             action=p.touchscreen.tap if mobile else p.mouse.click
             name='qa'+secrets.token_hex(4)

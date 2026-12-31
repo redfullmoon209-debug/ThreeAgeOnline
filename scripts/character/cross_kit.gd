@@ -74,7 +74,11 @@ static func decode(buf,shape):
 	for slot in SLOTS:
 		if not pieces.has(slot):return {}
 	var master=info.entries[0].sha256
-	var pack={"id":"cross-form-v2/"+shape+"/"+master.left(12),"first":info.firstHair,"shapes":{}}
+	# Two kits can share a body and still select different hair or weapons.
+	var identity=HashingContext.new()
+	identity.start(HashingContext.HASH_SHA256)
+	identity.update(buf)
+	var pack={"id":"cross-form-v2/"+shape+"/"+master.left(12)+"/"+identity.finish().hex_encode(),"first":info.firstHair,"shapes":{}}
 	for slot in pieces:
 		var raw=pieces[slot]
 		if raw.decode_u32(0)!=0x46546c67 or raw.decode_u32(4)!=2 or raw.decode_u32(8)!=raw.size() or raw.decode_u32(16)!=0x4e4f534a:return {}

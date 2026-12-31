@@ -3,6 +3,7 @@ import argparse
 import base64
 import hashlib
 import http.client
+import json
 import os
 import socket
 import ssl
@@ -38,7 +39,7 @@ def verify_endpoint(origin,ca=None):
         raise RuntimeError('TLS chain verification failed. Check the edge full chain and issuer.') from e
 
 
-def probe(origin,ca=None):
+def probe(origin,ca=None,expected=None):
     url,context=target(origin,ca)
     host,port=url.hostname,url.port or 443
     def get(path,kind,prefix):
@@ -51,15 +52,29 @@ def probe(origin,ca=None):
             check(0<length<=256*1024*1024,path+' invalid size')
             start=r.read(min(length,16384))
             check(start.startswith(prefix),path+' unexpected header')
+            if expected:check('no-store' in r.getheader('Cache-Control','') or path=='/healthz',path+' stale caching policy')
+            digest=hashlib.sha256(start)
             size=len(start)
-            while chunk:=r.read(131072):size+=len(chunk)
+            while chunk:=r.read(131072):
+                size+=len(chunk)
+                digest.update(chunk)
+            if build and path[1:] in ('index.pck','index.js','index.wasm'):
+                check(digest.hexdigest()==build['objects'][path[1:]],path+' does not match deployed build')
             check(size==length,path+' truncated')
             return start,size
         finally:
             c.close()
+    build=None
     check(get('/healthz','text/plain',b'ready')[0].strip()==b'ready','Health check failed')
     page,_=get('/','text/html',b'')
     check(b'<canvas' in page and b'index.js' in page,'No Godot canvas')
+    if expected or b'name="threeage-build"' in page:
+        build=json.loads(get('/build.json','application/json',b'{')[0])
+        check(build['project']=='threeage' and build['environment']=='test' and
+              ('name="threeage-build" content="'+build['buildId']+'"').encode() in page,'Wrong player identity')
+        if expected:
+            check(all(build[k]==expected[k] for k in ('buildId','manifest','project','revision','source')),'Wrong deployed revision')
+        print('Verified test identity',build['buildId'],'revision',build['revision'],'source',build['source'],'hero kits',build['heroKits'])
     get('/index.js','text/javascript',b'')
     _,wasm=get('/index.wasm','application/wasm',b'\0asm')
     _,pck=get('/index.pck','application/octet-stream',b'GDPC')

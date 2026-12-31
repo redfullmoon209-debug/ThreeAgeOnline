@@ -62,6 +62,11 @@ async def main(work):
         shutil.copytree(client/folder,game/folder)
     for file in ('project.godot','server/realm.gd','server/gateway.py','server/web.py','server/studio.py'):
         shutil.copyfile(ROOT/file,game/file)
+    expected=None
+    if (ROOT/'studio-build.json').exists():
+        from ops import verified_build
+        expected=verified_build(ROOT)
+        (game/'studio-build.json').write_text(json.dumps(expected))
     proxy=subprocess.Popen(cmd+['-g','daemon off;'])
     env=dict(os.environ,GAME_DB=str(db),BIND='127.0.0.1',PORT=str(upstream),PLAYER_WEB=str(web),
              XDG_DATA_HOME=str(work),ALLOWED_ORIGIN=origin,TRUST_CADDY='1')
@@ -105,7 +110,15 @@ async def main(work):
     try:
         server=await boot()
         try:
-            await asyncio.to_thread(probe,origin,str(work/'cert.pem'))
+            await asyncio.to_thread(probe,origin,str(work/'cert.pem'),expected)
+            if expected:
+                try:
+                    wrong={**expected,'revision':expected['revision']+1}
+                    await asyncio.to_thread(probe,origin,str(work/'cert.pem'),wrong)
+                except RuntimeError as err:
+                    assert 'Wrong deployed revision' in str(err)
+                    print('PASS rejected another revision on the same origin')
+                else:raise AssertionError('Accepted stale build')
             try:
                 async with connect(origin.replace('https:','wss:')+'/realm',ssl=ctx,origin='https://invalid.test'):
                     raise AssertionError('Foreign origin accepted')

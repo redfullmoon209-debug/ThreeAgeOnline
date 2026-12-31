@@ -4,6 +4,7 @@ import contextlib
 import datetime
 import fcntl
 import ipaddress
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -109,7 +110,34 @@ def preflight(image,ip):
         docker('rm','-f',cid)
 
 
-def switch(image,origin):
+def verified_build(root):
+    # Only accept the exact staged ThreeAge test tree. Never build from a
+    # mutable checkout and silently label it with another revision.
+    meta=json.loads((root/'studio-build.json').read_text())
+    require(meta.get('project')=='threeage' and meta.get('scope')=='DEX test only'
+            and meta.get('tables')==24 and type(meta.get('revision')) is int and meta['revision']>0,
+            'Wrong test project or revision')
+    for key,n in [('source',40),('manifest',64),('inputs',64),('buildId',64)]:
+        require(re.fullmatch('[a-f0-9]{'+str(n)+'}',str(meta.get(key,''))),'Invalid build identity')
+    files=meta['files']
+    actual={}
+    for f in sorted(root.rglob('*')):
+        rel=f.relative_to(root)
+        if any(a in ('.godot','__pycache__','.git') for a in rel.parts):continue
+        require(not f.is_symlink(),'Unexpected symlink in stage')
+        if not f.is_file() or rel.as_posix()=='studio-build.json':continue
+        if f.suffix in ('.uid','.import','.pyc'):continue
+        actual[rel.as_posix()]=hashlib.sha256(f.read_bytes()).hexdigest()
+    require(actual==files and sum(k.startswith('data/') for k in actual)==24,'DEX stage file set or digest mismatch')
+    digest=hashlib.sha256(json.dumps(actual,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()).hexdigest()
+    require(meta['buildId']==hashlib.sha256((meta['manifest']+':'+digest).encode()).hexdigest(),'Build ID mismatch')
+    result={k:meta[k] for k in ('project','revision','source','manifest','buildId')}
+    result['kits']={k:v for k,v in actual.items() if re.fullmatch('assets/heroes/cross_[a-zA-Z0-9_-]+[.]bin',k)}
+    require(len(result['kits'])<=64,'Review large hero catalog before staging')
+    return result
+
+
+def switch(image,origin,expected=None):
     docker('image','tag',image,IMAGE)
     compose('up','-d','--no-build','--no-deps','--pull','never','--force-recreate',
             '--wait','--wait-timeout','150','realm',output=False)
@@ -117,7 +145,7 @@ def switch(image,origin):
     compose('exec','-T','edge','nginx','-s','reload')
     for n in range(6):
         try:
-            probe(origin)
+            probe(origin,expected=expected)
             return
         except Exception:
             if n==5:raise
@@ -155,10 +183,14 @@ def operate(action,name):
         backup(folder)
         return
     target=old
+    expected=None
     if action=='update':
         target='threeage-local:candidate-'+stamp()
-        docker('build','--build-arg','PLAYER_MODE=','-f',str(ROOT/'server/Player.Dockerfile'),
-               '-t',target,str(ROOT),output=False)
+        expected=verified_build(ROOT)
+        print('Candidate',expected['buildId'],'revision',expected['revision'],flush=True)
+        docker('build','--build-arg','PLAYER_MODE=','--build-arg','DEX_BUILD_JSON='+json.dumps(expected,separators=(',',':')),
+               '-f',str(ROOT/'server/Player.Dockerfile'),'-t',target,str(ROOT),output=False)
+        require(verified_build(ROOT)==expected,'DEX stage changed while building')
     elif action=='rollback':
         require(re.fullmatch(r'threeage-local:previous-[0-9-]+',name or ''),'Use the recorded previous image tag')
         target=name
@@ -181,7 +213,7 @@ def operate(action,name):
             # Preserve any writes made between the online backup and final shutdown.
             recovery=backup(folder,old)
             restore_offline(chosen,old)
-        switch(target,origin)
+        switch(target,origin,expected)
     except BaseException:
         print('Activation failed. Recovering previous DEX image.',file=sys.stderr)
         if recovery is not None:

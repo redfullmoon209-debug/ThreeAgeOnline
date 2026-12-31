@@ -27,6 +27,9 @@ COPY --from=export /web /web
 COPY --from=export /client/scripts scripts
 COPY --from=export /client/data data
 COPY project.godot .
+# Only the public, checked test build identity. No operator files in the player.
+ARG DEX_BUILD_JSON
+RUN if [ -n "$DEX_BUILD_JSON" ]; then printf '%s' "$DEX_BUILD_JSON" > studio-build.json; fi
 COPY server/realm.gd server/gateway.py server/web.py server/studio.py server/
 USER game
 ENV BIND=0.0.0.0 GAME_DB=/state/preview.sqlite PLAYER_WEB=/web
